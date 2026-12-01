@@ -79,6 +79,21 @@ def _merge_listed_breadth(primary: dict, fallback: dict) -> tuple[dict, list[str
     return merged, filled
 
 
+
+def _taiex_close_fallback(primary: dict, finmind: dict, t0: str) -> tuple[dict, bool]:
+    """Use only an exact-T0 FinMind close when TWSE/MI_INDEX has no close."""
+    result = dict(primary or {})
+    if (
+        result.get("close") is None
+        and isinstance(finmind, dict)
+        and finmind.get("date") == t0
+        and finmind.get("close") is not None
+    ):
+        result["close"] = finmind["close"]
+        return result, True
+    return result, False
+
+
 def _optional_float(value):
     """Parse a present numeric value while preserving a legitimate zero."""
     if value is None or value == "":
@@ -255,6 +270,10 @@ def build(t0: str) -> dict:
              "change": t["change"], "pct": t["pct"]}
     # ---- 大盤 OHLC：FinMind 主、Yahoo ^TWII 備援 ----
     fm = finmind.taiex_ohlc(t0)
+    taiex, finmind_close_used = _taiex_close_fallback(taiex, fm, t0)
+    if finmind_close_used:
+        sources["taiex"] = "FinMind TaiwanStockPrice TAIEX (TWSE/MI_INDEX fallback)"
+        notes.append("加權指數收盤採用 FinMind 同 T0 close 備援；未取得的漲跌點數／漲跌幅仍標 unavailable")
     # Keep each observed OHLC field; partial rows must not hide missing siblings.
     for k in ("open", "high", "low"):
         if fm.get(k) is not None:

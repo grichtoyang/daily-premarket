@@ -10,9 +10,9 @@ from src.utils import HEADERS
 API = "https://api.finmindtrade.com/api/v4/data"
 
 def taiex_ohlc(t0: str, timeout: int = 20, retries: int = 2) -> dict:
-    """回傳 {open, high, low, money_yuan, date}，取不到回全 None。"""
+    """回傳同 T0 的 {open, high, low, close, money_yuan, date}，取不到回全 None。"""
     import time
-    out = {"open": None, "high": None, "low": None, "money_yuan": None, "date": None, "ok": False}
+    out = {"open": None, "high": None, "low": None, "close": None, "money_yuan": None, "date": None, "ok": False}
     for attempt in range(retries):
         try:
             r = requests.get(API, params={"dataset": "TaiwanStockPrice", "data_id": "TAIEX",
@@ -25,7 +25,8 @@ def taiex_ohlc(t0: str, timeout: int = 20, retries: int = 2) -> dict:
             for row in r.json().get("data") or []:
                 if row.get("date") != t0 or row.get("stock_id") != "TAIEX":
                     continue
-                values = {"open": _f(row.get("open")), "high": _f(row.get("max")), "low": _f(row.get("min"))}
+                values = {"open": _f(row.get("open")), "high": _f(row.get("max")), "low": _f(row.get("min")),
+                          "close": _f(row.get("close"))}
                 return {**values, "money_yuan": _f(row.get("Trading_money")), "date": t0,
                         "ok": all(values[k] is not None for k in ("open", "high", "low"))}
             return out  # 有回應但無 T0 列，不必重試
