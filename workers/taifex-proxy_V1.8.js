@@ -4096,7 +4096,15 @@ async function retryPendingSnapshotChain(env, date) {
   }
 
   if (chain.found) {
-    const levels = calculateTXOKeyLevels(chain.rows, date);
+    let levels = { found: false };
+    try {
+      levels = calculateTXOKeyLevels(chain.rows, date);
+    } catch (error) {
+      levels = {
+        found: false,
+        error: error?.message || String(error)
+      };
+    }
     if (levels.found) {
       bundle.data = bundle.data || {};
       bundle.data.chain = chain.rows;
@@ -4121,7 +4129,7 @@ async function retryPendingSnapshotChain(env, date) {
       return;
     }
     chain.found = false;
-    chain.reason = "Validated Chain returned no usable key levels";
+    chain.reason = levels.error || "Validated Chain returned no usable key levels";
   }
 
   const retryCount = Number(pending.retry_count || 0) + 1;
