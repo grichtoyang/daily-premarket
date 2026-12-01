@@ -177,7 +177,7 @@ The following changes are now present on `phase2-p0-ui-fixes`; they are reposito
 
 ### Validation boundary
 
-- Worker JavaScript syntax compilation: PASS (local syntax-only compilation of the fetched Repo source).
+- Worker JavaScript syntax compilation: PASS (V8 `new Function` syntax-only compilation of the fetched Repo source).
 - Worker parser/coverage logic harness: PASS for complete institutional rows, rejection of missing numeric values, valid Chain/Walls fixture and complete coverage fixture.
 - Python regression tests: NOT TESTED (no Python test runner was invoked).
 - Full Worker HTTP/TAIFEX integration tests: NOT TESTED.
