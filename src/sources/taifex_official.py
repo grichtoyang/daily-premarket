@@ -45,6 +45,7 @@ def _get(path: str, timeout: int = 60):
         _cache[path] = []
         import time
         for attempt in range(2):
+            r = None
             try:
                 r = requests.get(BASE + path, headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
                 r.raise_for_status()
@@ -52,9 +53,25 @@ def _get(path: str, timeout: int = 60):
                 if isinstance(j, list) and j:
                     _cache[path] = j
                     break
+                if path == "/OpenInterestOfLargeTradersOptions":
+                    print(
+                        "[WARN] taifex official options top10 empty response "
+                        f"try={attempt + 1} http_status={r.status_code} "
+                        f"content_type={r.headers.get('content-type')} "
+                        f"body_length={len(r.text)}"
+                    )
                 time.sleep(3)
             except Exception as e:  # noqa: BLE001
-                print(f"[WARN] taifex official {path} failed (try {attempt + 1}): {e}")
+                if path == "/OpenInterestOfLargeTradersOptions" and r is not None:
+                    preview = " ".join(r.text[:240].split())
+                    print(
+                        "[WARN] taifex official options top10 response diagnostic "
+                        f"try={attempt + 1} http_status={r.status_code} "
+                        f"content_type={r.headers.get('content-type')} "
+                        f"body_length={len(r.text)} body_preview={preview!r} error={e}"
+                    )
+                else:
+                    print(f"[WARN] taifex official {path} failed (try {attempt + 1}): {e}")
                 time.sleep(2 ** (attempt + 1))
     return _cache[path]
 
