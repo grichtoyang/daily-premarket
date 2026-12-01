@@ -160,3 +160,28 @@ curl -i "https://taifex.grichtoyang.workers.dev/snapshots/bundle?date=YYYY-MM-DD
 - `workers/twse-proxy_V1.2.js`：本次不變更。
 
 Python 使用既有 `TAIFEX_PROXY_BASE_URL`；Worker 版本文件更新不代表變更 Python URL、資料 schema、其他資料來源或 daily-data workflow。
+
+
+## 2026-12-01 maintenance patch — Repo V1.8 (not yet approved for deployment)
+
+The following changes are now present on `phase2-p0-ui-fixes`; they are repository changes only and do not alter the deployed Cloudflare Worker.
+
+- Python `src/sources/taifex_official.py`: normalize official large-trader CSV Chinese headers (date, contract, call/put side, trader type, settlement month, Top-10 buy/sell); decode UTF-8-SIG / Big5 and strip a real BOM.
+- Python proxy consumer: reject Worker Top-10 responses whose actual date or contract month differs from the requested date/month.
+- Worker Top-10 endpoints: reject futures date/month mismatch; require options Call and Put data to share the selected actual date and requested month.
+- Worker institutional parsers: require exactly one Foreign, Investment Trust and Dealer row; reject duplicate institutions and missing/non-numeric required values while preserving numeric zero.
+- Snapshot coverage: Top-10 futures is scoped to one actual source date; Chain must pass the existing `validateSnapshotChain` contract; Walls must contain Call Wall, Put Wall, Max Pain and primary expiry fields. Empty objects no longer count as complete.
+- Snapshot writes: scheduled/manual writes and pending Chain recovery re-read the latest KV bundle and preserve valid existing Chain/Walls or refuse a complete-to-partial regression.
+
+**KV concurrency limitation:** Cloudflare KV does not provide compare-and-swap here. The final re-read/merge narrows stale-bundle overwrites but cannot serialize concurrent invocations; a write can still occur between the final read and put. This patch does not claim to provide an atomic lock. A strict no-race guarantee would require an atomic coordinator/storage primitive (for example, a Durable Object), which is outside this patch and would require explicit infrastructure approval.
+
+### Validation boundary
+
+- Worker JavaScript syntax compilation: PASS (local syntax-only compilation of the fetched Repo source).
+- Worker parser/coverage logic harness: PASS for complete institutional rows, rejection of missing numeric values, valid Chain/Walls fixture and complete coverage fixture.
+- Python regression tests: NOT TESTED (no Python test runner was invoked).
+- Full Worker HTTP/TAIFEX integration tests: NOT TESTED.
+- Cloudflare KV concurrency under real simultaneous Cron/manual invocations: NOT TESTED; KV atomicity remains a known limitation.
+- Cloudflare deployment and post-deployment GET checks: NOT DONE.
+
+Do not deploy this Repo candidate until the Python regression suite and Worker endpoint/contract tests have been run and reviewed. No Cloudflare settings, Cron expressions, bindings, secrets, deployments or daily-data workflows were changed by this patch.
