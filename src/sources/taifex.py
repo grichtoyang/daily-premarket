@@ -880,8 +880,25 @@ def snapshot_bundle(date: str, timeout: int = 40) -> dict | None:
             if isinstance(j, dict) and j.get("ok") is True and isinstance(j.get("data"), dict):
                 b = j["data"]
                 inner = b.get("data") if isinstance(b.get("data"), dict) else b
-                trust_pos = str(b.get("collected_at", ""))[:10] == j.get("date")
-                _res = {"date": j.get("date"), "data": inner, "trust_pos": trust_pos}
+                coverage = b.get("coverage") if isinstance(b.get("coverage"), dict) else None
+                collection_status = b.get("collection_status") or "unknown"
+                # Position deltas are trusted independently from unrelated bundle
+                # datasets, but both position datasets must actually be present.
+                position_data_present = all(
+                    isinstance(inner.get(key), list) and len(inner[key]) > 0
+                    for key in ("fut_trade_day", "opt_pos_day")
+                )
+                trust_pos = (
+                    str(b.get("collected_at", ""))[:10] == j.get("date")
+                    and position_data_present
+                )
+                _res = {
+                    "date": j.get("date"),
+                    "data": inner,
+                    "trust_pos": trust_pos,
+                    "collection_status": collection_status,
+                    "coverage": coverage,
+                }
                 _SNAP_CACHE[_ck] = _res
                 return _res
             print(f"[WARN] snapshot ok!=true (try {_try + 1})")
