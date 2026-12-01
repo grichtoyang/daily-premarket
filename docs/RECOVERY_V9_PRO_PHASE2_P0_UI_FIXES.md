@@ -1685,3 +1685,7 @@ Commits：
 
 - `e442543f1a31bac4fd08ffcdbd55e0f441ed90fd`：Health 版本字串改為 `V1.8 — Repo baseline with same-day snapshot recovery`，讓部署後可辨識 Repo 候選，不升版為 V1.9。
 - `1593f4efb04415c45325c6282a9aabc86fac4b2f`：DEPLOY 文件同步更新 Health 預期字串。
+
+- `0be888ac4dd0918171ba37fc4112e19d5943c4fa`：每日 Cron 與受控手動寫入均保護既有 Chain／walls，避免新的 partial bundle 覆蓋先前有效 Chain。
+- `aee826fc26d5b3579147be10bfee154f1366f013`：手動寫入因資料回退保護而略過時回傳 HTTP 409／`ok:false`，避免回報假成功。
+- `4cbf748e03d82e2d860cbefa14164ddfac639284`：部署文件同步記錄上述保護與 HTTP 409 行為。
