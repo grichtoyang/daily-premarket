@@ -774,20 +774,26 @@ async function fetchOptionsTop10Rows(requestedMonth = null, requestedDate = null
     (row.CallPut === "買權" || row.CallPut === "賣權") &&
     row.SettlementMonth !== "999912" && row.SettlementMonth !== "666666"
   );
-  const apiDates = [...new Set(apiRows.map(row => apiDateISO(row.Date || row.date)).filter(Boolean))];
+  const apiDates = [...new Set(apiRows.map(row => apiDateISO(row.Date || row.date)).filter(Boolean))].sort();
+  const selectedDate = requestedDate
+    ? (apiDates.includes(requestedDate) ? requestedDate : null)
+    : (apiDates[apiDates.length - 1] || null);
+  const datedRows = selectedDate
+    ? apiRows.filter(row => apiDateISO(row.Date || row.date) === selectedDate)
+    : [];
   const apiMonthRows = requestedMonth
-    ? apiRows.filter(row => String(row.SettlementMonth) === String(requestedMonth))
-    : apiRows;
+    ? datedRows.filter(row => String(row.SettlementMonth) === String(requestedMonth))
+    : datedRows;
   const apiHasBothSides = ["買權", "賣權"].every(side =>
     apiMonthRows.some(row => row.CallPut === side &&
       nullableNumber(row.Top10Buy) !== null &&
       nullableNumber(row.Top10Sell) !== null)
   );
-  if (api.found && apiHasBothSides) {
+  if (api.found && selectedDate && apiHasBothSides) {
     return {
       found: true,
-      rows: apiRows,
-      date: apiDates.length === 1 ? apiDates[0] : null,
+      rows: datedRows,
+      date: selectedDate,
       source_format: api.source_format || "json",
       source: "openapi",
       diagnostics: {
@@ -1303,87 +1309,43 @@ function parseFuturesInstitutionalOI(rows) {
     };
   }
 
+  const required = new Set(["foreign", "investment_trust", "dealer"]);
+  const seen = new Set();
   const data = [];
+  let duplicateInstitution = false;
 
   for (let i = txIndex; i < rows.length; i++) {
-
     const row = rows[i];
-
     if (i > txIndex) {
-
-      const product = row.find(x =>
-        x.includes("期貨")
-      );
-
-      if (
-        product &&
-        ![
-          "自營商",
-          "投信",
-          "外資",
-          "陸資"
-        ].includes(product)
-      ) {
-        break;
-      }
+      const product = row.find(x => String(x ?? "").includes("期貨"));
+      if (product && !["自營商", "投信", "外資", "陸資"].includes(product)) break;
     }
-
-    const idx = row.findIndex(x =>
-      institutionCode(x)
-    );
-
+    const idx = row.findIndex(x => institutionCode(x));
     if (idx < 0) continue;
-
-    const institution =
-      institutionCode(row[idx]);
-
+    const institution = institutionCode(row[idx]);
+    if (!required.has(institution)) continue;
+    if (seen.has(institution)) {
+      duplicateInstitution = true;
+      continue;
+    }
     const v = row.slice(idx + 1);
-
-    /*
-     * v:
-     * [交易多方口數,
-     *  交易多方金額,
-     *  交易空方口數,
-     *  交易空方金額,
-     *  交易淨額口數,
-     *  交易淨額金額,
-     *  OI多方口數,
-     *  OI多方金額,
-     *  OI空方口數,
-     *  OI空方金額,
-     *  OI淨額口數,
-     *  OI淨額金額]
-     */
-
     if (v.length < 12) continue;
-
+    const values = v.slice(6, 12).map(nullableNumber);
+    if (values.length !== 6 || values.some(value => value === null || !Number.isFinite(value))) continue;
+    seen.add(institution);
     data.push({
       institution,
-
-      long_oi:
-        number(v[6]),
-
-      long_oi_amount:
-        number(v[7]),
-
-      short_oi:
-        number(v[8]),
-
-      short_oi_amount:
-        number(v[9]),
-
-      net_oi:
-        number(v[10]),
-
-      net_oi_amount:
-        number(v[11])
+      long_oi: values[0],
+      long_oi_amount: values[1],
+      short_oi: values[2],
+      short_oi_amount: values[3],
+      net_oi: values[4],
+      net_oi_amount: values[5]
     });
-
-    if (data.length >= 3) break;
   }
-
   return {
-    found: data.length === 3,
+    found: !duplicateInstitution && data.length === 3 &&
+      [...required].every(name => seen.has(name)),
     data
   };
 }
@@ -1433,55 +1395,39 @@ function parseOptionsInstitutional(rows) {
     };
   }
 
+  const required = new Set(["foreign", "investment_trust", "dealer"]);
+  const seen = new Set();
   const data = [];
+  let duplicateInstitution = false;
 
   for (let i = index; i < rows.length; i++) {
-
     const row = rows[i];
-
-    const product = row.find(x =>
-      x.includes("選擇權")
-    );
-
-    if (
-      i > index &&
-      product &&
-      ![
-        "自營商",
-        "投信",
-        "外資",
-        "陸資"
-      ].includes(product)
-    ) {
-      break;
-    }
-
-    const idx = row.findIndex(x =>
-      institutionCode(x)
-    );
-
+    const product = row.find(x => String(x ?? "").includes("選擇權"));
+    if (i > index && product && !["自營商", "投信", "外資", "陸資"].includes(product)) break;
+    const idx = row.findIndex(x => institutionCode(x));
     if (idx < 0) continue;
-
-    const institution =
-      institutionCode(row[idx]);
-
-    const v = row.slice(idx + 1);
-
+    const institution = institutionCode(row[idx]);
+    if (!required.has(institution)) continue;
+    if (seen.has(institution)) {
+      duplicateInstitution = true;
+      continue;
+    }
+    const values = row.slice(idx + 1, idx + 7).map(nullableNumber);
+    if (values.length !== 6 || values.some(value => value === null || !Number.isFinite(value))) continue;
+    seen.add(institution);
     data.push({
       institution,
-      long_volume: number(v[0]),
-      long_amount: number(v[1]),
-      short_volume: number(v[2]),
-      short_amount: number(v[3]),
-      net_volume: number(v[4]),
-      net_amount: number(v[5])
+      long_volume: values[0],
+      long_amount: values[1],
+      short_volume: values[2],
+      short_amount: values[3],
+      net_volume: values[4],
+      net_amount: values[5]
     });
-
-    if (data.length >= 3) break;
   }
-
   return {
-    found: data.length === 3,
+    found: !duplicateInstitution && data.length === 3 &&
+      [...required].every(name => seen.has(name)),
     data
   };
 }
@@ -3915,45 +3861,60 @@ function validateSnapshotChain(rows) {
   };
 }
 
-function snapshotHasChainAndWalls(bundle) {
+function snapshotWallsAreValid(walls) {
   return Boolean(
-    bundle &&
-    Array.isArray(bundle.data?.chain) &&
-    bundle.data.chain.length > 0 &&
-    bundle.data.walls &&
-    typeof bundle.data.walls === "object"
+    walls && typeof walls === "object" &&
+    Number.isFinite(nullableNumber(walls.call_wall?.strike)) &&
+    Number.isFinite(nullableNumber(walls.put_wall?.strike)) &&
+    Number.isFinite(nullableNumber(walls.max_pain?.strike)) &&
+    walls.primary_expiry &&
+    String(walls.primary_expiry.contract_month || "").trim() &&
+    apiDateISO(walls.primary_expiry.expiry)
   );
+}
+
+function snapshotHasChainAndWalls(bundle) {
+  if (!bundle || !Array.isArray(bundle.data?.chain) ||
+      !snapshotWallsAreValid(bundle.data?.walls)) return false;
+  return validateSnapshotChain(bundle.data.chain).found;
+}
+
+function rowsHaveSingleDate(rows) {
+  if (!Array.isArray(rows) || !rows.length) return false;
+  const dates = [...new Set(rows.map(row => apiDateISO(row?.Date || row?.date)).filter(Boolean))];
+  return dates.length === 1;
 }
 
 function updateSnapshotBundleCoverage(bundle) {
   const expectedDatasets = [
-    "top10fut",
-    "top10opt",
-    "chain",
-    "fut_trade_day",
-    "fut_trade_night",
-    "opt_pos_day",
-    "walls"
+    "top10fut", "top10opt", "chain",
+    "fut_trade_day", "fut_trade_night", "opt_pos_day", "walls"
   ];
-  const availableDatasets = expectedDatasets.filter((key) => {
-    const value = bundle.data[key];
+  const data = bundle.data || {};
+  const availableDatasets = expectedDatasets.filter(key => {
+    const value = data[key];
+    if (key === "top10fut") {
+      return Array.isArray(value) && rowsHaveSingleDate(value) &&
+        value.some(row => row?.Contract === "TX" &&
+          String(row.TypeOfTraders) === "0" &&
+          nullableNumber(row.Top10Buy) !== null &&
+          nullableNumber(row.Top10Sell) !== null);
+    }
     if (key === "top10opt") {
-      return Array.isArray(value) &&
+      return Array.isArray(value) && rowsHaveSingleDate(value) &&
         ["買權", "賣權"].every(side => value.some(row =>
           row && row.Contract === "TXO" &&
           String(row.TypeOfTraders) === "0" &&
           row.CallPut === side &&
           nullableNumber(row.Top10Buy) !== null &&
-          nullableNumber(row.Top10Sell) !== null &&
-          apiDateISO(row.Date) !== null
+          nullableNumber(row.Top10Sell) !== null
         ));
     }
-    if (Array.isArray(value)) return value.length > 0;
-    return value !== null && typeof value === "object";
+    if (key === "chain") return validateSnapshotChain(value).found;
+    if (key === "walls") return snapshotWallsAreValid(value);
+    return Array.isArray(value) && value.length > 0;
   });
-  const missingDatasets = expectedDatasets.filter(
-    key => !availableDatasets.includes(key)
-  );
+  const missingDatasets = expectedDatasets.filter(key => !availableDatasets.includes(key));
   bundle.coverage = {
     expected: expectedDatasets,
     available: availableDatasets,
@@ -6778,6 +6739,17 @@ export default {
           r.Contract === "TX" && String(r.TypeOfTraders) === "0"
         );
         const picked = pickTop10Row(tx, requestedMonth);
+        if (requestedDate && picked.date !== requestedDate) {
+          return json({
+            ok: false,
+            source: "TAIFEX",
+            dataset: "futures_top10",
+            market: "TX",
+            requested_date: requestedDate,
+            actual_date: picked.date || null,
+            error: `TAIFEX futures Top10 date ${picked.date || "unknown"} != requested ${requestedDate}`
+          }, 502);
+        }
         if (!picked.row) {
           return json({
             ok: false,
