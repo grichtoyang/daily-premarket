@@ -16,8 +16,6 @@ https://taifex.grichtoyang.workers.dev/
 from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 import sys
-import csv
-import io
 from datetime import datetime
 import requests
 from src.utils import HEADERS
@@ -104,27 +102,6 @@ def _get_impl(ep: str, t0: str, timeout: int = 40) -> dict | None:
                 except Exception as e:  # noqa: BLE001
                     j = None
                     diagnostic["detail"] = f"Invalid Worker JSON: {e}"[:400]
-                    if ep == "futures-institutional-oi-history":
-                        # CSV is an official TAIFEX OpenAPI response format; parse it
-                        # rather than treating a valid CSV body as a transport failure.
-                        try:
-                            reader = csv.DictReader(io.StringIO(r.text.lstrip("\\ufeff")))
-                            csv_rows = [
-                                {
-                                    str(key).strip().lstrip("\\ufeff"): (
-                                        value.strip() if isinstance(value, str) else value
-                                    )
-                                    for key, value in row.items()
-                                    if key is not None
-                                }
-                                for row in reader
-                            ]
-                            csv_rows = [row for row in csv_rows if any(v not in (None, "") for v in row.values())]
-                            if csv_rows:
-                                _LAST_FETCH_ERRORS.pop(ep, None)
-                                return {"ok": True, "date": t0, "data": csv_rows, "source_format": "csv"}
-                        except Exception as csv_error:  # noqa: BLE001
-                            diagnostic["detail"] = f"JSON parse: {e}; CSV parse: {csv_error}"[:400]
                 if isinstance(j, dict) and j.get("ok") is True and j.get("data") is not None:
                     if ep == "futures-institutional":
                         _valid, _reason = _valid_futures_institutional_payload(j, t0)
