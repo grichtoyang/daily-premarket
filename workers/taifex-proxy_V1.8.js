@@ -4191,10 +4191,10 @@ async function collectSnapshotBundle(taipeiISO, taifexSlash) {
     };
   }
 
-  /* 每次 Chain 請求最多 25 秒；首次失敗後最多再試 4 次，成功即停止。 */
+  /* 每日快照只做 1 次 Chain 請求；失敗後交由半小時 Cron 分批補抓，避免單次 Cron 累積 CPU。 */
   try {
     let c = { found: false };
-    const maxAttempts = 5;
+    const maxAttempts = 1;
     for (let attempt = 1; attempt <= maxAttempts && !c.found; attempt++) {
       try {
         c = await fetchTXOChainForDate(taifexSlash);
