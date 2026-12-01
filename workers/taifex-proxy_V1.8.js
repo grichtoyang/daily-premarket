@@ -3766,6 +3766,33 @@ async function collectSnapshotBundle(taipeiISO, taifexSlash) {
     }
   } catch (_) { /* keep partial bundle */ }
 
+  // A persisted/readable bundle is not necessarily a complete collection.
+  // Keep coverage explicit so consumers and operators can distinguish the two.
+  const expectedDatasets = [
+    "top10fut",
+    "top10opt",
+    "chain",
+    "fut_trade_day",
+    "fut_trade_night",
+    "opt_pos_day",
+    "walls"
+  ];
+  const availableDatasets = expectedDatasets.filter((key) => {
+    const value = bundle.data[key];
+    if (Array.isArray(value)) return value.length > 0;
+    return value !== null && typeof value === "object";
+  });
+  const missingDatasets = expectedDatasets.filter(
+    (key) => !availableDatasets.includes(key)
+  );
+  bundle.coverage = {
+    expected: expectedDatasets,
+    available: availableDatasets,
+    missing: missingDatasets,
+    complete: missingDatasets.length === 0
+  };
+  bundle.collection_status = bundle.coverage.complete ? "complete" : "partial";
+
   return bundle;
 }
 
@@ -6347,13 +6374,16 @@ export default {
           actual = dates[dates.length - 1];
           raw = await env.SNAPSHOTS.get(`snapshot:${actual}`);
         }
+        const storedBundle = JSON.parse(raw);
         return json({
           ok: true,
           source: "TAIFEX",
           dataset: "snapshot_bundle",
           date: actual,
           requested_date: requested,
-          data: JSON.parse(raw),
+          collection_status: storedBundle.collection_status || "unknown",
+          coverage: storedBundle.coverage || null,
+          data: storedBundle,
           parser: { version: "1.4", endpoint: "snapshots-bundle" }
         });
       } catch (error) {
@@ -6395,7 +6425,9 @@ export default {
           source: "TAIFEX",
           dataset: "snapshot_write",
           date: iso,
-          coverage: sizes,
+          collection_status: bundle.collection_status || "unknown",
+          dataset_coverage: bundle.coverage || null,
+          sizes,
           parser: { version: "1.4", endpoint: "snapshots-write-now" }
         });
       } catch (error) {
