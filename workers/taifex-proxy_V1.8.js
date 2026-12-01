@@ -4304,6 +4304,19 @@ export default {
           parseFuturesInstitutionalOI(
             result.rows
           );
+        const actualDate = pageDataDate(result.html);
+        const expectedDate = queryDateToISO(taifexDate);
+        if (!parsed.found || actualDate !== expectedDate) {
+          return json({
+            ok: false,
+            source: "TAIFEX",
+            dataset: "futures_institutional_oi",
+            error: `TAIFEX OI source date ${actualDate || "unknown"} != requested ${expectedDate}, or rows incomplete`,
+            error_code: "FUTURES_INSTITUTIONAL_OI_DATE_OR_DATA_INVALID",
+            requested_date: expectedDate,
+            returned_date: actualDate
+          }, 502);
+        }
 
         return json({
           ok: true,
@@ -4311,8 +4324,7 @@ export default {
           dataset: "futures_institutional_oi",
           market: "TX",
           session: "regular",
-          date:
-            queryDateToISO(taifexDate),
+          date: actualDate,
           data: parsed.data,
           parser: {
             version: "4.2",
@@ -4419,6 +4431,19 @@ export default {
                 );
 
               const actualDate = result.date || pageDataDate(result.html);
+              if (attempt === 0 && (!parsed.found || actualDate !== startISO)) {
+                return json({
+                  ok: false,
+                  source: "TAIFEX",
+                  dataset: "futures_institutional_oi_history",
+                  market: "TX",
+                  session: "regular",
+                  requested_date: startISO,
+                  returned_date: actualDate || null,
+                  error: "TAIFEX did not return verified T0 institutional OI data",
+                  error_code: "FUTURES_INSTITUTIONAL_OI_T0_MISSING"
+                }, 502);
+              }
               if (parsed.found && actualDate === isoDate) {
                 history.push({
                   label:
