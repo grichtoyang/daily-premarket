@@ -360,8 +360,6 @@ def build(t0: str) -> dict:
 
     # ---- 融資融券 (HiStock 金額口徑為主：融資億元/融券張) ----
     hs = histock.get(t0)
-    mtw = spot_raw.margin_tw()
-    mtp = spot_raw.tpex_margin(roc)
     margin = {"fin_yi": None, "fin_chg_yi": None, "s_bal": None, "s_chg": None, "ratio": None}
     L, O = hs.get("listed"), hs.get("otc")
     margin_totals, margin_status = _margin_market_totals(L, O)
@@ -371,6 +369,10 @@ def build(t0: str) -> dict:
         if L is None or O is None:
             notes.append("HiStock 僅取得單一市場；不將單邊值冒充上市+上櫃合計")
     else:
+        # Official per-stock endpoints are true fallbacks; do not fetch them
+        # when HiStock already supplied the primary margin data.
+        mtw = spot_raw.margin_tw()
+        mtp = spot_raw.tpex_margin(roc)
         notes.append("HiStock 未取得，融資餘額/增減標 unavailable (官方逐股加總僅有張數)")
         if mtw["sbal"] is not None or mtp["sbal"] is not None:
             margin["s_bal"], s_bal_status = _complete_market_sum(mtw["sbal"], mtp["sbal"])

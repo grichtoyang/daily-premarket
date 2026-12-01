@@ -18,6 +18,7 @@ from src.utils import HEADERS
 
 TWSE_API = "https://openapi.twse.com.tw/v1"
 TPEX_API = "https://www.tpex.org.tw/openapi/v1"
+RAW_SOURCE_TIMEOUT = 20
 SBL_SOURCE_TIMEOUT = 15
 BREADTH_SOURCE_TIMEOUT = 15
 
@@ -51,7 +52,7 @@ def _complete_row_delta(rows: list[dict], positive_field: str, negative_field: s
         return None
     return sum(positive) - sum(negative)
 
-def _get_json(url: str, timeout: int = 40):
+def _get_json(url: str, timeout: int = RAW_SOURCE_TIMEOUT):
     try:
         r = requests.get(url, headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
         r.raise_for_status()
