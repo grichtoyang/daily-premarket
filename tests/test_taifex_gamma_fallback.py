@@ -12,25 +12,23 @@ from src.sources.taifex import (
 
 class GammaFallbackAvailabilityTests(unittest.TestCase):
 
-    def test_initial_batch_fetches_in_parallel_with_bounded_worker_pool(self):
-        from threading import Barrier, current_thread
-
-        # Two simultaneous workers are sufficient to prove fan-out without
-        # coupling the test to the exact size of BUILD_INITIAL_EPS.
-        barrier = Barrier(2)
-        seen_threads = set()
+    def test_initial_batch_submits_all_endpoints_to_bounded_executor(self):
+        calls = []
 
         def fetch(ep, day):
-            self.assertEqual(day, "2026-11-30")
-            seen_threads.add(current_thread().name)
-            barrier.wait(timeout=3)
+            calls.append((ep, day))
             return {"endpoint": ep, "date": day}
 
-        result = _fetch_initial_batch(fetch, "2026-11-30")
+        with patch("src.sources.taifex.ThreadPoolExecutor") as executor:
+            pool = executor.return_value.__enter__.return_value
+            pool.submit.side_effect = lambda fn, ep, day: Mock(result=fn(ep, day))
+            result = _fetch_initial_batch(fetch, "2026-11-30")
+
+        self.assertEqual(executor.call_args.kwargs["max_workers"], 4)
+        self.assertEqual(pool.submit.call_count, len(BUILD_INITIAL_EPS))
         self.assertEqual(set(result), set(BUILD_INITIAL_EPS))
         self.assertTrue(all(result[ep]["endpoint"] == ep for ep in BUILD_INITIAL_EPS))
-        self.assertGreaterEqual(len(seen_threads), 2)
-        self.assertTrue(all(name.startswith("taifex-initial") for name in seen_threads))
+        self.assertTrue(all(day == "2026-11-30" for _, day in calls))
 
     def test_build_initial_fetch_excludes_unused_legacy_market_structure_endpoint(self):
         self.assertNotIn("options-market-structure", BUILD_INITIAL_EPS)
