@@ -858,7 +858,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A("")
     A("#### 2.2 上櫃公司")
     A("")
-    A("**資料來源：** `TPEX OpenAPI tpex_mainborad_highlight`")
+    A(f"**資料來源：** `{SRC_OTC}`")
     A("")
     A(_tbl([("上漲家數", _fi(ob["up"]), _source_if_available(ob["up"], SRC_OTC)),
             ("下跌家數", _fi(ob["down"]), _source_if_available(ob["down"], SRC_OTC)),
