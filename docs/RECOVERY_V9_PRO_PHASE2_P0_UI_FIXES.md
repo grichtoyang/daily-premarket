@@ -1713,7 +1713,7 @@ Commits：
    - 修正 UTF-8 BOM fixture，增加中文 CSV 欄名及 Call／Put 欄位案例。
 3. `workers/taifex-proxy_V1.8.js`
    - Futures Top10 endpoint 驗證指定日期及月份。
-   - Options Top10 只接受單一實際日期的資料；Call／Put 共用同一日期，並驗證指定月份。
+   - Options Top10 只接受單一實際日期的資料；Call／Put 必須有共同可用月份，並共用同一日期及指定月份。
    - CSV fallback 增加中文 Call／Put 欄位 alias。
    - Futures OI／Options institutional parser 要求外資、投信、自營商各一筆；拒絕重複法人及缺漏／非數值欄位，合法數值 0 仍有效。
    - Snapshot Top10 futures 限定單一最新來源日期。
@@ -1740,6 +1740,6 @@ Commits：
 **目前仍不可宣稱已完成部署驗收，亦不建議直接部署。** Worker syntax 與部分 parser/coverage harness 已通過，但 Python regression tests、Worker HTTP/contract tests 及正式 Cloudflare KV 併發情境仍未測。KV 最終讀寫間仍有無法由一般 KV get/put 消除的競態窗口；若要求嚴格原子互斥，需另行批准 Durable Object 等基礎設施方案。本批只有單一模型自我複核，並非獨立多模型審核。
 
 
-- 本輪 Worker 程式碼最後修改 commit（文件更新前）：`4a244a90cdb2139aea5b69337ba9b1b68b848f8a`；Worker blob：`a552c043a6460d2b7a70e499e7bcaf77b890090e`。
+- 本輪 Worker 程式碼最後修改 commit（文件更新前）：`eef8fe2d605c6902dcf660ea0c2a3568d7dd9dea`；Worker blob：`8ca8b6547a7fc4b02f9d5c5fff12685f60489987`。
 - Python CSV／Proxy blob：`51a3146d4c4a4dbfcbfd6e6206440cbdfd995501`；Regression test blob：`f91644a4ae0e1d32c6be4dcc347b0a0066af075f`。
 - Worker source syntax 與抽取 parser／coverage harness 已在 V8 執行；Python unittest 仍未執行。這不是完整測試 PASS，也不是 Cloudflare 部署驗收。
