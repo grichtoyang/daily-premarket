@@ -688,7 +688,12 @@ function parseOptionsTop10WebRows(html, requestedMonth = null) {
   };
 
   for (const row of rows) {
-    if (row.some(cell => /臺指/.test(String(cell)))) product = "TXO";
+    const firstCell = String(row[0] ?? "").trim();
+    if (firstCell && !/^20\\d{2}$/.test(firstCell) &&
+        !/^(0?[1-9]|1[0-2])$/.test(firstCell)) {
+      if (/臺指/.test(firstCell)) product = "TXO";
+      else product = null;
+    }
     if (row.some(cell => /買權/.test(String(cell)))) callPut = "買權";
     else if (row.some(cell => /賣權/.test(String(cell)))) callPut = "賣權";
 
