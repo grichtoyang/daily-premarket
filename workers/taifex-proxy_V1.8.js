@@ -4082,8 +4082,30 @@ async function retryPendingSnapshotChain(env, date) {
       };
       bundle.chain_recovered_at = new Date().toISOString();
       bundle.chain_recovery_validation = chain.validation?.checks || null;
-      updateSnapshotBundleCoverage(bundle);
-      await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
+
+      // KV has no compare-and-swap. Re-read immediately before the patch so
+      // a concurrent daily collection is not overwritten with this retry's
+      // older copy of unrelated datasets. This narrows, but cannot eliminate,
+      // the final read/write race inherent to KV.
+      const latestRaw = await env.SNAPSHOTS.get(snapshotKey);
+      if (!latestRaw) {
+        throw new Error("Snapshot bundle disappeared before Chain recovery write");
+      }
+      let latestBundle;
+      try {
+        latestBundle = JSON.parse(latestRaw);
+      } catch (error) {
+        throw new Error("Latest snapshot bundle is invalid; refusing stale overwrite");
+      }
+      if (!latestBundle || latestBundle.date !== date || !latestBundle.data) {
+        throw new Error("Latest snapshot bundle date/schema mismatch; refusing stale overwrite");
+      }
+      latestBundle.data.chain = bundle.data.chain;
+      latestBundle.data.walls = bundle.data.walls;
+      latestBundle.chain_recovered_at = bundle.chain_recovered_at;
+      latestBundle.chain_recovery_validation = bundle.chain_recovery_validation;
+      updateSnapshotBundleCoverage(latestBundle);
+      await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(latestBundle));
       await env.SNAPSHOTS.delete(pendingKey);
       console.log(JSON.stringify({
         event: "snapshot_pending_recovered",
