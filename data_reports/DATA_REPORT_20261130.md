@@ -3,7 +3,7 @@
 - 報告日期：`2026-12-01`
 - T0 交易日期：`2026-11-30`
 - 首次資料產出時間：`2026-12-01 10:48:35`
-- 本次更新開始時間：`2026-12-01 11:40:22`
+- 本次更新開始時間：`2026-12-01 15:15:19`
 - 時區：`Asia/Taipei`
 - 產出盤別：`全日`
 - 產出者：`actions`
@@ -19,28 +19,28 @@
 
 | 項目 | 數值 | 單位 | 資料來源 |
 |---|---|---|---|
-| 加權指數 | 41,119.55 | 點 | 沿用前版（原來源：twse-proxy） |
+| 加權指數 | 41,119.55 | 點 | twse-proxy |
 | 開盤 | 39,904.07 | 點 | FinMind TaiwanStockPrice TAIEX |
 | 最高 | 41,208.27 | 點 | FinMind TaiwanStockPrice TAIEX |
 | 最低 | 39,904.07 | 點 | FinMind TaiwanStockPrice TAIEX |
-| 收盤 | 41,119.55 | 點 | 沿用前版（原來源：twse-proxy） |
-| 漲跌點數 | 1,811.47 | 點 | 沿用前版（原來源：twse-proxy） |
-| 漲跌幅 | +4.61 | % | 沿用前版（原來源：twse-proxy） |
-| 成交金額 | 10,444.3 | 億元 | FinMind Trading_money |
+| 收盤 | 41,119.55 | 點 | twse-proxy |
+| 漲跌點數 | 1,811.47 | 點 | twse-proxy |
+| 漲跌幅 | +4.61 | % | twse-proxy |
+| 成交金額 | 10,444.3 | 億元 | twse-proxy market_statistics |
 
 ### 2. 市場漲跌家數
 
 #### 2.1 上市公司
 
-**資料來源：** `Cloudflare Worker：twse-proxy` (備援 `TWSE OpenAPI twtazu_od`)
+**資料來源：** `Cloudflare Worker：twse-proxy` (備援 `TWSE MI_INDEX type=MS`；最後備援 `TWSE OpenAPI twtazu_od`)
 
 | 項目 | 家數 | 資料來源 |
 |---|---|---|
-| 上漲家數 | 788 | 沿用前版（原來源：twse-proxy） |
-| 下跌家數 | 235 | 沿用前版（原來源：twse-proxy） |
-| 平盤家數 | 59 | 沿用前版（原來源：twse-proxy） |
-| 漲停家數 | 84 | 沿用前版（原來源：twse-proxy） |
-| 跌停家數 | 1 | 沿用前版（原來源：twse-proxy） |
+| 上漲家數 | 788 | twse-proxy |
+| 下跌家數 | 235 | twse-proxy |
+| 平盤家數 | 59 | twse-proxy |
+| 漲停家數 | 84 | twse-proxy |
+| 跌停家數 | 1 | twse-proxy |
 
 #### 2.2 上櫃公司
 
@@ -56,18 +56,18 @@
 
 ### 3. 三大法人現貨買賣超
 
-**資料來源：** `twse-proxy /institutional`
+**資料來源：** `TWSE RWD BFI82U`
 
 | 法人別 | 買賣超金額 | 單位 | 資料來源 |
 |---|---|---|---|
-| 外資 | +342.5 | 億元 | twse-proxy /institutional |
-| 投信 | +124.4 | 億元 | twse-proxy /institutional |
-| 自營商 | +69.9 | 億元 | twse-proxy /institutional |
-| 三大法人合計 | +536.8 | 億元 | twse-proxy /institutional |
+| 外資 | +342.5 | 億元 | TWSE RWD BFI82U |
+| 投信 | +124.4 | 億元 | TWSE RWD BFI82U |
+| 自營商 | +69.9 | 億元 | TWSE RWD BFI82U |
+| 三大法人合計 | +536.8 | 億元 | TWSE RWD BFI82U |
 
 ### 4. 融資融券
 
-**資料來源：** 上市+上櫃 `HiStock 上市+上櫃融資融券 (金額口徑；合計需雙市場欄位完整)` (金額口徑)；維持率 `Blave 上市市場融資維持率估算（當日暫估；資料日期：2026-11-30；自建計算備援）`；官方無每日維持率序列
+**資料來源：** 上市+上櫃 `HiStock 上市+上櫃融資融券 (金額口徑；合計需雙市場欄位完整)` (金額口徑)；維持率 `TWSE 上市自建估算（當日暫估；資料日期：2026-11-30；估值 1246 檔；4 檔採最近有效收盤價（價格日期 20261127 至 20261130）；Blave 同 T0 交叉驗證 168.1250%；差異 0.001 個百分點；門檻 <1.00 個百分點；PASS）`；官方無每日維持率序列
 
 | 項目 | 數值 | 單位 | 資料來源 |
 |---|---|---|---|
@@ -75,7 +75,7 @@
 | 融資增減 | +10.1 | 億元 | HiStock 上市+上櫃融資融券 (金額口徑；合計需雙市場欄位完整) |
 | 融券餘額 | 217,300 | 張 | HiStock 上市+上櫃融資融券 (金額口徑；合計需雙市場欄位完整) |
 | 融券增減 | 10,117 | 張 | HiStock 上市+上櫃融資融券 (金額口徑；合計需雙市場欄位完整) |
-| 融資維持率 | 168.12 | % | Blave 上市市場融資維持率估算（當日暫估；資料日期：2026-11-30；自建計算備援） |
+| 融資維持率 | 168.13 | % | TWSE 上市自建估算（當日暫估；資料日期：2026-11-30；估值 1246 檔；4 檔採最近有效收盤價（價格日期 20261127 至 20261130）；Blave 同 T0 交叉驗證 168.1250%；差異 0.001 個百分點；門檻 <1.00 個百分點；PASS） |
 
 ### 5. 借券資料
 
@@ -87,25 +87,25 @@
 
 | 項目 | 上市 | 上櫃 | 兩者合計 | 單位 |
 |---|---|---|---|---|
-| 借券賣出餘額 | unavailable | unavailable | unavailable | 張 |
-| 借券賣出增減 | unavailable | unavailable | unavailable | 張 |
+| 借券賣出餘額 | 18,226,196.592 | 2,096,151.263 | 20,322,347.855 | 張 |
+| 借券賣出增減 | -125,103.473 | -10,310.944 | -135,414.417 | 張 |
 
-- 上市來源：unavailable；增減來源：unavailable
-- 上櫃來源：unavailable；增減來源：unavailable
-- 借券賣出餘額完整性：`unavailable`
-- 借券賣出增減完整性：`unavailable`
-- TWSE TWT93U（上市）：資料日期：`20261130`；最後預定更新：`23:30`；來源回報產製時間：`unavailable`；本次查詢時間：`2026-12-01T11:42:00+08:00`；狀態：`unknown`
-- TPEx S47（上櫃）：資料日期：`20261130`；最後預定更新：`22:30`；來源回報產製時間：`unavailable`；本次查詢時間：`2026-12-01T11:42:41+08:00`；狀態：`unknown`
+- 上市來源：TWSE TWT93U（上市）；增減來源：TWSE TWT93U（上市）
+- 上櫃來源：TPEx S47（上櫃）；增減來源：TPEx S47（上櫃）
+- 借券賣出餘額完整性：`complete`
+- 借券賣出增減完整性：`complete`
+- TWSE TWT93U（上市）：資料日期：`20261130`；最後預定更新：`23:30`；來源回報產製時間：`unavailable`；本次查詢時間：`2026-12-01T15:15:32+08:00`；狀態：`available_after_schedule`
+- TPEx S47（上櫃）：資料日期：`20261130`；最後預定更新：`22:30`；來源回報產製時間：`unavailable`；本次查詢時間：`2026-12-01T15:15:33+08:00`；狀態：`available_after_schedule`
 
 ### 6. 市場成交結構
 
-**資料來源：** 上市 `FinMind Trading_money`、上櫃 `漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php`
+**資料來源：** 上市 `twse-proxy market_statistics`、上櫃 `漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php`
 
 | 項目 | 成交金額 | 單位 | 資料來源 |
 |---|---|---|---|
-| 上市成交金額 | 10,444.3 | 億元 | FinMind Trading_money |
+| 上市成交金額 | 10,444.3 | 億元 | twse-proxy market_statistics |
 | 上櫃成交金額 | 1,728.6 | 億元 | 漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php |
-| 上市櫃成交金額合計 | 12,173.0 | 億元 | FinMind Trading_money／漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php |
+| 上市櫃成交金額合計 | 12,173.0 | 億元 | twse-proxy market_statistics／漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php |
 
 ## 二、重要市場
 
@@ -115,12 +115,12 @@
 
 | 項目 | Yahoo Finance 代號 | 收盤／最新值 | 漲跌值 | 漲跌幅 | 資料日期（交易所時區） | 擷取時間（UTC） | 交易所時區 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| S&P 500 | ^GSPC | 7,344.73 | 47.24 | +0.65 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Nasdaq Composite | ^IXIC | 24,479.21 | 349.71 | +1.45 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Nasdaq 100 | ^NDX | 27,065.43 | 339.04 | +1.27 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Dow Jones | ^DJI | 50,823.73 | 48.79 | +0.10 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| 費城半導體 SOX | ^SOX | 9,438.71 | 252.00 | +2.74 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| VIX | ^VIX | 21.96 | -1.85 | -7.77 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/Chicago | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| S&P 500 | ^GSPC | 7,344.73 | 47.24 | +0.65 | 2026-11-30 | 2026-12-01T07:15:38+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Nasdaq Composite | ^IXIC | 24,479.21 | 349.71 | +1.45 | 2026-11-30 | 2026-12-01T07:15:38+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Nasdaq 100 | ^NDX | 27,065.43 | 339.04 | +1.27 | 2026-11-30 | 2026-12-01T07:15:38+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Dow Jones | ^DJI | 50,823.73 | 48.79 | +0.10 | 2026-11-30 | 2026-12-01T07:15:38+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 費城半導體 SOX | ^SOX | 9,438.71 | 252.00 | +2.74 | 2026-11-30 | 2026-12-01T07:15:38+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| VIX | ^VIX | 21.96 | -1.85 | -7.77 | 2026-11-30 | 2026-12-01T07:15:38+00:00 | America/Chicago | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 2. 亞洲主要指數
 
@@ -128,11 +128,11 @@
 
 | 項目 | Yahoo Finance 代號 | 收盤／最新值 | 漲跌值 | 漲跌幅 | 資料日期（交易所時區） | 擷取時間（UTC） | 交易所時區 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| 日經225 | ^N225 | 60,070.75 | 1,359.64 | +2.32 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | Asia/Tokyo | Yahoo Finance Chart API daily-bar fallback（query2.finance.yahoo.com） |
-| 韓國KOSPI | ^KS11 | 5,221.17 | 305.49 | +6.21 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | Asia/Seoul | Yahoo Finance Chart API daily-bar fallback（query2.finance.yahoo.com） |
-| 香港恆生 | ^HSI | 22,902.43 | 207.66 | +0.92 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | Asia/Hong_Kong | Yahoo Finance Chart API daily-bar fallback（query2.finance.yahoo.com） |
-| 上海綜合 | 000001.SS | 3,674.49 | 68.00 | +1.89 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | Asia/Shanghai | Yahoo Finance Chart API daily-bar fallback（query2.finance.yahoo.com） |
-| 深圳成分 | 399001.SZ | 11,153.74 | 339.72 | +3.14 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | Asia/Shanghai | Yahoo Finance Chart API daily-bar fallback（query2.finance.yahoo.com） |
+| 日經225 | ^N225 | 60,355.85 | 285.10 | +0.47 | 2026-12-01 | 2026-12-01T07:15:39+00:00 | Asia/Tokyo | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 韓國KOSPI | ^KS11 | 5,284.58 | 63.41 | +1.21 | 2026-12-01 | 2026-12-01T07:15:38+00:00 | Asia/Seoul | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 香港恆生 | ^HSI | 22,902.43 | 207.66 | +0.92 | 2026-11-30 | 2026-12-01T07:15:39+00:00 | Asia/Hong_Kong | Yahoo Finance Chart API daily-bar fallback（query2.finance.yahoo.com） |
+| 上海綜合 | 000001.SS | 3,653.22 | -21.27 | -0.58 | 2026-12-01 | 2026-12-01T07:15:38+00:00 | Asia/Shanghai | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 深圳成分 | 399001.SZ | 11,001.46 | -152.28 | -1.37 | 2026-12-01 | 2026-12-01T07:15:38+00:00 | Asia/Shanghai | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 3. 美股指數期貨
 
@@ -140,10 +140,10 @@
 
 | 項目 | Yahoo Finance 代號 | 最新值 | 漲跌值 | 漲跌幅 | 資料日期（交易所時區） | 擷取時間（UTC） | 交易所時區 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| S&P500期貨 | ES=F | 7,373.00 | 64.75 | +0.89 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Nasdaq100期貨 | NQ=F | 27,211.75 | 446.75 | +1.67 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| 道瓊期貨 | YM=F | 50,948.00 | 127.00 | +0.25 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Russell2000期貨 | RTY=F | 2,762.30 | 7.90 | +0.29 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| S&P500期貨 | ES=F | 7,364.25 | 13.25 | +0.18 | 2026-12-01 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Nasdaq100期貨 | NQ=F | 27,109.00 | 8.50 | +0.03 | 2026-12-01 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 道瓊期貨 | YM=F | 50,921.00 | 70.00 | +0.14 | 2026-12-01 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Russell2000期貨 | RTY=F | 2,759.30 | 5.90 | +0.21 | 2026-12-01 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 4. 美國國債殖利率
 
@@ -151,10 +151,10 @@
 
 | 項目 | API 資料欄位／識別 | 殖利率（%） | 日變化（百分點） | 資料日期 | 擷取時間（UTC） | 資料來源 |
 |---|---|---|---|---|---|---|
-| 美國 2 年期殖利率 | 2 Yr | 4.74 | 0.05 | 30-NOV-26 | 2026-12-01T03:43:08+00:00 | U.S. Treasury yield.xml（BC_2YEAR 備援） |
-| 美國 10 年期殖利率 | 10 Yr | 4.92 | -0.01 | 2026-11-30 | 2026-12-01T03:43:09+00:00 | Yahoo Finance (備援) |
-| 美國 20 年期殖利率 | 20 Yr | 5.35 | -0.01 | 30-NOV-26 | 2026-12-01T03:43:08+00:00 | U.S. Treasury yield.xml（BC_20YEAR 備援） |
-| 美國 30 年期殖利率 | 30 Yr | 5.30 | -0.02 | 2026-11-30 | 2026-12-01T03:43:09+00:00 | Yahoo Finance (備援) |
+| 美國 2 年期殖利率 | 2 Yr | 4.74 | 0.05 | 30-NOV-26 | 2026-12-01T07:16:01+00:00 | U.S. Treasury yield.xml（BC_2YEAR 備援） |
+| 美國 10 年期殖利率 | 10 Yr | 4.92 | -0.01 | 2026-11-30 | 2026-12-01T07:16:01+00:00 | Yahoo Finance (備援) |
+| 美國 20 年期殖利率 | 20 Yr | 5.35 | -0.01 | 30-NOV-26 | 2026-12-01T07:16:01+00:00 | U.S. Treasury yield.xml（BC_20YEAR 備援） |
+| 美國 30 年期殖利率 | 30 Yr | 5.30 | -0.02 | 2026-11-30 | 2026-12-01T07:16:01+00:00 | Yahoo Finance (備援) |
 
 ### 5. 主要匯率
 
@@ -163,10 +163,10 @@
 
 | 項目 | Yahoo Finance 代號 | 最新值 | 漲跌值 | 漲跌幅 | 資料日期（交易所時區） | 擷取時間（UTC） | 交易所時區 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| USD/TWD | TWD=X | 32.87 | -0.12 | -0.36 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| DXY美元指數 | DX-Y.NYB | 104.34 | 0.33 | +0.32 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| USD/JPY | JPY=X | 159.71 | 0.15 | +0.09 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| USD/KRW | KRW=X | 1,323.27 | -8.20 | -0.62 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| USD/TWD | TWD=X | 32.87 | 0.00 | +0.00 | 2026-12-01 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| DXY美元指數 | DX-Y.NYB | 104.39 | 0.00 | +0.00 | 2026-12-01 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| USD/JPY | JPY=X | 159.91 | -0.00 | -0.00 | 2026-12-01 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| USD/KRW | KRW=X | 1,326.09 | 0.00 | +0.00 | 2026-12-01 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 6. 台灣相關ADR
 
@@ -174,9 +174,9 @@
 
 | 項目 | Yahoo Finance 代號 | 收盤／最新值 | 漲跌值 | 漲跌幅 | 資料日期（交易所時區） | 擷取時間（UTC） | 交易所時區 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| 台積電ADR | TSM | 365.37 | 12.03 | +3.40 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| 聯電ADR | UMC | 13.80 | 0.36 | +2.68 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| 日月光ADR | ASX | 33.27 | 1.93 | +6.16 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 台積電ADR | TSM | 365.37 | 12.03 | +3.40 | 2026-11-30 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 聯電ADR | UMC | 13.80 | 0.36 | +2.68 | 2026-11-30 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 日月光ADR | ASX | 33.27 | 1.93 | +6.16 | 2026-11-30 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 7. 原油黃金Bitcoin
 
@@ -184,38 +184,38 @@
 
 | 項目 | Yahoo Finance 代號 | 收盤／最新值 | 漲跌值 | 漲跌幅 | 資料日期（交易所時區） | 擷取時間（UTC） | 交易所時區 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| WTI原油期貨 | CL=F | 83.48 | 0.40 | +0.48 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| 黃金期貨 | GC=F | 3,644.90 | 5.30 | +0.15 | 2026-11-30 | 2026-12-01T03:42:50+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Bitcoin | BTC-USD | 60,420.90 | 461.42 | +0.77 | 2026-12-01 | 2026-12-01T03:42:50+00:00 | UTC | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| WTI原油期貨 | CL=F | 83.92 | 1.52 | +1.84 | 2026-12-01 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 黃金期貨 | GC=F | 3,675.80 | 10.00 | +0.27 | 2026-12-01 | 2026-12-01T07:15:39+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Bitcoin | BTC-USD | 60,578.12 | 1,042.46 | +1.75 | 2026-12-01 | 2026-12-01T07:15:39+00:00 | UTC | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 8. 重大經濟數據、央行事件與重大市場新聞
 
 **資料來源：** 台股 `tw.stock.yahoo.com` (含內文摘要)；國際 `Fed 公告 RSS`＋`CNBC`＋`MarketWatch` (標題、來源、時間與連結)
 
-- 事件1：華通連飆4根漲停 分析師喊抱緊到年底
-  - 來源：Yahoo 台股；發布時間：2026-12-01T03:28:39Z；台北時間：2026-12-01 11:28
-  - 摘要：「再一根漲停，華通就漲一倍了這波玩真的？」「華通又燈燈燈」「華通加油ㄚㄚㄚ~」「華通啟碁漲停!!!」
-  - 原文連結：https://tw.stock.yahoo.com/news/%E3%80%90hot%E5%8F%B0%E8%82%A1%E3%80%91spacex%E7%99%BE%E8%90%AC%E8%A1%9B%E6%98%9F%E5%8A%A9%E6%94%BB%E8%8F%AF%E9%80%9A%E9%80%A34%E7%87%88%EF%BC%81%E7%B6%B2%E9%A9%9A%E3%80%8C%E5%86%8D%E4%B8%80%E6%A0%B9%E6%BC%B2%E5%81%9C%E5%B0%B1%E4%B8%80%E5%80%8D%E4%BA%86%E3%80%8D-%E5%88%86%E6%9E%90%E5%B8%AB%E5%96%8A%EF%BC%9A%E6%8A%B1%E7%B7%8A-032839975.html
-- 事件2：馬斯克旗下雙雄傳年底合併 機器人10顆紅燈開趴
-  - 來源：Yahoo 台股；發布時間：2026-12-01T02:50:21Z；台北時間：2026-12-01 10:50
-  - 摘要：億萬富豪馬斯克旗下兩大上市公司SpaceX與特斯拉（Tesla）傳出合併談判取得進展，最快有望在今年底或2027年初達成協議。消息激勵台股機器人概念股今（1）日走強，盟立（2464）、所羅門（2359）等10檔盤中亮燈漲停，大銀微系統（45
-  - 原文連結：https://tw.stock.yahoo.com/news/spacex%E8%88%87%E7%89%B9%E6%96%AF%E6%8B%89%E5%82%B3%E5%B9%B4%E5%BA%95%E5%90%88%E4%BD%B5%EF%BC%81%E7%9B%9F%E7%AB%8B%E3%80%81%E6%89%80%E7%BE%85%E9%96%8010%E6%AA%94%E6%A9%9F%E5%99%A8%E4%BA%BA%E6%A6%82%E5%BF%B5%E8%82%A1%E9%A3%86%E6%BC%B2%E5%81%9C-024604739.html
-- 事件3：被動元件掀漲停潮 華新科亮燈國巨拚連4紅
-  - 來源：Yahoo 台股；發布時間：2026-12-01T03:05:00Z；台北時間：2026-12-01 11:05
-  - 摘要：[FTNN新聞網]記者陳献朋／綜合報導隨著九合一大選結束，市場也逐漸解除觀望狀態，在資金重返帶動下，台股大盤今（1）日走揚，截至10點50分，加權指數暫報4206...
-  - 原文連結：https://tw.stock.yahoo.com/news/%E8%A2%AB%E5%8B%95%E5%85%83%E4%BB%B6-%E8%B5%B7%E8%A1%9D-%E9%80%99%E6%AA%94-%E9%80%A34%E6%BC%B229-4-030500109.html
-- 事件4：富喬傳喊漲三成就亮紅燈 台玻齊爆巨量
-  - 來源：Yahoo 台股；發布時間：2026-12-01T02:13:31Z；台北時間：2026-12-01 10:13
-  - 摘要：受惠於AI伺服器PCB材料升級潮引爆上游缺料，玻纖布族群今（1）日再度成為盤面多頭指標。同業富喬（1815）傳出玻纖布喊漲三成、股價強勢亮燈漲停，盤中吸引逾3萬張買單高掛排隊。玻纖布龍頭台玻（1802）也延續昨日漲停氣勢，一度亮燈隨即打開，
-  - 原文連結：https://tw.stock.yahoo.com/news/%E5%AF%8C%E5%96%AC%E4%B8%80%E5%96%8A%E6%BC%B2%E5%83%B9%E4%BB%8A%E9%A3%86%E6%BC%B2%E5%81%9C%E9%80%BE3%E8%90%AC%E5%BC%B5%E6%8E%92%E9%9A%8A%E6%90%B6%E8%B2%B7%EF%BC%81%E5%8F%B0%E7%8E%BB%E4%B9%9F%E7%88%86%E9%80%BE20%E8%90%AC%E5%BC%B5%E5%B7%A8%E9%87%8F-021331410.html
-- 事件5：勞動基金10月虧2297億 勞退分紅跟著縮水
-  - 來源：Yahoo 台股；發布時間：2026-12-01T02:12:18Z；台北時間：2026-12-01 10:12
-  - 摘要：勞動基金最新績效出爐！勞動基金運用局今（1）日公布，10月單月虧損約2,297億元，連帶使新制勞退基金平均每位勞工分紅降至約11.8萬元，短短一個月縮水約1.2萬元。
-  - 原文連結：https://tw.stock.yahoo.com/news/%E5%8B%9E%E5%8B%95%E5%9F%BA%E9%87%9110%E6%9C%88%E5%A4%A7%E8%99%A72297%E5%84%84%E5%85%83%EF%BC%81%E5%8B%9E%E5%B7%A5%E5%B9%B3%E5%9D%87%E5%88%86%E7%B4%85%E4%B8%80%E5%80%8B%E6%9C%88%E7%B8%AE%E6%B0%B412%E8%90%AC%E5%85%83-021218226.html
-- 事件6：00918第四季配息縮水 年息仍破20%
-  - 來源：Yahoo 台股；發布時間：2026-11-30T11:41:43Z；台北時間：2026-11-30 19:41
-  - 摘要：擁有近40萬受益人的大華優利高填息30（00918）公告第四季收益分配評價結果，每受益權單位預估配發金額為1.55元，雖比上次1.75元稍微縮水，但若以近期市價估算，年化配息率可望衝破20%。
-  - 原文連結：https://tw.stock.yahoo.com/news/%E8%BF%9140%E8%90%AC%E8%82%A1%E6%B0%91%E6%B3%A8%E6%84%8F%EF%BC%8100918%E9%85%8D%E6%81%AF%E7%B8%AE%E6%B0%B4%E8%AE%8A155%E5%85%83-%E5%B9%B4%E6%81%AF%E4%BB%8D%E7%A0%B420%EF%BC%85-114143052.html
+- 事件1：澎湖千萬發票冒領案 財政部強調平台未遭駭
+  - 來源：Yahoo 台股；發布時間：2026-12-01T06:53:00Z；台北時間：2026-12-01 14:53
+  - 摘要：澎湖3名男子涉嫌冒領統一發票獎金，已兌走19萬9,600元，另有2張各中1,000萬元的特別獎發票遭持往金融機構兌領，均未得逞。財政部今（1）日發布新聞稿說明，檢警透過科技偵查及資料比對，查出涉案人不當利用公開的中獎號碼及既有發票查詢功能，
+  - 原文連結：https://tw.stock.yahoo.com/news/%E6%BE%8E%E6%B9%96%E5%8D%83%E8%90%AC%E7%99%BC%E7%A5%A8%E5%86%92%E9%A0%98%E6%A1%88%E6%89%8B%E6%B3%95%E6%9B%9D%E5%85%89%EF%BC%81%E3%80%8C%E5%B9%B3%E5%8F%B0%E6%9C%AA%E9%81%AD%E9%A7%AD%E3%80%8D%E8%B2%A1%E6%94%BF%E9%83%A8%E9%82%84%E5%8E%9F%E7%9C%9F%E7%9B%B8-071248411.html
+- 事件2：台股11月瀉4千點 0050強吸近3千億稱王
+  - 來源：Yahoo 台股；發布時間：2026-12-01T06:04:10Z；台北時間：2026-12-01 14:04
+  - 摘要：台股11月經歷劇烈震盪，單月跌幅超過9%，第四法人逢低承接力道強勁，資金湧入大型指數ETF，尤其以市值雙雄0050、00631L備受青睞，單月淨申購金額雙雙改寫歷史新高，0050更是狂吸近3000億資金，獨占市場鰲頭。
+  - 原文連結：https://tw.stock.yahoo.com/news/%E5%8F%B0%E8%82%A111%E6%9C%88%E7%8B%82%E7%80%894092%E9%BB%9E%EF%BC%810050%E9%80%86%E5%8B%A2%E5%90%B8%E9%87%91%E8%BF%913000%E5%84%84%E5%85%83-%E5%A5%AA%E8%B2%B7%E6%B0%A3%E6%9C%80%E6%97%BAetf-060410835.html
+- 事件3：健康幣「滿千就能換」5通路折抵規則一次看
+  - 來源：Yahoo 台股；發布時間：2026-12-01T06:48:19Z；台北時間：2026-12-01 14:48
+  - 摘要：衛福部推動的「健康幣」政策在今年10月上路，年滿18歲且持有台灣健保卡的民眾，只要完成接種疫苗、癌症篩檢、成人預防保健等指定健康行為，就能累積健康幣，累積滿1000幣即可取得兌換資格，健康幣每筆自入帳日起算2年，今上午10點開放兌換，民眾可
+  - 原文連結：https://tw.stock.yahoo.com/news/%E5%81%A5%E5%BA%B7%E5%B9%A3%E9%96%8B%E6%94%BE%E5%85%8C%E6%8F%9B-%E8%BF%9130%E8%90%AC%E4%BA%BA%E9%81%94%E6%A8%99-5%E5%A4%A7%E9%80%9A%E8%B7%AF-%E5%84%AA%E6%83%A0qa-%E6%AC%A1%E7%9C%8B-064819805.html
+- 事件4：4萬2大關得而復失 台股收漲420點
+  - 來源：Yahoo 台股；發布時間：2026-12-01T05:51:02Z；台北時間：2026-12-01 13:51
+  - 摘要：AI市場信心重振，台股今天（1日）延續反彈走勢、震盪走高，盤中最多上漲1171.65點，收復42000點大關。可惜尾盤台積電股價壓回，大盤漲幅收斂，終場集中市場指數上漲420.49點或1.02%，收在41540.04點，為連續第4個交易日收
+  - 原文連結：https://tw.stock.yahoo.com/news/%E5%8F%B0%E8%82%A1%E6%BC%B2420%E9%BB%9E-4%E8%90%AC2%E5%A4%A7%E9%97%9C%E5%BE%97%E8%80%8C%E5%BE%A9%E5%A4%B1-%E5%8F%B0%E7%A9%8D%E9%9B%BB%E6%94%B6%E5%B9%B3%E7%9B%A4%E5%83%B92280%E5%85%83-054933973.html
+- 事件5：台積電尾盤爆出172億賣單 分析師：外資逢高先落跑
+  - 來源：Yahoo 台股；發布時間：2026-12-01T05:50:38Z；台北時間：2026-12-01 13:50
+  - 摘要：受市場觀望輝達執行長黃仁勳赴美國國會出席聽證會影響，台積電（2330）今（1）日最後一盤更爆出7,568張賣單、成交金額約172億元急殺10元，收在2,280元平盤價，無緣站穩2,300元關卡。法人分析，受波段漲幅已近兩成及12月聽證會、聯
+  - 原文連結：https://tw.stock.yahoo.com/news/%E5%8F%B0%E7%A9%8D%E9%9B%BB%E5%B0%BE%E7%9B%A4%E7%88%86172%E5%84%84%E5%85%83%E8%B3%A3%E5%96%AE%EF%BC%81%E6%80%A5%E6%AE%BA10%E5%85%83%E7%84%A1%E7%B7%A32300%E5%85%83%E9%97%9C%E5%8D%A1-%E5%88%86%E6%9E%90%E5%B8%AB%EF%BC%9A%E5%A4%96%E8%B3%87%E9%80%A2%E9%AB%98%E5%85%88%E8%90%BD%E8%B7%91-055023031.html
+- 事件6：全民「普發現金2萬」卓榮泰強調須符合三項條件
+  - 來源：Yahoo 台股；發布時間：2026-12-01T04:04:00Z；台北時間：2026-12-01 12:04
+  - 摘要：立法院在選前三讀通過《全民共享經濟成果及穩定民生特別條例》，要求行政院執行「普發現金2萬元」。對於外界猜測可能會以「不副署」應對，行政院長卓榮泰今天（1日）受訪時表示，必須
+  - 原文連結：https://tw.stock.yahoo.com/news/%E6%99%AE%E7%99%BC2%E8%90%AC-%E6%98%AF%E5%90%A6%E5%9F%B7%E8%A1%8C-%E5%8D%93%E6%A6%AE%E6%B3%B0-3%E9%A0%85%E6%A2%9D%E4%BB%B6-%E9%A0%88%E5%AF%A9%E6%85%8E%E6%AA%A2%E8%A6%96-040400150.html
 - 事件7：Law firm that beat Trump's 'liberation day' tariffs weighs suit against new proposed duties
   - 來源：CNBC；發布時間：Mon, 30 Nov 2026 22:00:35 GMT；台北時間：2026-12-01 06:00
   - 摘要："We're looking seriously at a challenge" of Trump's new tariff plans, Liberty Justice Center Chairman and CEO Sara Albrecht told CNBC.
@@ -254,14 +254,14 @@
 
 | 項目 | 數值 | 單位 | 資料來源 |
 |---|---|---|---|
-| 開盤價 | 40,005 | 點 | TAIFEX Proxy |
-| 最高價 | 41,305 | 點 | TAIFEX Proxy |
-| 最低價 | 40,000 | 點 | TAIFEX Proxy |
-| 收盤價 | 41,282 | 點 | TAIFEX Proxy |
-| 漲跌點數 | +1,932 | 點 | TAIFEX Proxy |
-| 漲跌幅 | +4.91 | % | TAIFEX Proxy |
-| 成交量 | 67,998 | 口 | TAIFEX Proxy |
-| 日盤高點及低點 | 41,305 / 40,000 | 點 | TAIFEX Proxy |
+| 開盤價 | 41,297 | 點 | TAIFEX Proxy |
+| 最高價 | 42,343 | 點 | TAIFEX Proxy |
+| 最低價 | 40,965 | 點 | TAIFEX Proxy |
+| 收盤價 | 41,542 | 點 | TAIFEX Proxy |
+| 漲跌點數 | +292 | 點 | TAIFEX Proxy |
+| 漲跌幅 | +0.71 | % | TAIFEX Proxy |
+| 成交量 | 65,333 | 口 | TAIFEX Proxy |
+| 日盤高點及低點 | 42,343 / 40,965 | 點 | TAIFEX Proxy |
 
 ### 2．台指期近月夜盤行情
 
@@ -312,34 +312,34 @@
 
 | 項目 | 數值 | 單位 | 資料來源 |
 |---|---|---|---|
-| 外資日盤多單交易量 | 68,310 | 口 | TAIFEX Proxy |
-| 外資日盤空單交易量 | 70,764 | 口 | TAIFEX Proxy |
-| 外資日盤多空淨交易量 | -2,454 | 口 | TAIFEX Proxy |
+| 外資日盤多單交易量 | 68,310 | 口 | 沿用前版（原來源：TAIFEX Proxy） |
+| 外資日盤空單交易量 | 70,764 | 口 | 沿用前版（原來源：TAIFEX Proxy） |
+| 外資日盤多空淨交易量 | -2,454 | 口 | 沿用前版（原來源：TAIFEX Proxy） |
 | 外資夜盤多單交易量 | 20,944 | 口 | TAIFEX Proxy |
 | 外資夜盤空單交易量 | 23,131 | 口 | TAIFEX Proxy |
 | 外資夜盤多空淨交易量 | -2,187 | 口 | TAIFEX Proxy |
-| 外資日盤／夜盤交易量變化 | -267 | 口 | TAIFEX Proxy |
-| 投信日盤多空淨交易量 | +1,805 | 口 | TAIFEX Proxy |
+| 外資日盤／夜盤交易量變化 | -267 | 口 | 沿用前版（原來源：TAIFEX Proxy） |
+| 投信日盤多空淨交易量 | +1,805 | 口 | 沿用前版（原來源：TAIFEX Proxy） |
 | 投信夜盤多空淨交易量 | +0 | 口 | TAIFEX Proxy |
-| 投信日盤／夜盤交易量變化 | +1,805 | 口 | TAIFEX Proxy |
-| 自營商日盤多空淨交易量 | -386 | 口 | TAIFEX Proxy |
+| 投信日盤／夜盤交易量變化 | +1,805 | 口 | 沿用前版（原來源：TAIFEX Proxy） |
+| 自營商日盤多空淨交易量 | -386 | 口 | 沿用前版（原來源：TAIFEX Proxy） |
 | 自營商夜盤多空淨交易量 | +515 | 口 | TAIFEX Proxy |
-| 自營商日盤／夜盤交易量變化 | -901 | 口 | TAIFEX Proxy |
-| 三大法人日盤多空淨交易量 | -1,035 | 口 | TAIFEX Proxy |
+| 自營商日盤／夜盤交易量變化 | -901 | 口 | 沿用前版（原來源：TAIFEX Proxy） |
+| 三大法人日盤多空淨交易量 | -1,035 | 口 | 沿用前版（原來源：TAIFEX Proxy） |
 | 三大法人夜盤多空淨交易量 | -1,672 | 口 | TAIFEX Proxy |
-| 法人日盤交易金額淨額 | -87.9 | 億元 | TAIFEX Proxy |
+| 法人日盤交易金額淨額 | -87.9 | 億元 | 沿用前版（原來源：TAIFEX Proxy） |
 | 法人夜盤交易金額淨額 | -137.8 | 億元 | TAIFEX Proxy |
 
 ### 6．期貨與現貨關係
 
 | 項目 | 數值 | 資料來源 |
 |---|---|---|
-| 台指期近月價格 | 41,282 | TAIFEX Proxy |
-| 加權指數價格 | 41,119.55 | 沿用前版（原來源：twse-proxy） |
-| 台指期與加權指數價差 | +162.45 | 沿用前版（原來源：TAIFEX Proxy／twse-proxy） |
-| 價差百分比 | +0.40 | 沿用前版（原來源：TAIFEX Proxy／twse-proxy） |
-| 日盤基差 | +162.45 | 沿用前版（原來源：TAIFEX Proxy／twse-proxy） |
-| 夜盤價格相對日盤收盤的變化 | -152 | TAIFEX Proxy |
+| 台指期近月價格 | 41,542 | TAIFEX Proxy |
+| 加權指數價格 | 41,119.55 | twse-proxy |
+| 台指期與加權指數價差 | +422.45 | TAIFEX Proxy／twse-proxy |
+| 價差百分比 | +1.03 | TAIFEX Proxy／twse-proxy |
+| 日盤基差 | +422.45 | TAIFEX Proxy／twse-proxy |
+| 夜盤價格相對日盤收盤的變化 | -412 | TAIFEX Proxy |
 
 ### 7．日盤、夜盤與籌碼變化對照
 
@@ -347,8 +347,8 @@
 
 | 項目 | 日盤 | 夜盤 | 變化 (日-夜) | 資料來源 |
 |---|---|---|---|---|
-| 收盤價 | 41,282 | 41,130 | +152 | TAIFEX Proxy |
-| 成交量 | 67,998 | 37,007 | +30,991 | TAIFEX Proxy |
+| 收盤價 | 41,542 | 41,130 | +412 | TAIFEX Proxy |
+| 成交量 | 65,333 | 37,007 | +28,326 | TAIFEX Proxy |
 - 台指期總 OI 前日變化：-1,056（來源：TAIFEX Proxy）
 
 
@@ -357,10 +357,10 @@
 | 法人 | 交易量 |  |  |  |  |  |  | 未平倉量 |  |  |  | 資料來源 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 |  | **日盤多單** | **日盤空單** | **日盤淨** | **夜盤多單** | **夜盤空單** | **夜盤淨** | **淨變化 (日-夜)** | **OI多方** | **OI空方** | **OI淨** | **OI前日變化** |  |
-| 外資 | 68,310 | 70,764 | -2,454 | 20,944 | 23,131 | -2,187 | -267 | 8,387 | 118,370 | -109,983 | -2,480 | TAIFEX Proxy |
-| 投信 | 2,280 | 475 | +1,805 | 0 | 0 | +0 | +1,805 | 109,232 | 3,072 | +106,160 | +1,805 | TAIFEX Proxy |
-| 自營商 | 5,424 | 5,810 | -386 | 826 | 311 | +515 | -901 | 2,262 | 6,209 | -3,947 | -381 | TAIFEX Proxy |
-| 三大法人合計 | 76,014 | 77,049 | -1,035 | 21,770 | 23,442 | -1,672 | +637 | 119,881 | 127,651 | -7,770 | -1,056 | TAIFEX Proxy |
+| 外資 | 68,310 | 70,764 | -2,454 | 20,944 | 23,131 | -2,187 | -267 | 8,387 | 118,370 | -109,983 | -2,480 | 沿用前版（原來源：TAIFEX Proxy） |
+| 投信 | 2,280 | 475 | +1,805 | 0 | 0 | +0 | +1,805 | 109,232 | 3,072 | +106,160 | +1,805 | 沿用前版（原來源：TAIFEX Proxy） |
+| 自營商 | 5,424 | 5,810 | -386 | 826 | 311 | +515 | -901 | 2,262 | 6,209 | -3,947 | -381 | 沿用前版（原來源：TAIFEX Proxy） |
+| 三大法人合計 | 76,014 | 77,049 | -1,035 | 21,770 | 23,442 | -1,672 | +637 | 119,881 | 127,651 | -7,770 | -1,056 | 沿用前版（原來源：TAIFEX Proxy） |
 
 #### 7.3 前十大交易人日夜盤對照 (OI 無日夜拆分，列收盤後總量)
 
@@ -375,7 +375,7 @@
 
 | 項目 | 數值 | 資料來源 |
 |---|---|---|
-| 夜盤成交量占比 (夜盤量／(夜盤量＋日盤量)) | 35.24% | TAIFEX Proxy |
+| 夜盤成交量占比 (夜盤量／(夜盤量＋日盤量)) | 36.16% | TAIFEX Proxy |
 | 夜盤漲跌點數 | -120 | TAIFEX Proxy |
 | 外資夜盤多空淨交易量 | -2,187 | TAIFEX Proxy |
 | 劇本分類 | 劇本三 | 規則對應 |
@@ -392,7 +392,7 @@
 |---|---|---|
 | 交易日期 | 2026-11-30 | TAIFEX Proxy |
 | 到期月份／到期日 | 202612W1 | TAIFEX Proxy |
-| 本次報告產製時間 | 2026-12-01 11:40:22 | 本機 |
+| 本次報告產製時間 | 2026-12-01 15:15:19 | 本機 |
 | 日盤／夜盤標記 | 日盤收盤後資料 | TAIFEX Proxy |
 
 ### 2．Call 總成交量、OI、OI 增減
@@ -426,41 +426,41 @@
 
 | 項目 | 口數 | 資料來源 |
 |---|---|---|
-| 外資 Call日買 | 25,656 | TAIFEX Proxy |
-| 外資 Call日賣 | 24,290 | TAIFEX Proxy |
-| 外資 Call日淨 | +1,366 | TAIFEX Proxy |
-| 外資 Put日買 | 25,143 | TAIFEX Proxy |
-| 外資 Put日賣 | 27,027 | TAIFEX Proxy |
-| 外資 Put日淨 | -1,884 | TAIFEX Proxy |
+| 外資 Call日買 | 36,182 | TAIFEX Proxy |
+| 外資 Call日賣 | 36,678 | TAIFEX Proxy |
+| 外資 Call日淨 | -496 | TAIFEX Proxy |
+| 外資 Put日買 | 52,112 | TAIFEX Proxy |
+| 外資 Put日賣 | 52,686 | TAIFEX Proxy |
+| 外資 Put日淨 | -574 | TAIFEX Proxy |
 | 外資 Call夜買 | 10,669 | TAIFEX Proxy |
 | 外資 Call夜賣 | 11,376 | TAIFEX Proxy |
 | 外資 Call夜淨 | -707 | TAIFEX Proxy |
 | 外資 Put夜買 | 17,507 | TAIFEX Proxy |
 | 外資 Put夜賣 | 17,523 | TAIFEX Proxy |
 | 外資 Put夜淨 | -16 | TAIFEX Proxy |
-| 外資 日盤淨總量 | +3,250 | TAIFEX Proxy |
-| 外資 Call日夜淨增減 (日－夜) | +2,073 | TAIFEX Proxy |
-| 外資 Put日夜淨增減 (日－夜) | -1,868 | TAIFEX Proxy |
+| 外資 日盤淨總量 | +78 | TAIFEX Proxy |
+| 外資 Call日夜淨增減 (日－夜) | +211 | TAIFEX Proxy |
+| 外資 Put日夜淨增減 (日－夜) | -558 | TAIFEX Proxy |
 
 ### 6．自營商 Call／Put 部位
 
 | 項目 | 口數 | 資料來源 |
 |---|---|---|
-| 自營商 Call日買 | 41,896 | TAIFEX Proxy |
-| 自營商 Call日賣 | 33,256 | TAIFEX Proxy |
-| 自營商 Call日淨 | +8,640 | TAIFEX Proxy |
-| 自營商 Put日買 | 36,055 | TAIFEX Proxy |
-| 自營商 Put日賣 | 35,486 | TAIFEX Proxy |
-| 自營商 Put日淨 | +569 | TAIFEX Proxy |
+| 自營商 Call日買 | 40,064 | TAIFEX Proxy |
+| 自營商 Call日賣 | 42,002 | TAIFEX Proxy |
+| 自營商 Call日淨 | -1,938 | TAIFEX Proxy |
+| 自營商 Put日買 | 46,702 | TAIFEX Proxy |
+| 自營商 Put日賣 | 53,983 | TAIFEX Proxy |
+| 自營商 Put日淨 | -7,281 | TAIFEX Proxy |
 | 自營商 Call夜買 | 9,396 | TAIFEX Proxy |
 | 自營商 Call夜賣 | 11,908 | TAIFEX Proxy |
 | 自營商 Call夜淨 | -2,512 | TAIFEX Proxy |
 | 自營商 Put夜買 | 10,435 | TAIFEX Proxy |
 | 自營商 Put夜賣 | 11,100 | TAIFEX Proxy |
 | 自營商 Put夜淨 | -665 | TAIFEX Proxy |
-| 自營商 日盤淨總量 | +8,071 | TAIFEX Proxy |
-| 自營商 Call日夜淨增減 (日－夜) | +11,152 | TAIFEX Proxy |
-| 自營商 Put日夜淨增減 (日－夜) | +1,234 | TAIFEX Proxy |
+| 自營商 日盤淨總量 | +5,343 | TAIFEX Proxy |
+| 自營商 Call日夜淨增減 (日－夜) | +574 | TAIFEX Proxy |
+| 自營商 Put日夜淨增減 (日－夜) | -6,616 | TAIFEX Proxy |
 
 ### 7．主要 Call OI 集中區
 
@@ -626,10 +626,10 @@
 
 | 法人 | 日盤多單 | 日盤空單 | 日盤淨 | 夜盤多單 | 夜盤空單 | 夜盤淨 | 淨變化 (日-夜) | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| 外資 | 52,683 | 49,433 | +3,250 | 28,192 | 28,883 | -691 | +3,941 | TAIFEX Proxy |
-| 投信 | 508 | 714 | -206 | 0 | 0 | +0 | -206 | TAIFEX Proxy |
-| 自營商 | 77,382 | 69,311 | +8,071 | 20,496 | 22,343 | -1,847 | +9,918 | TAIFEX Proxy |
-| 三大法人合計 | 130,573 | 119,458 | +11,115 | 48,688 | 51,226 | -2,538 | +13,653 | TAIFEX Proxy |
+| 外資 | 88,868 | 88,790 | +78 | 28,192 | 28,883 | -691 | +769 | TAIFEX Proxy |
+| 投信 | 2,280 | 40 | +2,240 | 0 | 0 | +0 | +2,240 | TAIFEX Proxy |
+| 自營商 | 94,047 | 88,704 | +5,343 | 20,496 | 22,343 | -1,847 | +7,190 | TAIFEX Proxy |
+| 三大法人合計 | 185,195 | 177,534 | +7,661 | 48,688 | 51,226 | -2,538 | +10,199 | TAIFEX Proxy |
 - 方法論：多方＝買Call＋賣Put（看多），空方＝賣Call＋買Put（看空），淨額＝看多－看空（已用 Call／Put 拆分頁交叉驗算一致）
 - 公式：多方(買)－空方(賣)＝（買call＋賣put）－（賣call＋買put）＝看多－看空
 - 速記：多＝BC＋SP、空＝SC＋BP
@@ -638,78 +638,75 @@
 
 | 法人 | 日多方力道 | 日空方力道 | 日淨多空力道 | 夜多方力道 | 夜空方力道 | 夜淨多空力道 | 日淨－夜淨 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| 外資 | 9.92 | 8.87 | +1.05 | 3.60 | 3.75 | -0.15 | +1.20 | TAIFEX Proxy |
-| 投信 | 0.01 | 0.24 | -0.24 | 0.00 | 0.00 | +0 | -0.24 | TAIFEX Proxy |
-| 自營商 | 12.45 | 11.73 | +0.72 | 2.94 | 2.97 | -0.03 | +0.75 | TAIFEX Proxy |
-| 三大法人合計 | 22.37 | 20.84 | +1.53 | 6.54 | 6.72 | -0.18 | +1.71 | TAIFEX Proxy |
+| 外資 | 11.72 | 11.76 | -0.04 | 3.60 | 3.75 | -0.15 | +0.11 | TAIFEX Proxy |
+| 投信 | 2.98 | 0.01 | +2.97 | 0.00 | 0.00 | +0 | +2.97 | TAIFEX Proxy |
+| 自營商 | 12.78 | 13.91 | -1.13 | 2.94 | 2.97 | -0.03 | -1.09 | TAIFEX Proxy |
+| 三大法人合計 | 27.48 | 25.67 | +1.81 | 6.54 | 6.72 | -0.18 | +1.99 | TAIFEX Proxy |
 
 ### 17．選擇權前十大
 
 | 項目 | 口數 | 資料來源 |
 |---|---|---|
-| 買權多方 OI | 17,360 | TAIFEX Proxy |
-| 買權空方 OI | 19,111 | TAIFEX Proxy |
-| 買權多空淨 OI | -1,751 | TAIFEX Proxy |
-| 買權多空淨 OI 變化 (2026-11-27→2026-11-30) | +707 | TAIFEX Proxy snapshots (2026-11-27) |
+| 買權多方 OI | 17,360 | 沿用前版（原來源：TAIFEX Proxy） |
+| 買權空方 OI | 19,111 | 沿用前版（原來源：TAIFEX Proxy） |
+| 買權多空淨 OI | -1,751 | 沿用前版（原來源：TAIFEX Proxy） |
+| 買權多空淨 OI 變化 | +707 | 沿用前版（原來源：TAIFEX Proxy snapshots (2026-11-27)） |
 
 | 項目 | 口數 | 資料來源 |
 |---|---|---|
-| 賣權多方 OI | 13,865 | TAIFEX Proxy |
-| 賣權空方 OI | 15,586 | TAIFEX Proxy |
-| 賣權多空淨 OI | -1,721 | TAIFEX Proxy |
-| 賣權多空淨 OI 變化 (2026-11-27→2026-11-30) | +482 | TAIFEX Proxy snapshots (2026-11-27) |
-- 資料日期：買權 2026-11-30／賣權 2026-11-30 (TypeOfTraders=0 全部交易人；契約月份 202612)
+| 賣權多方 OI | 13,865 | 沿用前版（原來源：TAIFEX Proxy） |
+| 賣權空方 OI | 15,586 | 沿用前版（原來源：TAIFEX Proxy） |
+| 賣權多空淨 OI | -1,721 | 沿用前版（原來源：TAIFEX Proxy） |
+| 賣權多空淨 OI 變化 | +482 | 沿用前版（原來源：TAIFEX Proxy snapshots (2026-11-27)） |
+- 資料日期：買權 unavailable／賣權 unavailable (TypeOfTraders=0 全部交易人；契約月份 unavailable)
 
 #### 大戶流向（全日；前十大無日夜拆分）
 
 | 項目 | 淨變化 | 區間 | 資料來源 |
 |---|---|---|---|
 | 期貨前十大 | +4,897 | 2026-11-27→2026-11-30 | TAIFEX Proxy snapshots (2026-11-27) |
-| 買權前十大 | +707 | 2026-11-27→2026-11-30 | TAIFEX Proxy snapshots (2026-11-27) |
-| 賣權前十大 | +482 | 2026-11-27→2026-11-30 | TAIFEX Proxy snapshots (2026-11-27) |
+| 買權前十大 | +707 | — | 沿用前版（原來源：TAIFEX Proxy snapshots (2026-11-27)） |
+| 賣權前十大 | +482 | — | 沿用前版（原來源：TAIFEX Proxy snapshots (2026-11-27)） |
 
 ### 18．資料來源、時間、時區與狀態
 
 - 資料來源：TAIFEX 經 Cloudflare Worker Proxy
-- 資料日期：2026-11-30；本次報告產製時間：2026-12-01 11:40:22；時區：`Asia/Taipei`
+- 資料日期：2026-11-30；本次報告產製時間：2026-12-01 15:15:19；時區：`Asia/Taipei`
 - 日盤／夜盤標記：日盤收盤後 + 夜盤盤後
-- Worker KV 快照：日期 `2026-11-30`；collection_status `unknown`；coverage.complete `False`
-- Worker KV Bundle：available `無`；missing `無`
+- Worker KV 快照：日期 `2026-11-30`；collection_status `unknown`；coverage.complete `unknown`
+- Worker KV Bundle 覆蓋資訊：`unknown`（此快照未包含 coverage metadata；不能據此判定完整或不完整）
 - 部分取得欄位 (0)：無
 - 註記：--force-rewrite 明示覆蓋（人工指定）
-- 註記：同 T0 保護：26 格沿用前版有值（本次抓取缺失不覆寫）
-- 註記：同 T0 覆蓋：69 格以本次新抓取覆蓋（該 T0 尚無報告，無凍結對象）
-- 未取得欄位 (7)：listed_breadth.up, listed_breadth.down, listed_breadth.flat, listed_breadth.limit_up, listed_breadth.limit_down, sbl.sale_bal, sbl.sale_chg
+- 註記：同 T0 保護：61 格沿用前版有值（本次抓取缺失不覆寫）
+- 註記：同 T0 覆蓋：188 格以本次新抓取覆蓋（該 T0 尚無報告，無凍結對象）
+- 未取得欄位 (7)：options.top10_change, options.top10_call.buy_oi, options.top10_call.sell_oi, options.top10_call.net_oi, options.top10_put.buy_oi, options.top10_put.sell_oi, options.top10_put.net_oi
 
 ## 五、資料來源、時間與完整性
 
 - 台股現貨、TAIFEX 期貨／選擇權以 T0 為基準；海外指數、匯率、ADR、原油、黃金與 Bitcoin 採各來源最新可得報價。各表格均列示實際資料日期；時間皆為 `Asia/Taipei`。
-- taiex：`TWSE OpenAPI MI_INDEX (備援)`
+- taiex：`twse-proxy`
 - taiex_ohlc：`FinMind TaiwanStockPrice TAIEX`
-- listed_turnover：`FinMind Trading_money`
+- listed_breadth：`twse-proxy`
+- listed_turnover：`twse-proxy market_statistics`
 - otc_breadth：`TPEx 歷史市場現況 highlight_result.php`
 - otc_turnover：`TPEx 歷史市場現況 highlight_result.php`
 - otc：`漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php`
-- institutional：`twse-proxy /institutional`
+- institutional：`TWSE RWD BFI82U`
 - margin：`HiStock 上市+上櫃融資融券 (金額口徑；合計需雙市場欄位完整)`
-- margin_ratio：`Blave 上市市場融資維持率估算（當日暫估；資料日期：2026-11-30；自建計算備援）`
+- margin_ratio：`TWSE 上市自建估算（當日暫估；資料日期：2026-11-30；估值 1246 檔；4 檔採最近有效收盤價（價格日期 20261127 至 20261130）；Blave 同 T0 交叉驗證 168.1250%；差異 0.001 個百分點；門檻 <1.00 個百分點；PASS）`
 - sbl_bal：`TWSE TWT72U（SLBNLB；上市+上櫃）`
-- sbl_sale_bal_listed：`unavailable`
-- sbl_sale_bal_otc：`unavailable`
-- sbl_sale_chg_listed：`unavailable`
-- sbl_sale_chg_otc：`unavailable`
-- sbl_sale_bal：`unavailable`
-- sbl_sale_chg：`unavailable`
+- sbl_sale_bal_listed：`TWSE TWT93U（上市）`
+- sbl_sale_bal_otc：`TPEx S47（上櫃）`
+- sbl_sale_chg_listed：`TWSE TWT93U（上市）`
+- sbl_sale_chg_otc：`TPEx S47（上櫃）`
+- sbl_sale_bal：`TWSE TWT93U（上市） + TPEX S47（上櫃）`
+- sbl_sale_chg：`TWSE TWT93U（上市） + TPEX S47（上櫃）`
 - 期貨選擇權：`TAIFEX Proxy`
 - 新聞：台股 Yahoo／國際 Fed＋CNBC＋MarketWatch；台股 Yahoo（不足時財訊快報備援）/ 國際 Fed 公告＋CNBC＋MarketWatch RSS；Fed 無摘要；investing 港股為主已退役；cnyes CSR、wantgoo JS 算繪、中央社/台灣央行路徑待查，未採用
 - 美股/亞股/期貨/匯率/ADR/商品：`Yahoo Finance Chart API`；美債：`Yahoo Finance (備援)`
-- 註記：twse-proxy 連線失敗，TAIEX 改用 MI_INDEX 備援
-- 註記：twtazu_od 備援日期不符 (回傳舊資料)，上市漲跌標 unavailable
-- 註記：上市市場維持率為當日暫估；TWSE 自建計算未成功（ReadTimeout: HTTPSConnectionPool(host='www.twse.com.tw', port=443): Read timed out. (read timeout=3.0)）；改用 Blave 同 T0 數值（2026-11-30）。
+- 註記：上市市場維持率為當日暫估，以 TWSE 自建計算為主；4 檔採最近有效收盤價（價格日期 20261127 至 20261130）。Blave 同 T0 交叉驗證 168.1250%；差異 0.001 個百分點；門檻 <1.00 個百分點；PASS。Blave 不可用不影響 DATA_REPORT 產出。
 - 註記：上市 MI_MARGN 無日期欄，採用最新可得
-- 註記：借券賣出餘額市場覆蓋不完整；來源欄已明確標示實際取得市場
-- 註記：借券賣出增減市場覆蓋不完整；來源欄已明確標示實際取得市場
-- TAIFEX 註記：futures-price-after-hours 回傳資料日期 2026-11-30 與預期夜盤交易日 2026-12-01 不一致，視為非本次夜盤節次，不採用
+- TAIFEX 註記：無日期端點為最新盤勢快照 (判定資料日期 2026-12-01，非 T0 2026-11-30)，適用：日盤價／法人交易／夜盤／選擇權法人；T0 相符時不另標註
 - TAIFEX 註記：法人交易量未提供前日變化端點；日盤、夜盤交易量及日夜淨額差仍照常列示
 - TAIFEX 註記：主力到期月份已由 202611F4 換至 202612W1；僅比較前後快照中相同主力月份的共同合約，不跨月份相減
 - 本報告僅整理資料，不提供交易判斷。
@@ -720,6 +717,6 @@
 
 | 法人 | 現貨買賣超(億) | 期貨OI淨(口) | 期貨日淨 | 期貨夜淨 | 選擇權日淨 | 選擇權夜淨 | 判定 | 期選組合 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|---|
-| 外資 | +342.5 | -109,983 | -2,454 | -2,187 | +3,250 | -691 | 避險／對沖 | 強避險 | twse-proxy／TAIFEX Proxy |
-| 投信 | +124.4 | +106,160 | +1,805 | +0 | -206 | +0 | 避險／對沖 | 分歧 | twse-proxy／TAIFEX Proxy |
-| 自營商 | +69.9 | -3,947 | -386 | +515 | +8,071 | -1,847 | 避險／對沖 | 強避險 | twse-proxy／TAIFEX Proxy |
+| 外資 | +342.5 | -109,983 | -2,454 | -2,187 | +78 | -691 | 避險／對沖 | 強避險 | 沿用前版（原來源：twse-proxy／TAIFEX Proxy） |
+| 投信 | +124.4 | +106,160 | +1,805 | +0 | +2,240 | +0 | 趨勢偏多 | 趨勢偏多 | 沿用前版（原來源：twse-proxy／TAIFEX Proxy） |
+| 自營商 | +69.9 | -3,947 | -386 | +515 | +5,343 | -1,847 | 避險／對沖 | 強避險 | 沿用前版（原來源：twse-proxy／TAIFEX Proxy） |
