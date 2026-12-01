@@ -4423,8 +4423,22 @@ export default {
             const result =
               await fetchTAIFEX(path);
 
-            if (result.response.ok) {
+            if (attempt === 0 && !result.response.ok) {
+              return json({
+                ok: false,
+                source: "TAIFEX",
+                dataset: "futures_institutional_oi_history",
+                market: "TX",
+                session: "regular",
+                requested_date: startISO,
+                returned_date: null,
+                error: "TAIFEX failed to return the requested T0 institutional OI data",
+                error_code: "FUTURES_INSTITUTIONAL_OI_T0_MISSING",
+                upstream_status: result.response.status
+              }, 502);
+            }
 
+            if (result.response.ok) {
               const parsed =
                 parseFuturesInstitutionalOI(
                   result.rows
@@ -4456,8 +4470,22 @@ export default {
               }
             }
 
-          } catch (_) {
-            /* Skip an invalid/non-trading date. */
+          } catch (error) {
+            if (attempt === 0) {
+              return json({
+                ok: false,
+                source: "TAIFEX",
+                dataset: "futures_institutional_oi_history",
+                market: "TX",
+                session: "regular",
+                requested_date: startISO,
+                returned_date: null,
+                error: "TAIFEX request for T0 institutional OI failed",
+                error_code: "FUTURES_INSTITUTIONAL_OI_T0_MISSING",
+                detail: error?.message || String(error)
+              }, 502);
+            }
+            /* Skip an invalid/non-trading historical date. */
           }
 
           cursor.setUTCDate(
