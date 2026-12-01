@@ -303,10 +303,6 @@ class Top10RolloverBaselineTests(unittest.TestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TAIFEXOfficialOptionsCSVTests(unittest.TestCase):
     def setUp(self):
         taifex_official._cache.clear()
@@ -319,9 +315,9 @@ class TAIFEXOfficialOptionsCSVTests(unittest.TestCase):
         response.raise_for_status.return_value = None
         response.json.side_effect = ValueError("not JSON")
         response.text = (
-            "Date,Contract,CallPut,TypeOfTraders,SettlementMonth,Top10Buy,Top10Sell\\n"
-            "20261130,TXO,買權,0,202612,12000,9000\\n"
-            "20261130,TXO,賣權,0,202612,11000,9500\\n"
+            "Date,Contract,CallPut,TypeOfTraders,SettlementMonth,Top10Buy,Top10Sell\n"
+            "20261130,TXO,買權,0,202612,12000,9000\n"
+            "20261130,TXO,賣權,0,202612,11000,9500\n"
         )
         response.headers = {"content-type": "application/octet-stream"}
         get.return_value = response
@@ -336,3 +332,6 @@ class TAIFEXOfficialOptionsCSVTests(unittest.TestCase):
         self.assertEqual(result["via"], "official")
         get.assert_called_once()
 
+
+if __name__ == "__main__":
+    unittest.main()
