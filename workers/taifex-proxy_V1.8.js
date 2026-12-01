@@ -3882,6 +3882,39 @@ function snapshotHasChainAndWalls(bundle) {
   return validateSnapshotChain(bundle.data.chain).found;
 }
 
+// Best-effort KV regression guard. KV has no atomic compare-and-swap, so a
+// concurrent write can still land after this final read; do not describe this
+// as a lock or as full concurrency serialization.
+function preserveSnapshotChainFromLatest(bundle, latestRaw) {
+  if (!latestRaw) return { bundle, action: "no_existing_bundle" };
+  let latest;
+  try {
+    latest = JSON.parse(latestRaw);
+  } catch (_) {
+    return { bundle, action: "latest_bundle_invalid" };
+  }
+  if (!latest || latest.date !== bundle.date || !latest.data) {
+    return { bundle, action: "latest_bundle_date_or_schema_mismatch" };
+  }
+  const latestComplete = latest.collection_status === "complete" ||
+    latest.coverage?.complete === true;
+  if (latestComplete && bundle.collection_status !== "complete") {
+    return { bundle: null, action: "skipped_complete_regression" };
+  }
+  if (snapshotHasChainAndWalls(latest) && !snapshotHasChainAndWalls(bundle)) {
+    bundle.data = bundle.data || {};
+    bundle.data.chain = latest.data.chain;
+    bundle.data.walls = latest.data.walls;
+    if (latest.chain_recovered_at) bundle.chain_recovered_at = latest.chain_recovered_at;
+    if (latest.chain_recovery_validation) {
+      bundle.chain_recovery_validation = latest.chain_recovery_validation;
+    }
+    updateSnapshotBundleCoverage(bundle);
+    return { bundle, action: "preserved_existing_chain_and_walls" };
+  }
+  return { bundle, action: "no_chain_merge_needed" };
+}
+
 function rowsHaveSingleDate(rows) {
   if (!Array.isArray(rows) || !rows.length) return false;
   const dates = [...new Set(rows.map(row => apiDateISO(row?.Date || row?.date)).filter(Boolean))];
@@ -4414,8 +4447,18 @@ export default {
         }
       }
 
+      let finalWriteAction = shouldWrite ? "written" : "skipped_incomplete_regression";
       if (shouldWrite) {
-        await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
+        const latestRaw = await env.SNAPSHOTS.get(snapshotKey);
+        const guarded = preserveSnapshotChainFromLatest(bundle, latestRaw);
+        if (guarded.bundle) {
+          bundle = guarded.bundle;
+          finalWriteAction = guarded.action;
+          await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
+        } else {
+          shouldWrite = false;
+          finalWriteAction = guarded.action;
+        }
       }
 
       if (!chainNeedsRecovery || existingComplete || existingHasChainAndWalls) {
@@ -4441,7 +4484,7 @@ export default {
         date: iso,
         collection_status: bundle.collection_status || "unknown",
         coverage: bundle.coverage || null,
-        kv_write: shouldWrite ? "written" : "skipped_incomplete_regression",
+        kv_write: finalWriteAction,
         previous_status: existingStatus,
         pending_created: !existingComplete && !existingHasChainAndWalls && chainNeedsRecovery
       }));
@@ -7191,7 +7234,18 @@ export default {
           }
         }
         if (kvWrite === "written") {
-          await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
+          const latestRaw = await env.SNAPSHOTS.get(snapshotKey);
+          const guarded = preserveSnapshotChainFromLatest(bundle, latestRaw);
+          if (guarded.bundle) {
+            bundle = guarded.bundle;
+            kvWrite = guarded.action === "no_existing_bundle" ||
+              guarded.action === "no_chain_merge_needed" ||
+              guarded.action === "preserved_existing_chain_and_walls"
+              ? "written" : guarded.action;
+            await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
+          } else {
+            kvWrite = guarded.action;
+          }
         }
         const sizes = {};
         for (const k of Object.keys(bundle.data)) {
