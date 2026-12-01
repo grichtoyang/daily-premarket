@@ -5,8 +5,11 @@
  * ============================================================
  *
  * STATUS:
- *   V1.8 candidate — V1.7 remains the current production version until manually deployed.
- *   Changes in this repository are pending deployment until approved.
+ *   Production baseline (confirmed 2026-12-01): V1.8.
+ *   V1.7 is the previous version and is retained only as a historical rollback reference.
+ *   Repository changes after the deployed V1.8 baseline are maintenance changes and
+ *   must be reviewed and manually deployed by the operator; do not infer deployment
+ *   status from a repository commit alone.
  *
  * PURPOSE:
  *   Single production data gateway for the Daily Pre-market
