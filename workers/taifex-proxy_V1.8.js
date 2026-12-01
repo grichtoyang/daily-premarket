@@ -4196,6 +4196,13 @@ async function collectSnapshotBundle(taipeiISO, taifexSlash) {
     for (let attempt = 1; attempt <= maxAttempts && !c.found; attempt++) {
       try {
         c = await fetchTXOChainForDate(taifexSlash);
+        if (c.found) {
+          c.validation = validateSnapshotChain(c.rows);
+          if (!c.validation.found) {
+            c.found = false;
+            c.reason = c.validation.reason;
+          }
+        }
       } catch (error) {
         c = { found: false, reason: error?.message || String(error) };
       }
@@ -4208,6 +4215,7 @@ async function collectSnapshotBundle(taipeiISO, taifexSlash) {
         chain_rows: Array.isArray(c.rows) ? c.rows.length : 0,
         error_code: c.error_code || null,
         reason: c.reason || null,
+        validation: c.validation?.checks || null,
         ...(c.diagnostics || {})
       }));
       if (!c.found && attempt < maxAttempts) {
@@ -4276,7 +4284,7 @@ function taipeiTodayISO(when = null) {
 
 export default {
 
-  /* Daily snapshot Cron. Requires the SNAPSHOTS KV binding. */
+  /* Daily snapshot + same-day pending recovery Crons. Requires SNAPSHOTS KV. */
   async scheduled(event, env) {
     try {
       const nowTaipei = new Date(Date.now() + 8 * 3600 * 1000);
@@ -4287,17 +4295,24 @@ export default {
       }
 
       const iso = nowTaipei.toISOString().slice(0, 10);
+      if (event?.cron === "*/30 * * * *") {
+        await retryPendingSnapshotChain(env, iso);
+        return;
+      }
+
       const slash = iso.replace(/-/g, "/");
       const bundle = await collectSnapshotBundle(iso, slash);
       const snapshotKey = `snapshot:${iso}`;
+      const pendingKey = `snapshot-pending:${iso}`;
       let shouldWrite = true;
       let existingStatus = "missing";
+      let existingComplete = false;
 
       const existingRaw = await env.SNAPSHOTS.get(snapshotKey);
       if (existingRaw) {
         try {
           const existing = JSON.parse(existingRaw);
-          const existingComplete =
+          existingComplete =
             existing.collection_status === "complete" ||
             existing.coverage?.complete === true;
           existingStatus = existing.collection_status || "unknown";
@@ -4319,17 +4334,37 @@ export default {
         await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
       }
 
+      if (bundle.collection_status === "complete" || existingComplete) {
+        try {
+          await env.SNAPSHOTS.delete(pendingKey);
+        } catch (error) {
+          console.log(JSON.stringify({
+            event: "snapshot_pending_cleanup_failed",
+            date: iso,
+            error: error?.message || String(error)
+          }));
+        }
+      } else {
+        await createSnapshotPending(
+          env,
+          iso,
+          bundle.diagnostics?.chain?.reason || "Initial snapshot Chain collection incomplete"
+        );
+      }
+
       console.log(JSON.stringify({
         event: "snapshot_cron_result",
         date: iso,
         collection_status: bundle.collection_status || "unknown",
         coverage: bundle.coverage || null,
         kv_write: shouldWrite ? "written" : "skipped_incomplete_regression",
-        previous_status: existingStatus
+        previous_status: existingStatus,
+        pending_created: !existingComplete && bundle.collection_status !== "complete"
       }));
     } catch (error) {
       console.log(JSON.stringify({
         event: "snapshot_cron_failed",
+        cron: event?.cron || null,
         error: error?.message || String(error)
       }));
       throw error;
