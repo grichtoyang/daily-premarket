@@ -28,6 +28,7 @@ class FuturesInstitutionalValidationTests(unittest.TestCase):
         result = taifex._get_impl("futures-institutional", "2026-11-27")
         self.assertEqual(result["date"], "2026-11-27")
         get.assert_called_once()
+        self.assertIn("/futures-institutional?date=2026-11-27", get.call_args.args[0])
 
     @patch("time.sleep")
     @patch("src.sources.taifex.requests.get")
@@ -92,6 +93,26 @@ class FuturesInstitutionalValidationTests(unittest.TestCase):
         result = taifex.build("2026-11-27", session="日盤")
         self.assertIsNone(result["fut_trade"][("day", "foreign")]["net"])
         self.assertTrue(any("期貨日盤三大法人資料拒收" in note for note in result["notes"]))
+
+
+    @patch("time.sleep")
+    @patch("src.sources.taifex.requests.get")
+    def test_oi_history_requests_only_two_required_trading_days(self, get, _sleep):
+        response = self.response({
+            "ok": True,
+            "date": "2026-11-27",
+            "data": [
+                {"label": "T0", "date": "2026-11-27", "data": []},
+                {"label": "T-1", "date": "2026-11-26", "data": []},
+            ],
+        })
+        get.return_value = response
+        result = taifex._get_impl("futures-institutional-oi-history", "2026-11-27")
+        self.assertEqual(len(result["data"]), 2)
+        self.assertIn(
+            "/futures-institutional-oi-history?date=2026-11-27&days=2",
+            get.call_args.args[0],
+        )
 
 
 if __name__ == "__main__":
