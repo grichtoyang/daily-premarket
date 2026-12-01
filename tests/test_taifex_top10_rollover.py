@@ -319,6 +319,7 @@ class TAIFEXOfficialOptionsCSVTests(unittest.TestCase):
             "20261130,TXO,買權,0,202612,12000,9000\n"
             "20261130,TXO,賣權,0,202612,11000,9500\n"
         )
+        response.content = ("\\ufeff" + response.text).encode("utf-8")
         response.headers = {"content-type": "application/octet-stream"}
         get.return_value = response
 
