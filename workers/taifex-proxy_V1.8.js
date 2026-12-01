@@ -7156,7 +7156,7 @@ export default {
           sizes[k] = Array.isArray(v) ? v.length : typeof v;
         }
         return json({
-          ok: true,
+          ok: kvWrite === "written",
           source: "TAIFEX",
           dataset: "snapshot_write",
           date: iso,
@@ -7165,7 +7165,7 @@ export default {
           dataset_coverage: bundle.coverage || null,
           sizes,
           parser: { version: "1.4", endpoint: "snapshots-write-now" }
-        });
+        }, kvWrite === "written" ? 200 : 409);
       } catch (error) {
         return json({
           ok: false,
