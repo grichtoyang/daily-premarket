@@ -3917,8 +3917,8 @@ function preserveSnapshotChainFromLatest(bundle, latestRaw) {
 
 function rowsHaveSingleDate(rows) {
   if (!Array.isArray(rows) || !rows.length) return false;
-  const dates = [...new Set(rows.map(row => apiDateISO(row?.Date || row?.date)).filter(Boolean))];
-  return dates.length === 1;
+  const dates = rows.map(row => apiDateISO(row?.Date || row?.date));
+  return dates.every(Boolean) && new Set(dates).size === 1;
 }
 
 function updateSnapshotBundleCoverage(bundle) {
@@ -3931,20 +3931,19 @@ function updateSnapshotBundleCoverage(bundle) {
     const value = data[key];
     if (key === "top10fut") {
       return Array.isArray(value) && rowsHaveSingleDate(value) &&
-        value.some(row => row?.Contract === "TX" &&
+        value.every(row => row?.Contract === "TX" &&
           String(row.TypeOfTraders) === "0" &&
           nullableNumber(row.Top10Buy) !== null &&
           nullableNumber(row.Top10Sell) !== null);
     }
     if (key === "top10opt") {
       return Array.isArray(value) && rowsHaveSingleDate(value) &&
-        ["買權", "賣權"].every(side => value.some(row =>
-          row && row.Contract === "TXO" &&
+        value.every(row => row && row.Contract === "TXO" &&
           String(row.TypeOfTraders) === "0" &&
-          row.CallPut === side &&
+          ["買權", "賣權"].includes(row.CallPut) &&
           nullableNumber(row.Top10Buy) !== null &&
-          nullableNumber(row.Top10Sell) !== null
-        ));
+          nullableNumber(row.Top10Sell) !== null) &&
+        ["買權", "賣權"].every(side => value.some(row => row.CallPut === side));
     }
     if (key === "chain") return validateSnapshotChain(value).found;
     if (key === "walls") return snapshotWallsAreValid(value);
