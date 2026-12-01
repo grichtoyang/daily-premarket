@@ -1674,3 +1674,11 @@ Commits：
 | 180 秒 daily-data build 目標 | NOT VERIFIED | 最近 build 175.2 秒，僅 4.8 秒餘裕 |
 
 本輪只有單一模型執行與自我複核，沒有獨立多模型 Auditor。完成程式修改不代表已通過測試、部署或正式資料驗收。
+
+
+### 2026-12-01 後續靜態修正補記
+
+- `930945086e7c24991177547274764e3f5ada6754`：pending JSON／狀態欄位驗證；損壞 marker 轉為 manual_review；若 bundle 已有 Chain 與 walls，不再重複抓取。
+- `b49e3f78a744b0e3c0d916c50f86b25abd2d0589`：Chain key-level 計算例外納入 pending retry failure 流程，避免因計算例外而不消耗 retry 次數、每半小時無限重試。
+- `5be21d7ee8d8e243619a4bb72a4eb19714f5cbf4`：修正 DEPLOY 文件的 /health 預期版本字串，與 Repo Worker 實際回傳一致。
+- 最新程式碼仍未執行 Node syntax／contract tests；上述補記只代表已提交修改，不代表測試 PASS。
