@@ -1130,7 +1130,8 @@ async function fetchTAIFEXPost(path, body, options = {}) {
 
 async function fetchTAIFEX(path) {
   let primaryError = null;
-  const isDayInstitutional = path === "/cht/3/futContractsDate";
+  const endpointPath = String(path).split("?")[0];
+  const isDayInstitutional = endpointPath === "/cht/3/futContractsDate";
   const institutionalDeadlineAt = Date.now() + 22000;
   try {
     const requestOptions = {
@@ -1143,7 +1144,7 @@ async function fetchTAIFEX(path) {
         "Accept-Language":
           "zh-TW,zh;q=0.9,en;q=0.8"
       },
-      ...(isDayInstitutional ? { signal: AbortSignal.timeout(12000) } : {})
+      signal: AbortSignal.timeout(isDayInstitutional ? 12000 : 15000)
     };
     const response = await fetch(`${TAIFEX}${path}`, requestOptions);
 
@@ -3752,13 +3753,22 @@ async function institutionalEndpoint(
   dataset,
   market,
   session,
-  parser
+  parser,
+  requestedDate = null
 ) {
 
   try {
-
+    const normalizedRequestedDate = requestedDate
+      ? normalizeQueryDate(requestedDate)
+      : null;
+    if (requestedDate && !normalizedRequestedDate) {
+      return json({ ok: false, error: "Invalid date. Use YYYY-MM-DD." }, 400);
+    }
+    const requestPath = normalizedRequestedDate
+      ? `${path}?doQuery=1&queryType=1&queryDate=${encodeURIComponent(normalizedRequestedDate)}`
+      : path;
     let result =
-      await fetchTAIFEX(path);
+      await fetchTAIFEX(requestPath);
 
     if (!result.response.ok) {
       if (path === "/cht/3/optContractsDate") {
@@ -3799,6 +3809,19 @@ async function institutionalEndpoint(
     const _pgd = pageDataDate(result.html);
     const _sourceDate = result.date || _pgd;
     const _date = _sourceDate || (isDayInstitutional ? null : taipeiToday());
+    const _expectedDate = normalizedRequestedDate
+      ? queryDateToISO(normalizedRequestedDate)
+      : null;
+    if (_expectedDate && _date !== _expectedDate) {
+      return json({
+        ok: false, source: "TAIFEX", dataset,
+        error: `TAIFEX source date ${_date || "unknown"} != requested ${_expectedDate}`,
+        error_code: "TAIFEX_DATE_MISMATCH",
+        requested_date: _expectedDate,
+        returned_date: _date,
+        date_source: result.date ? "openapi" : _pgd ? "page" : "missing"
+      }, 502);
+    }
     return json({
       ok: true, source: "TAIFEX", dataset, market, session,
       date: _date,
@@ -4104,7 +4127,8 @@ export default {
         "futures_institutional",
         "TX",
         "regular",
-        parseFuturesInstitutional
+        parseFuturesInstitutional,
+        url.searchParams.get("date")
       );
     }
 
@@ -4329,6 +4353,10 @@ export default {
         const startISO =
           queryDateToISO(taifexStartDate);
 
+        const requestedDays = Number(url.searchParams.get("days") || 6);
+        const historyTarget = Number.isFinite(requestedDays)
+          ? Math.min(6, Math.max(2, Math.floor(requestedDays)))
+          : 6;
         const history = [];
         let cursor = new Date(
           `${startISO}T00:00:00Z`
@@ -4344,7 +4372,7 @@ export default {
          */
         for (
           let attempt = 0;
-          attempt < 30 && history.length < 6;
+          attempt < 30 && history.length < historyTarget;
           attempt++
         ) {
 
@@ -4385,14 +4413,14 @@ export default {
                   result.rows
                 );
 
-              if (parsed.found) {
-
+              const actualDate = result.date || pageDataDate(result.html);
+              if (parsed.found && actualDate === isoDate) {
                 history.push({
                   label:
                     history.length === 0
                       ? "T0"
                       : `T-${history.length}`,
-                  date: isoDate,
+                  date: actualDate,
                   data: parsed.data
                 });
               }
@@ -4409,7 +4437,7 @@ export default {
 
         return json({
           ok:
-            history.length === 6,
+            history.length === historyTarget,
           source: "TAIFEX",
           dataset:
             "futures_institutional_oi_history",
@@ -4421,12 +4449,13 @@ export default {
           parser: {
             version: "4.3",
             found:
-              history.length === 6,
+              history.length === historyTarget,
             trading_days_found:
               history.length,
+            requested_trading_days: historyTarget,
             search_limit_days: 30
           }
-        }, history.length === 6 ? 200 : 502);
+        }, history.length === historyTarget ? 200 : 502);
 
       } catch (error) {
 
@@ -6025,10 +6054,18 @@ export default {
 
       try {
 
+        const requestedDate = url.searchParams.get("date");
+        const normalizedRequestedDate = requestedDate
+          ? normalizeQueryDate(requestedDate)
+          : null;
+        if (requestedDate && !normalizedRequestedDate) {
+          return json({ ok: false, error: "Invalid date. Use YYYY-MM-DD." }, 400);
+        }
+        const requestPath = normalizedRequestedDate
+          ? `/cht/3/callsAndPutsDate?doQuery=1&queryType=1&queryDate=${encodeURIComponent(normalizedRequestedDate)}`
+          : "/cht/3/callsAndPutsDate";
         const result =
-          await fetchTAIFEX(
-            "/cht/3/callsAndPutsDate"
-          );
+          await fetchTAIFEX(requestPath);
 
         if (!result.response.ok) {
 
@@ -6138,6 +6175,19 @@ export default {
           }
         }
 
+        const actualDate = pageDataDate(result.html);
+        const expectedDate = normalizedRequestedDate
+          ? queryDateToISO(normalizedRequestedDate)
+          : null;
+        if (expectedDate && actualDate !== expectedDate) {
+          return json({
+            ok: false, source: "TAIFEX", dataset: "options_calls_puts_day",
+            error: `TAIFEX source date ${actualDate || "unknown"} != requested ${expectedDate}`,
+            error_code: "TAIFEX_DATE_MISMATCH",
+            requested_date: expectedDate,
+            returned_date: actualDate
+          }, 502);
+        }
         const found =
           call.length === 3 &&
           put.length === 3;
@@ -6155,9 +6205,9 @@ export default {
 
           session: "regular",
 
-          date: pageDataDate(result.html) || taipeiToday(),
+          date: actualDate || taipeiToday(),
 
-          date_source: pageDataDate(result.html) ? "page" : "fetch-day",
+          date_source: actualDate ? "page" : "fetch-day",
 
           data: {
             call,
