@@ -80,6 +80,19 @@ class BorrowedShortParserTests(unittest.TestCase):
         self.assertEqual(result["sale_bal"], 1650)
         self.assertEqual(result["sale_chg"], 150)
 
+
+    def test_raw_json_retries_once_after_transient_failure(self):
+        class Response:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"ok": True}
+
+        with patch("src.sources.spot_raw.requests.get", side_effect=[TimeoutError("temporary"), Response()]) as get:
+            result = spot_raw._get_json("https://example.invalid/data", timeout=3, retries=1)
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(get.call_count, 2)
+
     def test_sbl_endpoint_requests_use_bounded_timeout(self):
         with patch.object(spot_raw, "_get_json", return_value={}) as get_json:
             spot_raw.twse_twt93u_sbl("1151130")

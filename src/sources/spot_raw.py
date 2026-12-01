@@ -11,6 +11,7 @@
 - 三大法人金額沿用 twse.get_institutional (RWD BFI82U，單位億元)
 """
 from __future__ import annotations
+import time
 import requests
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -52,14 +53,21 @@ def _complete_row_delta(rows: list[dict], positive_field: str, negative_field: s
         return None
     return sum(positive) - sum(negative)
 
-def _get_json(url: str, timeout: int = RAW_SOURCE_TIMEOUT):
-    try:
-        r = requests.get(url, headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
-        r.raise_for_status()
-        return r.json()
-    except Exception as e:  # noqa: BLE001
-        print(f"[WARN] raw fetch failed {url}: {e}")
-        return None
+def _get_json(url: str, timeout: int = RAW_SOURCE_TIMEOUT, retries: int = 0):
+    """Fetch JSON with an opt-in bounded retry for transient exchange failures."""
+    last_error = None
+    for attempt in range(max(0, retries) + 1):
+        try:
+            r = requests.get(url, headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
+            r.raise_for_status()
+            return r.json()
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+            if attempt < max(0, retries):
+                print(f"[WARN] raw fetch retry {attempt + 1}/{retries} {url}: {exc}")
+                time.sleep(0.5)
+    print(f"[WARN] raw fetch failed {url}: {last_error}")
+    return None
 
 def _tpex_payload_shape(payload):
     """Return bounded structural diagnostics without dumping a full market payload."""
@@ -100,7 +108,7 @@ def roc8(iso_date: str) -> str:
 
 def listed_breadth_raw(date8: str, timeout: int = BREADTH_SOURCE_TIMEOUT) -> dict:
     out = {"up": None, "down": None, "flat": None, "limit_up": None, "limit_down": None, "date_ok": False}
-    j = _get_json(f"{TWSE_API}/exchangeReport/twtazu_od?date={date8}", timeout=timeout)
+    j = _get_json(f"{TWSE_API}/exchangeReport/twtazu_od?date={date8}", timeout=timeout, retries=1)
     if not isinstance(j, list):
         return out
     for row in j:
@@ -244,7 +252,7 @@ def twse_twt93u_sbl(date_value: str, timeout: int = SBL_SOURCE_TIMEOUT) -> dict:
         print(f"[WARN] TWT93U invalid requested date: {date_value!r}")
         return out
     url = f"https://www.twse.com.tw/rwd/zh/marginTrading/TWT93U?response=json&date={date8}"
-    j = _get_json(url, timeout=timeout)
+    j = _get_json(url, timeout=timeout, retries=1)
     if not isinstance(j, dict):
         print(f"[WARN] TWT93U invalid response type: {type(j).__name__}")
         return out
@@ -322,7 +330,7 @@ def twse_twt72u_sbl(date_value: str, timeout: int = SBL_SOURCE_TIMEOUT) -> dict:
         "https://www.twse.com.tw/rwd/zh/lending/TWT72U"
         f"?response=json&date={date8}"
     )
-    j = _get_json(url, timeout=timeout)
+    j = _get_json(url, timeout=timeout, retries=1)
     if not isinstance(j, dict) or j.get("stat") != "OK":
         print(f"[WARN] TWT72U stat/type not OK: {j.get('stat') if isinstance(j, dict) else type(j).__name__!r}")
         return out
@@ -529,7 +537,7 @@ def tpex_sbl(roc: str, timeout: int = SBL_SOURCE_TIMEOUT) -> dict:
         return out
     date_iso = f"{date8[:4]}/{date8[4:6]}/{date8[6:8]}"
     url = f"https://www.tpex.org.tw/www/zh-tw/margin/sbl?response=json&date={date_iso}"
-    j = _get_json(url, timeout=timeout)
+    j = _get_json(url, timeout=timeout, retries=1)
     if not isinstance(j, dict):
         print(f"[WARN] TPEX margin_sbl invalid response type: {type(j).__name__}")
         return out
