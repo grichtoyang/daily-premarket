@@ -6781,7 +6781,13 @@ export default {
     if (url.pathname === "/snapshots/write-now") {
       try {
         const key = url.searchParams.get("key");
-        if (env && env.SNAPSHOT_KEY && key !== env.SNAPSHOT_KEY) {
+        if (!env || typeof env.SNAPSHOT_KEY !== "string" || !env.SNAPSHOT_KEY.trim()) {
+          return json({
+            ok: false,
+            error: "SNAPSHOT_KEY secret is not configured"
+          }, 503);
+        }
+        if (key !== env.SNAPSHOT_KEY) {
           return json({ ok: false, error: "Forbidden" }, 403);
         }
         if (!env || !env.SNAPSHOTS) {
