@@ -11,7 +11,7 @@
 
 正式網址：`https://taifex.grichtoyang.workers.dev`
 
-> **重要：正式程式碼與 Repo 檔案尚未完成逐檔同步。** 使用者提供的 Cloudflare 正式 V1.8 程式碼副本為 Library 檔案 `貼上的文字 (1)(5).txt`（讀取索引共 7,009 行）；Repo 的 `workers/taifex-proxy_V1.8.js` 是另一份不同內容的版本。已確認兩者在 `fetchTAIFEX`、`institutionalEndpoint`、OI history 及 options-day-call-put 路由有實質差異。**不得把 Repo Worker 全檔直接貼入 Cloudflare，也不得宣稱以下 Worker 修正已經部署。** Repo Worker 的本輪修改僅屬維護草稿；必須先以正式部署副本為基準完成差異合併、程式檢查及使用者核准。
+> **維護基準（2026-12-01 使用者明確指定）：** 後續 Worker 修改以 `phase2-p0-ui-fixes` 分支的 `workers/taifex-proxy_V1.8.js` 為唯一 Repo 基準，不再等待或混用 Library 中的 Cloudflare 程式碼副本。Cloudflare 線上環境仍是使用者確認的 V1.8，Repo commit 不會自動部署；本文件描述 Repo 部署候選內容，尚未部署前不得宣稱線上已具備這些修正。正式部署仍須使用者手動批准及操作。
 
 ## 1.1 2026-12-01 維護差異（尚未部署）
 
@@ -34,18 +34,17 @@ V1.8 現行功能基準：
 - 增加 compact stage timing / outcome diagnostics。
 - `/health` 版本字串標示 V1.8 快照自動補抓；V1.7 direct historical Delta CSV 功能完整保留。
 
-V1.8 快照修正：
-- 快照 Chain 必須通過指定日期、來源 TXO 列與解析合約數一致、至少 100 筆且 Call/Put 各至少 30 筆、每個到期月份 Call/Put 履約價集合一致、合約唯一性及至少 95% OI 完整度驗證。
-- Chain 未通過驗證時明確標記 pending，保留一般快照，並建立同一 KV Namespace 內的待補 key。 初次寫入不完整快照時，pending 先寫入；Snapshot bundle 寫入最多 3 次（首次加 2 次重試，間隔 1,100ms／2,100ms，以符合同一 KV key 每秒最多一次寫入的限制），每次重送同一份序列化內容與同一 key，不重新抓取市場資料。三次仍失敗會保留原 pending marker 不變並記錄錯誤 log，不會在最後一次 Snapshot 寫入失敗後立即再寫同一 pending key，以避免 KV 同 key 寫入頻率限制；後續 Cron 再依既有 pending 狀態確認及恢復。不會以即時資料重建遺失的歷史 bundle。 完整 Chain 分支也使用相同的最多 3 次 Snapshot bundle 寫入（同一份序列化內容、同一 key，間隔 1,100／2,100ms（同一 key 寫入重試間隔至少 1 秒））；三次仍失敗才回報寫入失敗。完整 bundle 寫入成功後才刪除 pending；若刪除失敗只記錄 `snapshot completed pending cleanup failed`，不把已成功保存的快照判為失敗，後續 Cron 可再清理。同日與歷史 Chain 補抓成功後，也統一使用相同的 Snapshot bundle 最多 3 次寫入機制（同一份序列化 payload、同一 key，間隔 1,100／2,100ms（同一 key 寫入重試間隔至少 1 秒））；寫入成功後才清理 pending，清理失敗只記錄錯誤，不把已保存的 Chain 當成補抓失敗或消耗額外抓取次數。 不完整 Chain 分支在讀取既有 Snapshot 以保護先前有效 Chain 時，最多嘗試 3 次（間隔 500／1,500ms）；若三次仍讀取失敗，會停止本次持久化並保留原 Snapshot key，不冒險以不完整 Chain 覆蓋未知內容。此時當日一般快照也可能未更新，需依錯誤 log 待 KV 恢復後人工確認；不會假裝已保存。
-- 原定每日 Cron 只建立一次當日快照；首次 Chain 抓取最多 1 次，每次共用 25 秒 deadline。若失敗，建立 pending 並安排同日定時恢復。
-- 必須在既有每日 Cron 之外，於同一個 Worker 增加一個 `*/30 * * * *` Cron Trigger（每 30 分鐘）。此 Trigger 只檢查當日 Chain pending 是否到期，不重新建立每日快照，也不處理歷史日期。
-- 當日最多額外重試 **4 次**，每次最多 1 次抓取、25 秒 deadline；相對於前一次失敗，排程等待時間依序為 **30／30／60／60 分鐘**。任何一次取得通過完整性驗證的 Chain，立即更新原日期快照並刪除 pending；四次額外重試仍失敗則停止當日重試，保留 pending。
-- 每 30 分鐘 Trigger 不會等待或 sleep；透過 KV 的 `next_retry_at` 控制實際重試時間。每日快照 Cron（既有排程 `30 8 * * 2-6` UTC）與 `*/30` Trigger 同在 08:30 UTC 觸發時，程式會跳過該次重試 Trigger，避免它與每日快照的 pending / Snapshot 寫入競態；當日首次重試最早在下一個 30 分鐘 Trigger 執行。考量 Cron 固定在每小時的 :00／:30 執行，程式允許在 `next_retry_at` 前最多 5 分鐘進入重試，避免因排程啟動早於時間戳而整整錯過一個週期；因此 30／30／60／60 分鐘是目標排程間隔，實際執行以 Cron 觸發時點為準。原定每日 Cron 才會執行歷史 pending 恢復：以台北日期為基準，從今天往前最多檢查 45 個日曆日的 pending key，不使用 KV list、分頁 Cursor 或跨日掃描位置；每次都從相同日期窗口重新檢查，因此不會因舊 Cursor 失效或中途跳頁而漏掉窗口內的 pending。歷史掃描對單一日期讀取 pending marker 或 Snapshot bundle、建立／更新 pending 狀態，或清除已完成的 pending marker 時若發生 KV 例外，只記錄該日期錯誤並跳過該日期，繼續掃描其他日期；不會因單一日期 KV 操作失敗中止整個 45 日掃描，也不會在讀取失敗時改寫該日期狀態。快照完整性發現仍只驗證最新 10 筆既有快照；達到 10 筆驗證上限後，沒有 pending marker 的日期會直接略過 Snapshot 讀取，但已有 pending marker 的日期仍會讀取快照，以檢查 bundle 是否遺失並保留歷史補救資格；每次最多恢復 1 個歷史日期，每日期最多 2 次 Chain 抓取。若本輪掃描才新建 pending marker，該日期不會加入本輪恢復候選，最早於下一次每日 Cron 才執行 Chain 補抓，避免同一 Cron invocation 在同一 pending key 上先建立、再立即更新而觸發 KV 同 key 每秒寫入頻率限制。若歷史恢復發生例外，程式會 best-effort 更新該 pending 的 `updated_at`，避免同一日期因反覆例外持續佔用下一次恢復名額；若 KV 寫入也失敗，則只能記錄 log。超過最近 45 個日曆日的 pending 不會由此機制自動掃描，需人工處理。初次建立不完整快照時，pending marker 最多嘗試寫入 3 次（間隔 1,100／2,100ms，以符合同一 KV key 每秒最多一次寫入的限制）；若讀取舊 pending 或 3 次寫入仍失敗，不會因此放棄一般 Snapshot bundle，仍會嘗試以最多 3 次寫入保存 bundle，並記錄「無 pending marker」狀態。此情況無法啟動當日定時重試，需由下一次每日歷史掃描在最新 10 筆快照範圍內重新發現並建立 pending；若 Snapshot bundle 寫入也失敗，則只能留下錯誤 log，待 KV 恢復後處理。當日重試若發現快照本體遺失或 pending JSON 損壞，會 best-effort 將重試次數設為 4、清除下一次重試時間並標記人工檢查；若快照本體遺失時該 pending 狀態寫入失敗，外層例外處理不會在同一次 invocation 再次寫入相同 key；若 pending JSON 損壞時狀態更新本身也遇到 KV 寫入失敗，會記錄錯誤並停止該次重試，不會讓單一狀態寫入例外逸出排程函式；排程重試執行例外（包含讀取快照本體時的例外）會消耗一個重試名額並更新下一次時間；若 Chain 已驗證有效、或 Chain 更新已成功寫入 Snapshot，但刪除 pending marker 失敗，只記錄清理錯誤，不消耗 Chain 重試名額；後續 Cron 可再次嘗試清理，且不會重新抓取已有效的 Chain；若 pending marker 本身讀取失敗，因無法可靠得知既有重試次數，程式會 best-effort 將當日重試終止並標記人工檢查。 若當日 Chain 失敗後，更新 pending marker 的 KV 寫入本身失敗，程式不會在同一次 Cron 的外層例外處理中立即再次寫入同一 key，而是記錄錯誤並留待下一次 Cron；歷史恢復亦對同一日期採相同原則，pending 狀態寫入失敗後不會在同次恢復流程立即重寫該 key。若 KV 本身不可寫入，狀態更新仍可能失敗，只能留下錯誤 log，待 KV 恢復後再處理。由於 Workers KV 不提供 compare-and-swap 或交易，且寫入呼叫發生例外時無法確認遠端是否已提交，若當日重試狀態更新失敗，下一次 Cron 可能讀到舊 retry count；因此「最多額外 4 次」是在 KV 狀態讀寫正常時的排程上限，KV 故障期間只能 best-effort，不能保證絕對不超次。若要求 KV 故障下仍嚴格 exactly-once／最多 4 次，必須改用具原子協調能力的狀態儲存，這超出本版不新增服務的限制。若 pending 對應的歷史快照本體不存在，程式不會重建整份 bundle（避免把未驗證日期的即時資料寫入歷史日期），只保留 pending 並標記 `snapshot_bundle_missing`，需人工檢查。
-- `/snapshots/bundle?date=...` 改為**純讀取**：只驗證並回報 `chain_status` / `chain_diagnostics`，不發出 Chain 上游請求、不重試、不等待、不寫入 KV。daily-data 不再負責補抓，也不增加等待時間。
-- 已驗證的舊 Chain 不會被失敗的新抓取覆蓋。
-- 不新增 Cloudflare 服務、Namespace、Binding 或 Secret；沿用既有 `SNAPSHOTS` KV，並在同一 Worker 增加一個 30 分鐘 Cron Trigger。
-- Python 既有 `/snapshots/bundle` schema 保持相容；未完成狀態透過 bundle 的 `chain_status` / `chain_diagnostics` 明確呈現。
-
+Repo Worker 快照與 Cron 候選行為（尚未部署）：
+- 每日快照 Cron 使用既有排程 `30 8 * * 2-6`（UTC，台北時間 16:30）；首次收集每個資料集，Chain 在該次 invocation 只抓取 1 次，單次 Chain deadline 25 秒。
+- Chain 寫入快照前需通過完整性檢查：至少 100 筆、Call 與 Put 各至少 30 筆、合約 key 不重複、每個到期月份的 Call／Put 履約價集合一致、OI 欄位完整度至少 95%。未通過視為 Chain unavailable。
+- 若當日 Chain 或衍生 walls 缺失，先保存可用的 partial bundle，再於同一個 `SNAPSHOTS` KV Namespace 建立 `snapshot-pending:YYYY-MM-DD` marker。其他資料集缺失但 Chain／walls 齊全時，不會無意義地重抓 Chain。
+- 另外設定 `*/30 * * * *` Cron Trigger。程式以 `event.cron` 區分：這個 Trigger **只檢查當日 pending**，到期後最多執行一次 Chain 補抓，不會重新收集 top10、法人部位或整份 bundle。
+- 當日最多 4 次額外 Chain 補抓；排程間隔為初次失敗後 30 分鐘，再依序 30／60／60 分鐘。成功且可產生 walls 後，更新原日期 bundle 並清除 pending；四次額外補抓仍失敗則標記 exhausted，不再重試。
+- Pending 僅處理當日，不包含 45 日歷史 pending 掃描。KV marker 損壞或快照本體遺失時不會用即時資料重建歷史 bundle。
+- 新快照若不完整，不會覆蓋同日已存在的 complete bundle；避免暫時性上游失敗破壞先前有效快照。
+- `/snapshots/bundle` 是唯讀端點，不發出上游 Chain 請求、不重試、不寫入 KV。若指定日期不存在，現行程式可能回傳不晚於請求日期的最近快照，回應會同時列出 `date` 與 `requested_date`；呼叫端必須核對兩者。
+- `/snapshots/write-now` 僅供受控手動操作；`SNAPSHOT_KEY` 未設定時回傳 503，key 不符回傳 403。一般唯讀驗收不得呼叫此端點。
+- 每次 Cron invocation 只執行一個 Chain 請求，降低 Free plan 每次 invocation 的 CPU 工作量；Cloudflare Workers Free Cron CPU limit 為 10 ms，網路等待不計入 CPU time，但 HTML／JSON 解析及資料處理仍計入。實際 CPU 使用量須在 Cloudflare 部署後觀察，靜態檢查不能代替量測。
 本次不更改資料來源、GEX 計算公式、expiry selection、其他資料端點或 daily-data workflow。
 
 ## 2. 部署前必要檢查（唯讀）
@@ -144,13 +143,13 @@ curl -i "https://taifex.grichtoyang.workers.dev/snapshots/bundle?date=YYYY-MM-DD
 
 1. 停止後續驗收與其他變更。
 2. 在 Cloudflare Dashboard → Deployments / Versions，選擇本次維護部署前記錄的正式 V1.8 Deployment / Version 執行 Rollback。
-3. 若需手動貼回程式碼，使用已確認的 V1.8 正式版本來源；不要以 Repo 最新檔案推斷線上版本。
+3. 若需手動貼回程式碼，使用部署前記錄的 Cloudflare Deployment / Version 回滾；不要把 Repo 最新檔案當成線上回滾副本。
 4. 回滾後重新查詢 `/health`，確認回報回滾目標版本及其版本字串。
 5. 記錄錯誤時間、HTTP status、回應內容、Deployment Version 與回滾結果。
 
 ## 6. 相關版本
 
-- `workers/taifex-proxy_V1.8.js`：目前正式部署基準；後續維護以此版本為起點。
+- `workers/taifex-proxy_V1.8.js`：使用者指定的 Repo 維護基準；最新 commit 仍須手動部署，不能等同 Cloudflare 線上版本。
 - `workers/taifex-proxy_V1.7.js`：前一版歷史程式碼，僅供差異比對或回溯，不代表目前正式部署版本。
 - 正式環境目前版本依使用者 2026-12-01 確認為 V1.8。Repository 後續 commit 不會自動改變 Cloudflare 部署；若程式碼有新修改，仍須手動部署並以 `/health` 與 Deployment Version 驗收。
 - `workers/taifex-proxy_V1.6.js`：歷史版本程式碼基準。
