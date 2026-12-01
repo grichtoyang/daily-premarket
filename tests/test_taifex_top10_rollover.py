@@ -341,9 +341,9 @@ class TAIFEXOfficialOptionsCSVTests(unittest.TestCase):
         response.raise_for_status.return_value = None
         response.json.side_effect = ValueError("not JSON")
         csv_text = (
-            "\ufeff日期,契約,交易人類別,到期月份(週別),前十大交易人買方數量,前十大交易人賣方數量\n"
-            "20261130,TXO,0,202612,12000,9000\n"
-            "20261130,TXO,0,202612,11000,9500\n"
+            "\ufeff日期,契約,買賣權,交易人類別,到期月份(週別),前十大交易人買方數量,前十大交易人賣方數量\n"
+            "20261130,TXO,買權,0,202612,12000,9000\n"
+            "20261130,TXO,賣權,0,202612,11000,9500\n"
         )
         response.content = csv_text.encode("utf-8")
         response.text = csv_text
