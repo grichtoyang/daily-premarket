@@ -667,7 +667,7 @@ function parseRows(html) {
 
 
 function parseOptionsTop10WebRows(html, requestedMonth = null) {
-  const dateMatch = String(html).match(/\\b(20\\d{2})\\/(\\d{1,2})\\/(\\d{1,2})\\b/);
+  const dateMatch = String(html).match(/\b(20\d{2})\/(\d{1,2})\/(\d{1,2})\b/);
   const date = pageDataDate(html) || (dateMatch
     ? `${dateMatch[1]}-${dateMatch[2].padStart(2, "0")}-${dateMatch[3].padStart(2, "0")}`
     : null);
