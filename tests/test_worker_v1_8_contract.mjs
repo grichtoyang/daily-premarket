@@ -270,8 +270,8 @@ try {
     .map(line => { try { return JSON.parse(line); } catch { return null; } })
     .find(event => event?.event === "snapshot_kv_write_failed");
   assert.ok(kvFailureEvent, "KV write failure must emit a structured diagnostic");
-  assert.match(kvFailureEvent.date, /^\\d{4}-\\d{2}-\\d{2}$/);
-  assert.match(kvFailureEvent.key, /^snapshot:\\d{4}-\\d{2}-\\d{2}$/);
+  assert.match(kvFailureEvent.date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(kvFailureEvent.key, /^snapshot:\d{4}-\d{2}-\d{2}$/);
   assert.equal(kvFailureEvent.error, "simulated KV write failure");
 } finally {
   globalThis.fetch = scheduledOriginalFetch;
