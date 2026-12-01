@@ -865,7 +865,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A("")
     A("#### 2.1 上市公司")
     A("")
-    A("**資料來源：** `Cloudflare Worker：twse-proxy` (備援 `TWSE OpenAPI twtazu_od`)")
+    A("**資料來源：** `Cloudflare Worker：twse-proxy` (備援 `TWSE MI_INDEX type=MS`；最後備援 `TWSE OpenAPI twtazu_od`)")
     A("")
     A(_tbl([("上漲家數", _fi(lb["up"]), _source_if_available(lb["up"], SRC_LB)),
             ("下跌家數", _fi(lb["down"]), _source_if_available(lb["down"], SRC_LB)),
