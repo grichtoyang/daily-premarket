@@ -28,6 +28,11 @@ class SnapshotCoverageTests(unittest.TestCase):
             "collected_at": "2026-11-27T07:00:00Z",
             "data": {"top10fut": [{"Date": "2026/11/26"}]},
             "collection_status": "partial",
+            "diagnostics": {
+                "top10opt": {
+                    "found": False, "source": None, "reason": "OpenAPI invalid JSON; HTML fallback unavailable"
+                }
+            },
             "coverage": {
                 "expected": ["top10fut", "fut_trade_day", "opt_pos_day"],
                 "available": ["top10fut"],
@@ -43,6 +48,10 @@ class SnapshotCoverageTests(unittest.TestCase):
         self.assertFalse(result["coverage"]["complete"])
         self.assertFalse(result["trust_pos"])
         self.assertEqual(result["data"], bundle["data"])
+        self.assertEqual(
+            result["diagnostics"]["top10opt"]["reason"],
+            "OpenAPI invalid JSON; HTML fallback unavailable",
+        )
 
     @patch("src.sources.taifex.requests.get")
     def test_partial_bundle_can_still_trust_present_position_datasets(self, get):
