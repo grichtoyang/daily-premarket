@@ -892,12 +892,14 @@ def snapshot_bundle(date: str, timeout: int = 40) -> dict | None:
                     str(b.get("collected_at", ""))[:10] == j.get("date")
                     and position_data_present
                 )
+                diagnostics = b.get("diagnostics") if isinstance(b.get("diagnostics"), dict) else {}
                 _res = {
                     "date": j.get("date"),
                     "data": inner,
                     "trust_pos": trust_pos,
                     "collection_status": collection_status,
                     "coverage": coverage,
+                    "diagnostics": diagnostics,
                 }
                 _SNAP_CACHE[_ck] = _res
                 return _res
