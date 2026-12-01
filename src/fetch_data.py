@@ -159,6 +159,22 @@ def _coverage_status_lines(partial: list[str], unavailable: list[str]) -> list[s
         f"- 未取得欄位 ({len(unavailable_fields)})：{', '.join(unavailable_fields) if unavailable_fields else '無'}",
     ]
 
+def _top10_oi_coverage(call_data: dict, put_data: dict) -> tuple[list[str], list[str]]:
+    """Track raw Call/Put Top10 OI independently from its historical change."""
+    partial: list[str] = []
+    unavailable: list[str] = []
+    for side, data in (("call", call_data or {}), ("put", put_data or {})):
+        missing = [
+            field for key, field in (("buy", "buy_oi"), ("sell", "sell_oi"))
+            if data.get(key) is None
+        ]
+        if missing and len(missing) < 2:
+            partial.append(f"options.top10_{side}")
+        unavailable.extend(f"options.top10_{side}.{field}" for field in missing)
+        if data.get("net") is None:
+            unavailable.append(f"options.top10_{side}.net_oi")
+    return partial, unavailable
+
 
 def _market_coverage(market_data: dict) -> tuple[list[str], list[str]]:
     """Count missing/partial quote fields across every overseas market table."""
@@ -1652,6 +1668,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A(f"- 資料日期：買權 {_t10c['date'] or MISSING}／賣權 {_t10p['date'] or MISSING} "
       f"(TypeOfTraders=0 全部交易人；契約月份 {_t10c['month'] or MISSING})")
     _opt_t10chg_missing = (not _t10c_chg or _t10c_chg.get("chg") is None or not _t10p_chg or _t10p_chg.get("chg") is None)
+    _opt_t10_partial, _opt_t10_unav = _top10_oi_coverage(_t10c, _t10p)
     A("")
     A("#### 大戶流向（全日；前十大無日夜拆分）")
     A("")
@@ -1674,6 +1691,28 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A("- 日盤／夜盤標記：日盤收盤後 + 夜盤盤後")
     _snap = fx.get("snapchg", {})
     _snap_unav = []
+    _t0_bundle = taifex.snapshot_bundle(t0)
+    _bundle_unav = []
+    if not isinstance(_t0_bundle, dict) or _t0_bundle.get("date") != t0:
+        A("- Worker KV 快照：`unavailable`（未取得與 T0 完全相符的快照）")
+        _bundle_unav.append("worker.snapshot_bundle")
+    else:
+        _bundle_coverage = _t0_bundle.get("coverage") if isinstance(_t0_bundle.get("coverage"), dict) else {}
+        _bundle_status = _t0_bundle.get("collection_status") or "unknown"
+        _bundle_available = _bundle_coverage.get("available") or []
+        _bundle_missing = _bundle_coverage.get("missing") or []
+        A(f"- Worker KV 快照：日期 `{_t0_bundle.get('date')}`；collection_status `{_bundle_status}`；coverage.complete `{bool(_bundle_coverage.get('complete'))}`")
+        A(f"- Worker KV Bundle：available `{', '.join(_bundle_available) if _bundle_available else '無'}`；missing `{', '.join(_bundle_missing) if _bundle_missing else '無'}`")
+        _top10_diag = (_t0_bundle.get("diagnostics") or {}).get("top10opt", {})
+        if _top10_diag:
+            A("- Worker KV 選擇權前十大診斷：" +
+              f"source `{_top10_diag.get('source') or 'unavailable'}`；" +
+              f"found `{bool(_top10_diag.get('found'))}`；" +
+              f"date `{_top10_diag.get('date') or MISSING}`；" +
+              f"rows `{_top10_diag.get('row_count', 0)}`；" +
+              f"call/put `{_top10_diag.get('call_rows', 0)}/{_top10_diag.get('put_rows', 0)}`")
+            if _top10_diag.get("reason"):
+                A(f"- Worker KV 選擇權前十大原因：`{_top10_diag.get('reason')}`")
     if not _snap.get("chain"):
         _snap_unav.append("options.chain_oi_change")
     if not _snap.get("pos"):
@@ -1692,11 +1731,13 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         s["unavailable"]
         + [f"futures.{x}" for x in fx["unavailable"]]
         + _snap_unav
+        + _opt_t10_unav
+        + _bundle_unav
         + _market_unav
         + _treasury_unav
     ))
     _all_partial = list(dict.fromkeys(
-        s.get("partial", []) + _market_partial + _treasury_partial
+        s.get("partial", []) + _opt_t10_partial + _market_partial + _treasury_partial
     ))
     for _coverage_line in _coverage_status_lines(_all_partial, _all_unav):
         A(_coverage_line)
