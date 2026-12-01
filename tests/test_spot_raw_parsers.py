@@ -5,6 +5,50 @@ from src.sources import spot, spot_raw
 
 
 class ListedBreadthMergeTests(unittest.TestCase):
+
+    def test_official_mi_index_ms_parses_historical_stock_breadth(self):
+        class Response:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {
+                    "stat": "OK",
+                    "date": "1151130",
+                    "fields8": ["類型", "整體市場", "股票"],
+                    "data8": [
+                        ["上漲(漲停)", "8,523(246)", "788(84)"],
+                        ["下跌(跌停)", "1,413(140)", "235(1)"],
+                        ["持平", "370", "59"],
+                        ["未成交", "26,474", "5"],
+                        ["無比價", "5,820", "1"],
+                    ],
+                }
+
+        with patch("src.sources.twse_proxy.requests.get", return_value=Response()):
+            result = __import__("src.sources.twse_proxy", fromlist=["official_listed_breadth"]).official_listed_breadth("20261130")
+        self.assertTrue(result["date_ok"], result)
+        self.assertEqual(result["up"], 788)
+        self.assertEqual(result["limit_up"], 84)
+        self.assertEqual(result["down"], 235)
+        self.assertEqual(result["limit_down"], 1)
+        self.assertEqual(result["flat"], 59)
+
+    def test_official_mi_index_ms_rejects_wrong_date(self):
+        class Response:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {
+                    "stat": "OK", "date": "1151127",
+                    "fields8": ["類型", "整體市場", "股票"],
+                    "data8": [["上漲(漲停)", "1(0)", "1(0)"]],
+                }
+
+        with patch("src.sources.twse_proxy.requests.get", return_value=Response()):
+            result = __import__("src.sources.twse_proxy", fromlist=["official_listed_breadth"]).official_listed_breadth("20261130")
+        self.assertFalse(result["date_ok"])
+        self.assertIsNone(result["up"])
+
     def test_fallback_fills_only_missing_fields_when_date_matches(self):
         primary = {"up": 100, "down": None, "flat": 20, "limit_up": None, "limit_down": 3}
         fallback = {

@@ -274,20 +274,32 @@ def build(t0: str) -> dict:
         proxy_turnover_yuan = twse_proxy.parse_listed_turnover(payload)
         sources["listed_breadth"] = "twse-proxy"
     if any(lb.get(key) is None for key in _LISTED_BREADTH_KEYS):
-        raw = spot_raw.listed_breadth_raw(date8)
         primary_had_values = any(lb.get(key) is not None for key in _LISTED_BREADTH_KEYS)
-        lb, filled = _merge_listed_breadth(lb, raw)
-        if filled:
+        official_ms = twse_proxy.official_listed_breadth(date8)
+        lb, ms_filled = _merge_listed_breadth(lb, official_ms)
+        if ms_filled:
             primary_source = sources.get("listed_breadth") if primary_had_values else None
-            fallback_source = "TWSE OpenAPI twtazu_od (日期驗證後逐欄補齊)"
+            fallback_source = "TWSE MI_INDEX type=MS (日期驗證後逐欄補齊)"
             sources["listed_breadth"] = (
                 f"{primary_source} + {fallback_source}" if primary_source else fallback_source
             )
-            notes.append(f"上市漲跌家數由 twtazu_od 補齊缺漏欄位：{', '.join(filled)}")
-        elif any(raw.get(key) is not None for key in _LISTED_BREADTH_KEYS) and raw.get("date_ok") is not True:
-            notes.append("twtazu_od 備援日期不符；拒絕採用備援資料，保留 proxy 已驗證欄位")
-        elif any(lb.get(key) is None for key in _LISTED_BREADTH_KEYS):
-            notes.append("上市漲跌家數部分欄位未取得 (proxy 與日期驗證後 twtazu_od 備援皆不足)")
+            notes.append(f"上市漲跌家數由 MI_INDEX type=MS 補齊缺漏欄位：{', '.join(ms_filled)}")
+
+        if any(lb.get(key) is None for key in _LISTED_BREADTH_KEYS):
+            raw = spot_raw.listed_breadth_raw(date8)
+            before_raw = any(lb.get(key) is not None for key in _LISTED_BREADTH_KEYS)
+            lb, raw_filled = _merge_listed_breadth(lb, raw)
+            if raw_filled:
+                existing_source = sources.get("listed_breadth") if before_raw else None
+                fallback_source = "TWSE OpenAPI twtazu_od (日期驗證後逐欄補齊)"
+                sources["listed_breadth"] = (
+                    f"{existing_source} + {fallback_source}" if existing_source else fallback_source
+                )
+                notes.append(f"上市漲跌家數由 twtazu_od 補齊缺漏欄位：{', '.join(raw_filled)}")
+            elif any(raw.get(key) is not None for key in _LISTED_BREADTH_KEYS) and raw.get("date_ok") is not True:
+                notes.append("twtazu_od 備援日期不符；拒絕採用備援資料，保留已驗證欄位")
+        if any(lb.get(key) is None for key in _LISTED_BREADTH_KEYS):
+            notes.append("上市漲跌家數仍有欄位未取得 (twse-proxy、MI_INDEX type=MS 與日期驗證後 twtazu_od 備援皆不足)")
     listed_turnover_yuan, _listed_turnover_source = _select_listed_turnover(
         finmind_turnover_yuan, proxy_turnover_yuan)
     if _listed_turnover_source is not None:
