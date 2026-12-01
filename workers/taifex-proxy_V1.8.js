@@ -3941,10 +3941,11 @@ async function collectSnapshotBundle(taipeiISO, taifexSlash) {
     };
   }
 
-  /* Chain 每次請求已有 25 秒整體 deadline；最多 2 次，間隔 3 秒，避免長時間重試放大上游負載。 */
+  /* 每次 Chain 請求最多 25 秒；首次失敗後最多再試 4 次，成功即停止。 */
   try {
     let c = { found: false };
-    for (let attempt = 1; attempt <= 2 && !c.found; attempt++) {
+    const maxAttempts = 5;
+    for (let attempt = 1; attempt <= maxAttempts && !c.found; attempt++) {
       try {
         c = await fetchTXOChainForDate(taifexSlash);
       } catch (error) {
@@ -3954,17 +3955,32 @@ async function collectSnapshotBundle(taipeiISO, taifexSlash) {
         event: "snapshot_chain_attempt",
         date: taipeiISO,
         attempt,
+        max_attempts: maxAttempts,
         found: Boolean(c.found),
         chain_rows: Array.isArray(c.rows) ? c.rows.length : 0,
         error_code: c.error_code || null,
         reason: c.reason || null,
         ...(c.diagnostics || {})
       }));
-      if (!c.found && attempt < 2) await new Promise(r => setTimeout(r, 3000));
+      if (!c.found && attempt < maxAttempts) {
+        await new Promise(r => setTimeout(r, 3000));
+      }
     }
     if (c.found) bundle.data.chain = c.rows;
-    else console.log("snapshot chain all attempts failed — bundle without chain");
-  } catch (_) { /* keep partial bundle */ }
+    else console.log(JSON.stringify({
+      event: "snapshot_chain_exhausted",
+      date: taipeiISO,
+      attempts: maxAttempts,
+      error_code: c.error_code || null,
+      reason: c.reason || null
+    }));
+  } catch (error) {
+    console.log(JSON.stringify({
+      event: "snapshot_chain_collector_error",
+      date: taipeiISO,
+      error: error?.message || String(error)
+    }));
+  }
 
   const dayPaths = [
     ["fut_trade_day", "/cht/3/futContractsDate", parseFuturesInstitutional],
@@ -4048,36 +4064,63 @@ function taipeiTodayISO(when = null) {
 
 export default {
 
-  /* V1.4 — daily snapshot cron (configure in wrangler.toml, e.g.
-     "30 6 * * 1-5"). Requires KV binding SNAPSHOTS. */
-  async scheduled(event, env, ctx) {
+  /* Daily snapshot Cron. Requires the SNAPSHOTS KV binding. */
+  async scheduled(event, env) {
     try {
       const nowTaipei = new Date(Date.now() + 8 * 3600 * 1000);
       const wd = nowTaipei.getUTCDay();
       if (wd === 0 || wd === 6) return;
+      if (!env || !env.SNAPSHOTS) {
+        throw new Error("SNAPSHOTS KV binding is missing");
+      }
+
       const iso = nowTaipei.toISOString().slice(0, 10);
       const slash = iso.replace(/-/g, "/");
       const bundle = await collectSnapshotBundle(iso, slash);
-      if (env && env.SNAPSHOTS) {
-        const snapshotKey = `snapshot:${iso}`;
-        const writePromise = env.SNAPSHOTS.put(
-          snapshotKey,
-          JSON.stringify(bundle)
-        );
-        ctx.waitUntil(
-          Promise.resolve(writePromise).catch((error) => {
-            console.log(JSON.stringify({
-              event: "snapshot_kv_write_failed",
-              date: iso,
-              key: snapshotKey,
-              error: error?.message || String(error)
-            }));
-            throw error;
-          })
-        );
+      const snapshotKey = `snapshot:${iso}`;
+      let shouldWrite = true;
+      let existingStatus = "missing";
+
+      const existingRaw = await env.SNAPSHOTS.get(snapshotKey);
+      if (existingRaw) {
+        try {
+          const existing = JSON.parse(existingRaw);
+          const existingComplete =
+            existing.collection_status === "complete" ||
+            existing.coverage?.complete === true;
+          existingStatus = existing.collection_status || "unknown";
+          if (existingComplete && bundle.collection_status !== "complete") {
+            shouldWrite = false;
+          }
+        } catch (error) {
+          existingStatus = "invalid";
+          console.log(JSON.stringify({
+            event: "snapshot_existing_kv_invalid",
+            date: iso,
+            key: snapshotKey,
+            error: error?.message || String(error)
+          }));
+        }
       }
-    } catch (e) {
-      console.log("snapshot cron failed", e);
+
+      if (shouldWrite) {
+        await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
+      }
+
+      console.log(JSON.stringify({
+        event: "snapshot_cron_result",
+        date: iso,
+        collection_status: bundle.collection_status || "unknown",
+        coverage: bundle.coverage || null,
+        kv_write: shouldWrite ? "written" : "skipped_incomplete_regression",
+        previous_status: existingStatus
+      }));
+    } catch (error) {
+      console.log(JSON.stringify({
+        event: "snapshot_cron_failed",
+        error: error?.message || String(error)
+      }));
+      throw error;
     }
   },
 
