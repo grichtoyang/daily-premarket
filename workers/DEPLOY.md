@@ -1,17 +1,17 @@
 # Cloudflare Workers 部署與驗收說明
 
-> **版本狀態（2026-11-24）：** 正式環境目前仍由使用者確認部署 TAIFEX Worker **V1.7**。Repo 新增的 **V1.8** 快照可靠性修正尚未部署。未取得使用者明確批准前，不得部署、切換正式流量或寫入 KV。
+> **版本狀態（2026-12-01）：** 依使用者最新確認，TAIFEX Worker **V1.8 已是正式部署版本**。V1.7 為前一版，不得再描述為目前正式版本。此文件描述的是 V1.8 現行基準及後續維護程序；任何後續程式變更仍須經使用者確認並由使用者手動部署。
 
 ## 1. Worker 與版本
 
 | Worker | 正式版本 | 本次維護狀態 | 用途 |
 |---|---|---|---|
-| `taifex` | V1.7 | `workers/taifex-proxy_V1.8.js` 已進版、待使用者部署 | TAIFEX / TXO 資料代理 |
+| `taifex` | **V1.8** | 現行正式部署基準；後續維護變更待審核與手動部署 | TAIFEX / TXO 資料代理 |
 | `twse-proxy` | `workers/twse-proxy_V1.2.js` | 本次無變更 | TWSE 資料代理 |
 
 正式網址：`https://taifex.grichtoyang.workers.dev`
 
-V1.7 既有功能（V1.8 全數保留）：
+V1.8 現行功能基準：
 - Compact endpoint 設定 75 秒共用 deadline。
 - TXO Chain 仍保留 V1.6 的 25 秒內部 deadline。
 - Delta 與 TAIEX 指數請求在 Chain 完成後平行執行，並共用 compact deadline。
@@ -44,7 +44,7 @@ V1.8 快照修正：
 3. Settings / Bindings：KV binding 名稱必須仍是 `SNAPSHOTS`，並確認 Namespace ID 與目前正式環境相同。不要新建 Namespace 或更換 ID。
 4. Triggers / Cron Triggers：確認既有每日快照排程並記錄 cron expression。過往 Dashboard 紀錄為週一至週五 08:30 UTC（`30 8 * * 2-6`，台北時間 16:30），但部署當下必須以 Dashboard 現況為準。保留該每日排程，另外增加 `*/30 * * * *`（每 30 分鐘）作為 Chain 同日恢復 Trigger；不得以新排程取代原每日快照排程。
 5. Variables and Secrets：必須確認 `SNAPSHOT_KEY` 存在且保留原值；只確認存在狀態，不讀取、不複製、不洩露 Secret 值。**若 `SNAPSHOT_KEY` 不存在，部署前仍標記 BLOCKED**：Worker 已改為 fail-closed；Secret 缺失或空值時，`/snapshots/write-now` 一律回傳 503，只有 Secret 存在且 query key 完全相符才會執行寫入。此時不會因缺少 Secret 而允許未授權寫入，但手動快照端點將無法使用。部署前仍須確認 Secret 存在並保留原值；不得移除或清空此 Secret。
-6. 記錄正式環境目前的 V1.7 版本作為 rollback target，並確認 Cloudflare Deployments / Versions 可以回滾。
+6. 記錄正式環境目前的 V1.8 Deployment / Version ID，並確認 Cloudflare Deployments / Versions 可回滾至該版本。
 
 任一項無法確認，標記 **BLOCKED**，停止部署。
 
@@ -53,7 +53,7 @@ V1.8 快照修正：
 本次只更新既有 `taifex` Worker，不部署 `twse-proxy`，不建立資源。
 
 1. 在 Cloudflare Dashboard 開啟既有 `taifex` Worker。
-2. 再次確認並記錄目前正式 V1.7 Deployment / Version ID。
+2. 再次確認並記錄目前正式 V1.8 Deployment / Version ID。
 3. 開啟 Edit code，將分支 `phase2-p0-ui-fixes` 中 `workers/taifex-proxy_V1.8.js` 的完整內容貼入。
 4. 確認程式碼沒有截斷，且既有 `SNAPSHOTS` binding、Cron、Secret 均保留。
 5. 只有在上述檢查完成且使用者已明確批准時，才執行 Save and deploy。
@@ -88,7 +88,7 @@ curl -i "https://taifex.grichtoyang.workers.dev/options-market-structure-compact
 驗收：
 - HTTP 200 時，確認回應日期與請求日期一致。
 - 確認 Chain、Delta、TAIEX 的 found / reason / diagnostics 狀態能分辨成功與失敗。
-- 確認有 V1.7 compact stage timing 診斷，能分辨 `chain_fetch` 與 `delta_taiex_parallel`。
+- 確認有 compact stage timing 診斷，能分辨 `chain_fetch` 與 `delta_taiex_parallel`。
 - 單一 Delta 或 TAIEX 失敗時，另一項成功結果仍應保留；不可因單項例外而丟棄另一項成功結果。
 - 若 Chain 不可用，應回傳明確錯誤，不得偽裝成成功或以 0 代替缺值。
 - 上游暫時性錯誤可造成明確 unavailable / 非 2xx；須區分上游故障與 Worker runtime exception，不可只因一次上游故障判定程式部署失敗。
@@ -128,18 +128,18 @@ curl -i "https://taifex.grichtoyang.workers.dev/snapshots/bundle?date=YYYY-MM-DD
 若 Health、Worker Runtime、compact endpoint 或既有端點出現部署引入的異常：
 
 1. 停止後續驗收與其他變更。
-2. 在 Cloudflare Dashboard → Deployments / Versions，選擇部署前記錄的正式 V1.7 Deployment / Version 執行 Rollback。
-3. 若需手動貼回程式碼，使用已確認的 V1.7 正式版本來源；不要以 Repo 最新檔案推斷線上版本。
-4. 回滾後重新查詢 `/health`，確認回報 V1.7。
+2. 在 Cloudflare Dashboard → Deployments / Versions，選擇本次維護部署前記錄的正式 V1.8 Deployment / Version 執行 Rollback。
+3. 若需手動貼回程式碼，使用已確認的 V1.8 正式版本來源；不要以 Repo 最新檔案推斷線上版本。
+4. 回滾後重新查詢 `/health`，確認回報回滾目標版本及其版本字串。
 5. 記錄錯誤時間、HTTP status、回應內容、Deployment Version 與回滾結果。
 
 ## 6. 相關版本
 
-- `workers/taifex-proxy_V1.8.js`：V1.8 快照可靠性版本，保留 V1.7 原有功能；目前待使用者部署。
-- `workers/taifex-proxy_V1.7.js`：保留的 V1.7 原始版本，不覆寫。
-- 正式環境目前仍是使用者先前確認部署的 V1.7；未部署前不能假設線上程式與 Repo 檔案相同。
+- `workers/taifex-proxy_V1.8.js`：目前正式部署基準；後續維護以此版本為起點。
+- `workers/taifex-proxy_V1.7.js`：前一版歷史程式碼，僅供差異比對或回溯，不代表目前正式部署版本。
+- 正式環境目前版本依使用者 2026-12-01 確認為 V1.8。Repository 後續 commit 不會自動改變 Cloudflare 部署；若程式碼有新修改，仍須手動部署並以 `/health` 與 Deployment Version 驗收。
 - `workers/taifex-proxy_V1.6.js`：歷史版本程式碼基準。
 - `workers/taifex-proxy_V1.5.js`、`V1.4.js`：歷史版本。
 - `workers/twse-proxy_V1.2.js`：本次不變更。
 
-Python 仍使用既有 `TAIFEX_PROXY_BASE_URL`；本次 V1.8 不變更 Python URL、資料 schema、其他資料來源或 daily-data workflow。
+Python 使用既有 `TAIFEX_PROXY_BASE_URL`；Worker 版本文件更新不代表變更 Python URL、資料 schema、其他資料來源或 daily-data workflow。
