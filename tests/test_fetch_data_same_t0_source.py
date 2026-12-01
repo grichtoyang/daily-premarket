@@ -2,7 +2,7 @@ import unittest
 
 from src.fetch_data import (
     merge_same_t0, _snapshot_chain_source_label, _sum_gex_model_oi, _adr_stale_note, _gamma_flip_status_label,
-    _market_coverage, _validate_market_quote_completeness,
+    _market_coverage, _top10_oi_coverage, _validate_market_quote_completeness,
 )
 from src.sources.us_market import _apply_adr_freshness
 
@@ -26,6 +26,31 @@ class SameT0SourceAttributionTests(unittest.TestCase):
         self.assertTrue(any(".pct" in item for item in unavailable))
         self.assertEqual(len(partial), 1)
         self.assertIn("change", partial[0])
+
+    def test_top10_oi_coverage_counts_raw_call_put_oi_and_net(self):
+        partial, unavailable = _top10_oi_coverage(
+            {"buy": None, "sell": None, "net": None},
+            {"buy": 12000, "sell": None, "net": None},
+        )
+        self.assertEqual(partial, ["options.top10_put"])
+        self.assertEqual(
+            unavailable,
+            [
+                "options.top10_call.buy_oi",
+                "options.top10_call.sell_oi",
+                "options.top10_call.net_oi",
+                "options.top10_put.sell_oi",
+                "options.top10_put.net_oi",
+            ],
+        )
+
+    def test_top10_oi_coverage_accepts_zero_as_valid_data(self):
+        partial, unavailable = _top10_oi_coverage(
+            {"buy": 0, "sell": 0, "net": 0},
+            {"buy": 100, "sell": 80, "net": 20},
+        )
+        self.assertEqual(partial, [])
+        self.assertEqual(unavailable, [])
 
     def test_market_report_validator_rejects_unavailable_market_quote(self):
         text = """## 二、重要市場
