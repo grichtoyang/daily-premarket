@@ -7242,10 +7242,7 @@ export default {
           const guarded = preserveSnapshotChainFromLatest(bundle, latestRaw);
           if (guarded.bundle) {
             bundle = guarded.bundle;
-            kvWrite = guarded.action === "no_existing_bundle" ||
-              guarded.action === "no_chain_merge_needed" ||
-              guarded.action === "preserved_existing_chain_and_walls"
-              ? "written" : guarded.action;
+            kvWrite = "written";
             await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
           } else {
             kvWrite = guarded.action;
