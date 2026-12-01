@@ -18,6 +18,8 @@ from src.utils import HEADERS
 
 TWSE_API = "https://openapi.twse.com.tw/v1"
 TPEX_API = "https://www.tpex.org.tw/openapi/v1"
+SBL_SOURCE_TIMEOUT = 15
+BREADTH_SOURCE_TIMEOUT = 15
 
 def _num(v):
     if v is None:
@@ -95,9 +97,9 @@ def roc8(iso_date: str) -> str:
 
 # ---------- 上市漲跌 (備援 twse-proxy) ----------
 
-def listed_breadth_raw(date8: str) -> dict:
+def listed_breadth_raw(date8: str, timeout: int = BREADTH_SOURCE_TIMEOUT) -> dict:
     out = {"up": None, "down": None, "flat": None, "limit_up": None, "limit_down": None, "date_ok": False}
-    j = _get_json(f"{TWSE_API}/exchangeReport/twtazu_od?date={date8}")
+    j = _get_json(f"{TWSE_API}/exchangeReport/twtazu_od?date={date8}", timeout=timeout)
     if not isinstance(j, list):
         return out
     for row in j:
@@ -217,7 +219,7 @@ def _borrowed_short_field_pair(fields):
 
     prev_candidates = [i for i, name in enumerate(names) if name == "前日餘額"]
     curr_candidates = [i for i, name in enumerate(names) if name == "當日餘額"]
-    marker_names = {"當日還券", "當日調整", "當日調整數額", "借券賣出當日還券", "借券賣出當日調整數額"}
+    marker_names = {"當日還券", "當日調整", "當日調整數額", "借券賣出當日還券", "借券賣出當日調整", "借券賣出當日調整數額"}
     marker_indices = [i for i, name in enumerate(names) if name in marker_names]
     pairs = [
         (p, q) for p in prev_candidates for q in curr_candidates
@@ -230,7 +232,7 @@ def _borrowed_short_field_pair(fields):
     return max(pairs, key=lambda pair: (pair[0], pair[1]))
 
 
-def twse_twt93u_sbl(date_value: str) -> dict:
+def twse_twt93u_sbl(date_value: str, timeout: int = SBL_SOURCE_TIMEOUT) -> dict:
     """TWT93U 上市借券賣出餘額與當日增減；依 API fields 欄名定位，不使用固定欄位索引。
 
     回傳 {sale_bal, sale_chg, prev_bal, date_ok}。單位：股數 (API 原值)。
@@ -241,7 +243,7 @@ def twse_twt93u_sbl(date_value: str) -> dict:
         print(f"[WARN] TWT93U invalid requested date: {date_value!r}")
         return out
     url = f"https://www.twse.com.tw/rwd/zh/marginTrading/TWT93U?response=json&date={date8}"
-    j = _get_json(url)
+    j = _get_json(url, timeout=timeout)
     if not isinstance(j, dict):
         print(f"[WARN] TWT93U invalid response type: {type(j).__name__}")
         return out
@@ -308,7 +310,7 @@ def twse_twt93u_sbl(date_value: str) -> dict:
         "publication": _sbl_publication_metadata(date_value, "23:30", data_available=True),
     }
 
-def twse_twt72u_sbl(date_value: str) -> dict:
+def twse_twt72u_sbl(date_value: str, timeout: int = SBL_SOURCE_TIMEOUT) -> dict:
     """TWT72U（SLBNLB）借券餘額；直接採用「整體市場」合計列。"""
     date8 = _twse_date8(date_value)
     out = {"bal": None, "prev_bal": None, "chg": None, "date_ok": False}
@@ -319,7 +321,7 @@ def twse_twt72u_sbl(date_value: str) -> dict:
         "https://www.twse.com.tw/rwd/zh/lending/TWT72U"
         f"?response=json&date={date8}"
     )
-    j = _get_json(url)
+    j = _get_json(url, timeout=timeout)
     if not isinstance(j, dict) or j.get("stat") != "OK":
         print(f"[WARN] TWT72U stat/type not OK: {j.get('stat') if isinstance(j, dict) else type(j).__name__!r}")
         return out
@@ -517,7 +519,7 @@ def tpex_margin(roc: str) -> dict:
         }
     return out
 
-def tpex_sbl(roc: str) -> dict:
+def tpex_sbl(roc: str, timeout: int = SBL_SOURCE_TIMEOUT) -> dict:
     """TPEx 官方信用額度總量管制餘額：依 S47 欄名取借券賣出前日／當日餘額。"""
     out = {"bal": None, "sale_bal": None, "sale_chg": None, "date_ok": False, "publication": _sbl_publication_metadata(roc, "22:30")}
     date8 = _twse_date8(roc)
@@ -526,7 +528,7 @@ def tpex_sbl(roc: str) -> dict:
         return out
     date_iso = f"{date8[:4]}/{date8[4:6]}/{date8[6:8]}"
     url = f"https://www.tpex.org.tw/www/zh-tw/margin/sbl?response=json&date={date_iso}"
-    j = _get_json(url)
+    j = _get_json(url, timeout=timeout)
     if not isinstance(j, dict):
         print(f"[WARN] TPEX margin_sbl invalid response type: {type(j).__name__}")
         return out

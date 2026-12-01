@@ -22,7 +22,7 @@ def _num(v):
     except ValueError:
         return None
 
-def fetch(date8: str, timeout: int = 30) -> dict | None:
+def fetch(date8: str, timeout: int = 15) -> dict | None:
     """date8 = yyyymmdd。成功回傳 proxy payload dict，失敗回 None。"""
     try:
         r = requests.get(f"{BASE}?date={date8}", headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
@@ -120,7 +120,7 @@ def parse_listed_turnover(payload: dict) -> float | None:
             return _num(row[ai])
     return None
 
-def official_ind_taiex(date8: str, timeout: int = 20) -> dict:
+def official_ind_taiex(date8: str, timeout: int = 12) -> dict:
     """備援：MI_INDEX?date=&type=IND。回傳 {close, change, pct} (無開高低)。"""
     out = {"close": None, "change": None, "pct": None}
     try:

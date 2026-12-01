@@ -11,6 +11,7 @@
   unavailable[] / notes[] / sources{}
 """
 from __future__ import annotations
+from concurrent.futures import ThreadPoolExecutor
 from src.sources import twse, twse_proxy, spot_raw, finmind, histock, listed_maint_ratio, blave_maint_ratio
 
 def _institutional_matches_t0(inst: dict, date8: str) -> bool:
@@ -61,6 +62,21 @@ def _select_listed_turnover(finmind_value, proxy_value):
     if finmind_value is not None:
         return finmind_value, "FinMind Trading_money"
     return None, None
+
+
+_LISTED_BREADTH_KEYS = ("up", "down", "flat", "limit_up", "limit_down")
+
+
+def _merge_listed_breadth(primary: dict, fallback: dict) -> tuple[dict, list[str]]:
+    """Fill only missing breadth fields from a date-validated TWSE fallback."""
+    merged = {key: (primary or {}).get(key) for key in _LISTED_BREADTH_KEYS}
+    filled: list[str] = []
+    if isinstance(fallback, dict) and fallback.get("date_ok") is True:
+        for key in _LISTED_BREADTH_KEYS:
+            if merged[key] is None and fallback.get(key) is not None:
+                merged[key] = fallback[key]
+                filled.append(key)
+    return merged, filled
 
 
 def _optional_float(value):
@@ -257,15 +273,20 @@ def build(t0: str) -> dict:
         lb = twse_proxy.parse_listed_breadth(payload)
         proxy_turnover_yuan = twse_proxy.parse_listed_turnover(payload)
         sources["listed_breadth"] = "twse-proxy"
-    if lb["up"] is None:
+    if any(lb.get(key) is None for key in _LISTED_BREADTH_KEYS):
         raw = spot_raw.listed_breadth_raw(date8)
-        if raw["up"] is not None and raw.get("date_ok"):
-            lb = raw
-            sources["listed_breadth"] = "TWSE OpenAPI twtazu_od (備援)"
-        elif raw["up"] is not None:
-            notes.append("twtazu_od 備援日期不符 (回傳舊資料)，上市漲跌標 unavailable")
-        else:
-            notes.append("上市漲跌家數未取得 (proxy 與 twtazu_od 皆無)")
+        lb, filled = _merge_listed_breadth(lb, raw)
+        if filled:
+            primary_source = sources.get("listed_breadth")
+            fallback_source = "TWSE OpenAPI twtazu_od (日期驗證後逐欄補齊)"
+            sources["listed_breadth"] = (
+                f"{primary_source} + {fallback_source}" if primary_source else fallback_source
+            )
+            notes.append(f"上市漲跌家數由 twtazu_od 補齊缺漏欄位：{', '.join(filled)}")
+        elif any(raw.get(key) is not None for key in _LISTED_BREADTH_KEYS) and raw.get("date_ok") is not True:
+            notes.append("twtazu_od 備援日期不符；拒絕採用備援資料，保留 proxy 已驗證欄位")
+        elif any(lb.get(key) is None for key in _LISTED_BREADTH_KEYS):
+            notes.append("上市漲跌家數部分欄位未取得 (proxy 與日期驗證後 twtazu_od 備援皆不足)")
     listed_turnover_yuan, _listed_turnover_source = _select_listed_turnover(
         finmind_turnover_yuan, proxy_turnover_yuan)
     if _listed_turnover_source is not None:
@@ -377,9 +398,15 @@ def build(t0: str) -> dict:
 
     # ---- 借券：借券餘額與借券賣出餘額分開取自官方歷史資料 ----
     # TWT96U 是當日可借券賣出股數，不屬於借券餘額；完全不納入此區。
-    tw72 = spot_raw.twse_twt72u_sbl(roc)
-    tw93 = spot_raw.twse_twt93u_sbl(roc)
-    tp_sbl = spot_raw.tpex_sbl(roc)
+    # Three independent official endpoints are fetched concurrently. Each has a
+    # bounded 15s request timeout so one slow exchange does not serialize 120s of waits.
+    with ThreadPoolExecutor(max_workers=3, thread_name_prefix="sbl-source") as pool:
+        f_tw72 = pool.submit(spot_raw.twse_twt72u_sbl, roc)
+        f_tw93 = pool.submit(spot_raw.twse_twt93u_sbl, roc)
+        f_tpex = pool.submit(spot_raw.tpex_sbl, roc)
+        tw72 = f_tw72.result()
+        tw93 = f_tw93.result()
+        tp_sbl = f_tpex.result()
     sbl_bal = _shares_to_lots(tw72["bal"])
     _tw_sale = _shares_to_lots(tw93["sale_bal"])
     _tp_sale = _shares_to_lots(tp_sbl["sale_bal"])
