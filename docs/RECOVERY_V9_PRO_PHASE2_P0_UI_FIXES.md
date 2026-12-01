@@ -1740,6 +1740,8 @@ Commits：
 **目前仍不可宣稱已完成部署驗收，亦不建議直接部署。** Worker syntax 與部分 parser/coverage harness 已通過，但 Python regression tests、Worker HTTP/contract tests 及正式 Cloudflare KV 併發情境仍未測。KV 最終讀寫間仍有無法由一般 KV get/put 消除的競態窗口；若要求嚴格原子互斥，需另行批准 Durable Object 等基礎設施方案。本批只有單一模型自我複核，並非獨立多模型審核。
 
 
-- 本輪 Worker 程式碼最後修改 commit（文件更新前）：`eef8fe2d605c6902dcf660ea0c2a3568d7dd9dea`；Worker blob：`8ca8b6547a7fc4b02f9d5c5fff12685f60489987`。
+- 本輪 Worker 程式碼最後修改 commit（文件更新前）：`421053b3f488af54078cb492e38a9e7c277f6bc3`；Worker blob：`a0e5cdf3a65b66d6782b565f3544d74789768056`。
 - Python CSV／Proxy blob：`51a3146d4c4a4dbfcbfd6e6206440cbdfd995501`；Regression test blob：`f91644a4ae0e1d32c6be4dcc347b0a0066af075f`。
 - Worker source syntax 與抽取 parser／coverage harness 已在 V8 執行；Python unittest 仍未執行。這不是完整測試 PASS，也不是 Cloudflare 部署驗收。
+
+- Futures Top10 endpoint 亦改為先依指定日期篩選來源列，再選月份；若該日不存在則回傳明確 unavailable，不會退回其他日期。
