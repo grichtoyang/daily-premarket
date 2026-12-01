@@ -22,9 +22,12 @@
 - `/futures-institutional-oi-history`：保留舊版預設 6 日相容性，新增 `days=2`；Python builder 僅要求 T0 與 T-1，且驗證每筆實際日期。
 - Python builder 優先重用 history 的 T0 OI，避免再獨立抓一次相同 T0 資料；history 缺少已驗證 T0 時才回退單日端點。
 - Worker 一般 TAIFEX GET 與 OpenAPI GET 加入明確 timeout。
+- OI History 的 T0 查詢若失敗、拋出例外或日期不符，立即回傳 502，不允許將 T-1 資料錯標為 T0。
+- Snapshot Chain 僅在通過最低資料完整性條件後才可寫入 bundle；新增當日 pending marker 與半小時 Cron 補抓流程。
+- `/snapshots/write-now` 改為 fail-closed：Secret 缺失回傳 503，錯誤 key 回傳 403。
 - Python 官方選擇權前十大端點新增 CSV／BOM／UTF-8、Big5 解析及日期正規化。
 
-**上述修改尚未完成正式 Worker 原始碼合併、測試及 Cloudflare 部署。** 在正式部署副本未合併前，Worker 修正狀態為 BLOCKED；Python 與 Worker 必須作為相容的一組版本驗收，不可只部署其中一側。
+**上述 Repo 修改仍未完成測試及 Cloudflare 部署。** 使用者已指定 Repo Worker 作為維護基準，因此不再以 Library 副本差異阻擋 Repo 修改；但 Repo 候選仍須完成程式審查、測試，並由使用者手動部署。Python 與 Worker 必須作為相容的一組版本驗收，不可只部署其中一側。
 
 V1.8 現行功能基準：
 - Compact endpoint 設定 75 秒共用 deadline。
@@ -32,7 +35,7 @@ V1.8 現行功能基準：
 - Delta 與 TAIEX 指數請求在 Chain 完成後平行執行，並共用 compact deadline。
 - 兩項平行工作使用 `Promise.allSettled`，保留各自成功結果；單項意外失敗會留下明確的 unavailable reason / diagnostics。
 - 增加 compact stage timing / outcome diagnostics。
-- `/health` 版本字串標示 V1.8 快照自動補抓；V1.7 direct historical Delta CSV 功能完整保留。
+- `/health` 版本字串仍為 `V1.8 — TXO parse-aware OpenAPI fallback (additive)`；V1.7 direct historical Delta CSV 功能完整保留。
 
 Repo Worker 快照與 Cron 候選行為（尚未部署）：
 - 每日快照 Cron 使用既有排程 `30 8 * * 2-6`（UTC，台北時間 16:30）；首次收集每個資料集，Chain 在該次 invocation 只抓取 1 次，單次 Chain deadline 25 秒。
