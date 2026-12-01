@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from src.sources import taifex
+from src.sources import taifex_official
 
 
 class Top10RolloverBaselineTests(unittest.TestCase):
@@ -304,3 +305,34 @@ class Top10RolloverBaselineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TAIFEXOfficialOptionsCSVTests(unittest.TestCase):
+    def setUp(self):
+        taifex_official._cache.clear()
+
+    @patch("time.sleep")
+    @patch("src.sources.taifex_official.requests.get")
+    def test_options_top10_csv_response_is_parsed(self, get, _sleep):
+        response = Mock()
+        response.status_code = 200
+        response.raise_for_status.return_value = None
+        response.json.side_effect = ValueError("not JSON")
+        response.text = (
+            "Date,Contract,CallPut,TypeOfTraders,SettlementMonth,Top10Buy,Top10Sell\\n"
+            "20261130,TXO,買權,0,202612,12000,9000\\n"
+            "20261130,TXO,賣權,0,202612,11000,9500\\n"
+        )
+        response.headers = {"content-type": "application/octet-stream"}
+        get.return_value = response
+
+        result = taifex_official.top10_opt("202612", "買權")
+
+        self.assertEqual(result["date"], "2026-11-30")
+        self.assertEqual(result["month"], "202612")
+        self.assertEqual(result["buy"], 12000.0)
+        self.assertEqual(result["sell"], 9000.0)
+        self.assertEqual(result["net"], 3000.0)
+        self.assertEqual(result["via"], "official")
+        get.assert_called_once()
+
