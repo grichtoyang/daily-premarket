@@ -44,9 +44,9 @@ Repo Worker 快照與 Cron 候選行為（尚未部署）：
 - 另外設定 `*/30 * * * *` Cron Trigger。程式以 `event.cron` 區分：這個 Trigger **只檢查當日 pending**，到期後最多執行一次 Chain 補抓，不會重新收集 top10、法人部位或整份 bundle。
 - 當日最多 4 次額外 Chain 補抓；排程間隔為初次失敗後 30 分鐘，再依序 30／60／60 分鐘。成功且可產生 walls 後，更新原日期 bundle 並清除 pending；四次額外補抓仍失敗則標記 exhausted，不再重試。
 - Pending 僅處理當日，不包含 45 日歷史 pending 掃描。KV marker 損壞或快照本體遺失時不會用即時資料重建歷史 bundle。
-- 新快照若不完整，不會覆蓋同日已存在的 complete bundle；避免暫時性上游失敗破壞先前有效快照。
+- 新快照若不完整，不會覆蓋同日已存在的 complete bundle，也不會覆蓋已有 Chain 與 walls 的 bundle；避免暫時性上游失敗破壞先前有效資料。
 - `/snapshots/bundle` 是唯讀端點，不發出上游 Chain 請求、不重試、不寫入 KV。若指定日期不存在，現行程式可能回傳不晚於請求日期的最近快照，回應會同時列出 `date` 與 `requested_date`；呼叫端必須核對兩者。
-- `/snapshots/write-now` 僅供受控手動操作；`SNAPSHOT_KEY` 未設定時回傳 503，key 不符回傳 403。一般唯讀驗收不得呼叫此端點。
+- `/snapshots/write-now` 僅供受控手動操作；`SNAPSHOT_KEY` 未設定時回傳 503，key 不符回傳 403。若新結果會覆蓋既有 complete bundle 或既有 Chain／walls，則跳過寫入並回傳 409。此手動端點不建立 pending marker；一般唯讀驗收不得呼叫此端點。
 - 每次 Cron invocation 只執行一個 Chain 請求，降低 Free plan 每次 invocation 的 CPU 工作量；Cloudflare Workers Free Cron CPU limit 為 10 ms，網路等待不計入 CPU time，但 HTML／JSON 解析及資料處理仍計入。實際 CPU 使用量須在 Cloudflare 部署後觀察，靜態檢查不能代替量測。
 本次不更改資料來源、GEX 計算公式、expiry selection、其他資料端點或 daily-data workflow。
 
