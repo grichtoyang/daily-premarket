@@ -246,13 +246,18 @@ async function fetchTAIFEXOpenAPI(path, options = {}) {
   const source_url = `${TAIFEX_OPENAPI}${path}`;
 
   try {
+    const requestControl = Number.isFinite(options.deadlineAt)
+      ? gexFetchOptions(options)
+      : { signal: AbortSignal.timeout(
+          Number.isFinite(options.timeoutMs) ? options.timeoutMs : 15000
+        ) };
     const response = await fetch(source_url, {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (compatible; TAIFEX-Proxy/V1.1-OpenAPI-Fallback)",
         "Accept": "application/json,text/plain,*/*"
       },
-      ...gexFetchOptions(options)
+      ...requestControl
     });
 
     const text = await response.text();
@@ -6191,6 +6196,23 @@ export default {
         const found =
           call.length === 3 &&
           put.length === 3;
+        if (!found) {
+          return json({
+            ok: false,
+            source: "TAIFEX",
+            dataset: "options_calls_puts_day",
+            error: "TAIFEX day Call/Put data is incomplete",
+            error_code: "OPTIONS_DAY_CALL_PUT_INCOMPLETE",
+            date: actualDate || null,
+            parser: {
+              version: "4.2",
+              found: false,
+              call_count: call.length,
+              put_count: put.length,
+              row_count: rows.length
+            }
+          }, 502);
+        }
 
         return json({
 
