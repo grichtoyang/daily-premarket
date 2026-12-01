@@ -59,7 +59,15 @@ def _get(path: str, timeout: int = 60):
                         # TAIFEX currently serves this endpoint as CSV with an
                         # application/octet-stream content type on some responses.
                         try:
-                            reader = csv.DictReader(io.StringIO(r.text.lstrip("\\ufeff")))
+                            raw_body = getattr(r, "content", None)
+                            if isinstance(raw_body, (bytes, bytearray)):
+                                try:
+                                    csv_text = bytes(raw_body).decode("utf-8-sig")
+                                except UnicodeDecodeError:
+                                    csv_text = bytes(raw_body).decode("big5")
+                            else:
+                                csv_text = str(r.text).lstrip("\\ufeff")
+                            reader = csv.DictReader(io.StringIO(csv_text))
                             csv_rows = [
                                 {
                                     str(key).strip().lstrip("\\ufeff"): (
@@ -204,4 +212,5 @@ def putcall_history() -> dict:
 
 def _iso(d8: str) -> str:
     d8 = str(d8).strip()
-    return f"{d8[:4]}-{d8[4:6]}-{d8[6:8]}" if len(d8) == 8 and d8.isdigit() else d8
+    digits = "".join(ch for ch in d8 if ch.isdigit())
+    return f"{digits[:4]}-{digits[4:6]}-{digits[6:8]}" if len(digits) == 8 else d8
