@@ -100,4 +100,86 @@ const fallbackBlankField = await makeFallback([
 ])();
 assert.equal(fallbackBlankField.found, false);
 
-console.log("PASS: V1.8 institutional timeout/fallback/date/completeness contract");
+
+// Integration-level Worker.fetch tests with mocked upstream responses.
+function makeWorker(mockFetch) {
+  const executable = source.replace("export default {", "const __worker = {");
+  return new Function("fetch", executable + "\nreturn __worker;")(mockFetch);
+}
+function institutionalApiRows(date = "20261127", names = ["外資", "投信", "自營商"]) {
+  return names.map(Item => ({
+    ContractCode: "臺股期貨", Date: date, Item,
+    "TradingVolume(Long)": 1, "TradingValue(Long)(Thousands)": 2,
+    "TradingVolume(Short)": 3, "TradingValue(Short)(Thousands)": 4,
+    "TradingVolume(Net)": 5, "TradingValue(Net)(Thousands)": 6
+  }));
+}
+async function callInstitutional(mockFetch) {
+  const worker = makeWorker(mockFetch);
+  const response = await worker.fetch(
+    new Request("https://worker.test/futures-institutional"), {}
+  );
+  return { status: response.status, body: await response.json() };
+}
+const openApiPath = "MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate";
+
+let primaryCalls = 0, fallbackCalls = 0, primarySignal = null;
+const fallbackSuccess = await callInstitutional(async (url, options = {}) => {
+  if (String(url).includes(openApiPath)) {
+    fallbackCalls++;
+    return new Response(JSON.stringify(institutionalApiRows()), {
+      status: 200, headers: { "content-type": "application/json" }
+    });
+  }
+  primaryCalls++;
+  primarySignal = options.signal;
+  throw new Error("simulated primary timeout");
+});
+assert.equal(primaryCalls, 1);
+assert.equal(fallbackCalls, 1);
+assert.ok(primarySignal, "primary request must have an abort signal");
+assert.equal(fallbackSuccess.status, 200);
+assert.equal(fallbackSuccess.body.ok, true);
+assert.equal(fallbackSuccess.body.date, "2026-11-27");
+assert.equal(fallbackSuccess.body.date_source, "openapi");
+
+const fallbackFailure = await callInstitutional(async (url) => {
+  if (String(url).includes(openApiPath)) throw new Error("simulated OpenAPI timeout");
+  throw new Error("simulated primary timeout");
+});
+assert.equal(fallbackFailure.status, 502);
+assert.equal(fallbackFailure.body.ok, false);
+
+let incompletePrimaryCalls = 0;
+const incompletePrimaryFallback = await callInstitutional(async (url) => {
+  if (String(url).includes(openApiPath)) {
+    return new Response(JSON.stringify(institutionalApiRows()), {
+      status: 200, headers: { "content-type": "application/json" }
+    });
+  }
+  incompletePrimaryCalls++;
+  return new Response(
+    "<table><tr><td>臺股期貨</td><td>外資</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td></tr></table>",
+    { status: 200, headers: { "content-type": "text/html" } }
+  );
+});
+assert.equal(incompletePrimaryCalls, 1);
+assert.equal(incompletePrimaryFallback.status, 200);
+assert.equal(incompletePrimaryFallback.body.ok, true);
+assert.equal(incompletePrimaryFallback.body.date_source, "openapi");
+
+const staleFallback = await callInstitutional(async (url) => {
+  if (String(url).includes(openApiPath)) {
+    return new Response(JSON.stringify(institutionalApiRows("20261126")), {
+      status: 200, headers: { "content-type": "application/json" }
+    });
+  }
+  throw new Error("simulated primary timeout");
+});
+assert.equal(staleFallback.status, 200);
+assert.equal(staleFallback.body.date, "2026-11-26");
+assert.equal(staleFallback.body.date_source, "openapi");
+
+assert.match(source, /sourceDateMatches\s*=\s*key\s*!==\s*"fut_trade_day"\s*\|\|\s*r\.date\s*===\s*taipeiISO/);
+
+console.log("PASS: V1.8 institutional timeout/fallback/date/completeness integration");
