@@ -1696,3 +1696,45 @@ Commits：
 - Worker 檔案最新 blob：`7b7b3049f4a5b2edb387641557d311eeb7c1cd44`；DEPLOY 文件最新 blob：`c6172bf7670c7abdf683b4023b0e124fc2871b1d`。
 - 手動 `/snapshots/write-now` 若將覆蓋既有 complete bundle 或既有 Chain／walls，現在跳過寫入並回傳 HTTP 409／`ok:false`；不再回報假成功。
 - **仍未測試**：Node syntax／Worker contract、Python regression tests、KV 模擬與 Cron 事件分流。未完成測試前不可部署為正式版本。
+
+
+### 2026-12-01 — V1.8 deployment-convergence patch (Repo only)
+
+使用者要求以既有 `phase2-p0-ui-fixes` 分支的 `workers/taifex-proxy_V1.8.js` 一次修正部署阻斷項目。本批已實際寫入 Repo；未部署 Cloudflare、未改 Cron／KV binding／Secret，未觸發 daily-data。
+
+#### 已修改
+
+1. `src/sources/taifex_official.py`
+   - 官方選擇權前十大 CSV 新增中文欄位 alias：日期、契約、買賣權、交易人類別、到期月份、前十大買賣方數量。
+   - 修正 BOM stripping，避免把字面反斜線序列當成 BOM。
+   - Proxy 回應的實際日期及月份必須符合請求，否則拒絕該回應並走既有官方 fallback。
+2. `tests/test_taifex_top10_rollover.py`
+   - 匯入原本漏掉的 `Mock`。
+   - 修正 UTF-8 BOM fixture，增加中文 CSV 欄名及 Call／Put 欄位案例。
+3. `workers/taifex-proxy_V1.8.js`
+   - Futures Top10 endpoint 驗證指定日期及月份。
+   - Options Top10 只接受單一實際日期的資料；Call／Put 共用同一日期，並驗證指定月份。
+   - CSV fallback 增加中文 Call／Put 欄位 alias。
+   - Futures OI／Options institutional parser 要求外資、投信、自營商各一筆；拒絕重複法人及缺漏／非數值欄位，合法數值 0 仍有效。
+   - Snapshot Top10 futures 限定單一最新來源日期。
+   - Snapshot coverage 對 Chain 執行既有 Chain validation；Walls 必須具備 Call Wall、Put Wall、Max Pain、Primary Expiry 必要欄位。
+   - Scheduled/manual snapshot 寫入前重新讀取最新 bundle，避免已存在完整快照被 partial bundle 回退；Chain pending recovery 只將 Chain／Walls patch 到最新 bundle，不再直接以先前讀取的整份舊 bundle 覆蓋。
+   - 增加明確註解：KV 沒有 compare-and-swap，最終 re-read／merge 只能縮小競態窗口，不能保證互斥或原子性。
+4. `workers/DEPLOY.md`
+   - 增加本批修改與驗收邊界；明確標示未部署及 KV 原子性限制。
+
+#### 驗收狀態
+
+| 項目 | 狀態 | 證據／限制 |
+|---|---|---|
+| Worker JavaScript syntax | PASS | 對分支最新 Worker source 做 syntax-only compilation |
+| Worker Parser／Coverage 邏輯 | PASS | 執行 source-extracted harness：法人完整／缺值拒絕、Chain／Walls fixture、coverage complete |
+| Python regression tests | NOT TESTED | 本環境未執行 Python test runner |
+| Worker HTTP／API contract tests | NOT TESTED | 未執行 TAIFEX live requests 或完整 Worker request harness |
+| KV concurrent invocation 測試 | NOT TESTED | 未做 Cloudflare 真實並行 Cron／manual write 測試；KV 無 CAS 的殘餘風險仍存在 |
+| Cloudflare 部署 | NOT DONE | 未部署、未改正式環境 |
+| daily-data 測試 | NOT DONE | 未觸發 |
+
+#### 部署判定
+
+**目前仍不可宣稱已完成部署驗收，亦不建議直接部署。** Worker syntax 與部分 parser/coverage harness 已通過，但 Python regression tests、Worker HTTP/contract tests 及正式 Cloudflare KV 併發情境仍未測。KV 最終讀寫間仍有無法由一般 KV get/put 消除的競態窗口；若要求嚴格原子互斥，需另行批准 Durable Object 等基礎設施方案。本批只有單一模型自我複核，並非獨立多模型審核。
