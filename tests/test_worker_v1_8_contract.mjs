@@ -238,4 +238,34 @@ assert.ok(
   "simulated upstream failure should produce an explicitly partial data bundle"
 );
 
-console.log("PASS: V1.8 institutional timeout/fallback/date/completeness scheduled/KV integration");
+
+// KV write rejection must remain attached to ctx.waitUntil so the runtime can observe it.
+const kvFailurePromises = [];
+globalThis.fetch = async () => { throw new Error("simulated upstream unavailable"); };
+try {
+  await scheduledWorker.scheduled(
+    {},
+    {
+      SNAPSHOTS: {
+        async put() {
+          throw new Error("simulated KV write failure");
+        }
+      }
+    },
+    {
+      waitUntil(promise) {
+        kvFailurePromises.push(promise);
+      }
+    }
+  );
+  assert.equal(kvFailurePromises.length, 1);
+  await assert.rejects(
+    Promise.all(kvFailurePromises),
+    /simulated KV write failure/
+  );
+} finally {
+  globalThis.fetch = scheduledOriginalFetch;
+  globalThis.setTimeout = scheduledOriginalSetTimeout;
+}
+
+console.log("PASS: V1.8 institutional timeout/fallback/date/completeness scheduled/KV success and failure integration");
