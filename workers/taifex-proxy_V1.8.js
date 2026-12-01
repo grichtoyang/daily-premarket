@@ -3915,6 +3915,16 @@ function validateSnapshotChain(rows) {
   };
 }
 
+function snapshotHasChainAndWalls(bundle) {
+  return Boolean(
+    bundle &&
+    Array.isArray(bundle.data?.chain) &&
+    bundle.data.chain.length > 0 &&
+    bundle.data.walls &&
+    typeof bundle.data.walls === "object"
+  );
+}
+
 function updateSnapshotBundleCoverage(bundle) {
   const expectedDatasets = [
     "top10fut",
@@ -4067,12 +4077,7 @@ async function retryPendingSnapshotChain(env, date) {
     return;
   }
 
-  const bundleAlreadyHasChainAndWalls =
-    Array.isArray(bundle.data?.chain) &&
-    bundle.data.chain.length > 0 &&
-    bundle.data.walls &&
-    typeof bundle.data.walls === "object";
-  if (bundleAlreadyHasChainAndWalls) {
+  if (snapshotHasChainAndWalls(bundle)) {
     await env.SNAPSHOTS.delete(pendingKey);
     console.log(JSON.stringify({
       event: "snapshot_pending_chain_already_present",
@@ -4375,6 +4380,8 @@ export default {
       let shouldWrite = true;
       let existingStatus = "missing";
       let existingComplete = false;
+      let existingHasChainAndWalls = false;
+      const chainNeedsRecovery = !snapshotHasChainAndWalls(bundle);
 
       const existingRaw = await env.SNAPSHOTS.get(snapshotKey);
       if (existingRaw) {
@@ -4383,8 +4390,10 @@ export default {
           existingComplete =
             existing.collection_status === "complete" ||
             existing.coverage?.complete === true;
+          existingHasChainAndWalls = snapshotHasChainAndWalls(existing);
           existingStatus = existing.collection_status || "unknown";
-          if (existingComplete && bundle.collection_status !== "complete") {
+          if ((existingComplete && bundle.collection_status !== "complete") ||
+              (existingHasChainAndWalls && chainNeedsRecovery)) {
             shouldWrite = false;
           }
         } catch (error) {
@@ -4402,12 +4411,7 @@ export default {
         await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
       }
 
-      const chainNeedsRecovery =
-        !Array.isArray(bundle.data.chain) ||
-        bundle.data.chain.length === 0 ||
-        !bundle.data.walls;
-
-      if (!chainNeedsRecovery || existingComplete) {
+      if (!chainNeedsRecovery || existingComplete || existingHasChainAndWalls) {
         try {
           await env.SNAPSHOTS.delete(pendingKey);
         } catch (error) {
@@ -4432,7 +4436,7 @@ export default {
         coverage: bundle.coverage || null,
         kv_write: shouldWrite ? "written" : "skipped_incomplete_regression",
         previous_status: existingStatus,
-        pending_created: !existingComplete && chainNeedsRecovery
+        pending_created: !existingComplete && !existingHasChainAndWalls && chainNeedsRecovery
       }));
     } catch (error) {
       console.log(JSON.stringify({
@@ -7120,10 +7124,32 @@ export default {
           url.searchParams.get("date") || taipeiTodayISO();
         const slash = iso.replace(/-/g, "/");
         const bundle = await collectSnapshotBundle(iso, slash);
-        await env.SNAPSHOTS.put(
-          `snapshot:${iso}`,
-          JSON.stringify(bundle)
-        );
+        const snapshotKey = `snapshot:${iso}`;
+        let kvWrite = "written";
+        const existingRaw = await env.SNAPSHOTS.get(snapshotKey);
+        if (existingRaw) {
+          try {
+            const existing = JSON.parse(existingRaw);
+            const existingComplete =
+              existing.collection_status === "complete" ||
+              existing.coverage?.complete === true;
+            const existingHasChainAndWalls = snapshotHasChainAndWalls(existing);
+            const newHasChainAndWalls = snapshotHasChainAndWalls(bundle);
+            if ((existingComplete && bundle.collection_status !== "complete") ||
+                (existingHasChainAndWalls && !newHasChainAndWalls)) {
+              kvWrite = "skipped_incomplete_regression";
+            }
+          } catch (error) {
+            console.log(JSON.stringify({
+              event: "snapshot_write_now_existing_invalid",
+              date: iso,
+              error: error?.message || String(error)
+            }));
+          }
+        }
+        if (kvWrite === "written") {
+          await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
+        }
         const sizes = {};
         for (const k of Object.keys(bundle.data)) {
           const v = bundle.data[k];
@@ -7134,6 +7160,7 @@ export default {
           source: "TAIFEX",
           dataset: "snapshot_write",
           date: iso,
+          kv_write: kvWrite,
           collection_status: bundle.collection_status || "unknown",
           dataset_coverage: bundle.coverage || null,
           sizes,
