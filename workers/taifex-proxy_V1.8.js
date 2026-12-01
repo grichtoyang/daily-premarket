@@ -6839,7 +6839,8 @@ export default {
           }, 502);
         }
         const tx = api.rows.filter(r =>
-          r.Contract === "TX" && String(r.TypeOfTraders) === "0"
+          r.Contract === "TX" && String(r.TypeOfTraders) === "0" &&
+          (!requestedDate || apiDateISO(r.Date || r.date) === requestedDate)
         );
         const picked = pickTop10Row(tx, requestedMonth);
         if (requestedDate && picked.date !== requestedDate) {
