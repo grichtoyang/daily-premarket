@@ -185,6 +185,9 @@ def official_listed_breadth(date8: str, timeout: int = 12) -> dict:
                 f"requested={date8} actual={actual_date or 'missing'}"
             )
             return out
+        # Date validity is independent from field completeness: use any
+        # available cells from this exact-date response, then try the final fallback.
+        out["date_ok"] = True
 
         fields = payload.get("fields8") or []
         rows = payload.get("data8") or []
@@ -216,11 +219,11 @@ def official_listed_breadth(date8: str, timeout: int = 12) -> dict:
             elif label == "持平":
                 out["flat"] = _num(value)
 
-        out["date_ok"] = all(out[key] is not None for key in ("up", "down", "flat", "limit_up", "limit_down"))
-        if out["date_ok"]:
+        complete = all(out[key] is not None for key in ("up", "down", "flat", "limit_up", "limit_down"))
+        if complete:
             print(f"[INFO] MI_INDEX type=MS listed breadth accepted date={date8}")
         else:
-            print(f"[WARN] MI_INDEX type=MS listed breadth incomplete date={date8}")
+            print(f"[WARN] MI_INDEX type=MS listed breadth incomplete date={date8}; retaining valid fields")
         return out
     except Exception as exc:  # noqa: BLE001
         print(f"[WARN] MI_INDEX type=MS listed breadth failed date={date8}: {exc}")
