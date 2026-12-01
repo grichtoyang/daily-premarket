@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from src.sources import taifex
 from src.sources import taifex_official
@@ -332,6 +332,30 @@ class TAIFEXOfficialOptionsCSVTests(unittest.TestCase):
         self.assertEqual(result["net"], 3000.0)
         self.assertEqual(result["via"], "official")
         get.assert_called_once()
+
+    @patch("time.sleep")
+    @patch("src.sources.taifex_official.requests.get")
+    def test_options_top10_csv_chinese_headers_and_utf8_bom(self, get, _sleep):
+        response = Mock()
+        response.status_code = 200
+        response.raise_for_status.return_value = None
+        response.json.side_effect = ValueError("not JSON")
+        csv_text = (
+            "\ufeff日期,契約,交易人類別,到期月份(週別),前十大交易人買方數量,前十大交易人賣方數量\\n"
+            "20261130,TXO,0,202612,12000,9000\\n"
+            "20261130,TXO,0,202612,11000,9500\\n"
+        )
+        response.content = csv_text.encode("utf-8")
+        response.text = csv_text
+        response.headers = {"content-type": "application/octet-stream"}
+        get.return_value = response
+
+        result = taifex_official.top10_opt("202612", "買權")
+
+        self.assertEqual(result["date"], "2026-11-30")
+        self.assertEqual(result["buy"], 12000.0)
+        self.assertEqual(result["sell"], 9000.0)
+        self.assertEqual(result["net"], 3000.0)
 
 
 if __name__ == "__main__":
