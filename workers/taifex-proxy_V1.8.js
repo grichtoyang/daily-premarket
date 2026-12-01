@@ -6868,6 +6868,20 @@ export default {
           String(r.TypeOfTraders) === "0"
         );
         const picked = pickTop10Row(txo, requestedMonth);
+        if ((requestedDate && picked.date !== requestedDate) ||
+            (requestedMonth && picked.month !== requestedMonth)) {
+          return json({
+            ok: false,
+            source: "TAIFEX",
+            dataset: "options_top10",
+            market: "TXO",
+            requested_date: requestedDate,
+            actual_date: picked.date || null,
+            requested_month: requestedMonth,
+            actual_month: picked.month || null,
+            error: "TAIFEX options Top10 date or contract month mismatch"
+          }, 502);
+        }
         if (!picked.row) {
           return json({
             ok: false,
