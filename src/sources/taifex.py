@@ -16,12 +16,14 @@ https://taifex.grichtoyang.workers.dev/
 from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 import sys
+import csv
+import io
 from datetime import datetime
 import requests
 from src.utils import HEADERS
 
 BASE = "https://taifex.grichtoyang.workers.dev"
-DATE_EPS = {"futures-institutional-oi", "futures-institutional-oi-history", "futures-options-chain",
+DATE_EPS = {"futures-institutional", "futures-institutional-oi", "futures-institutional-oi-history", "futures-options-chain",
             "options-gamma-levels", "options-key-levels", "options-market-structure-compact",
             "options-market-structure"}
 TXO_CHAIN_EPS = {"options-key-levels", "futures-options-chain", "options-market-structure-compact", "options-market-structure", "options-gamma-levels"}
@@ -35,6 +37,7 @@ FREE_EPS = ["futures-price", "futures-price-after-hours", "futures-institutional
 # keep it in DATE_EPS for explicit compatibility, but never fetch it in build().
 BUILD_INITIAL_EPS = tuple(FREE_EPS) + tuple(sorted(
     DATE_EPS - {
+        "futures-institutional-oi",
         "options-gamma-levels",
         "options-market-structure-compact",
         "futures-options-chain",
@@ -83,7 +86,13 @@ def _worker_error_payload(response) -> dict:
 
 def _get_impl(ep: str, t0: str, timeout: int = 40) -> dict | None:
     import time
-    url = f"{BASE}/{ep}?date={t0}" if ep in DATE_EPS else f"{BASE}/{ep}"
+    if ep in DATE_EPS:
+        params = f"date={t0}"
+        if ep == "futures-institutional-oi-history":
+            params += "&days=2"
+        url = f"{BASE}/{ep}?{params}"
+    else:
+        url = f"{BASE}/{ep}"
     _LAST_FETCH_ERRORS.pop(ep, None)
     for attempt in range(2):
         try:
@@ -95,6 +104,27 @@ def _get_impl(ep: str, t0: str, timeout: int = 40) -> dict | None:
                 except Exception as e:  # noqa: BLE001
                     j = None
                     diagnostic["detail"] = f"Invalid Worker JSON: {e}"[:400]
+                    if ep == "futures-institutional-oi-history":
+                        # CSV is an official TAIFEX OpenAPI response format; parse it
+                        # rather than treating a valid CSV body as a transport failure.
+                        try:
+                            reader = csv.DictReader(io.StringIO(r.text.lstrip("\\ufeff")))
+                            csv_rows = [
+                                {
+                                    str(key).strip().lstrip("\\ufeff"): (
+                                        value.strip() if isinstance(value, str) else value
+                                    )
+                                    for key, value in row.items()
+                                    if key is not None
+                                }
+                                for row in reader
+                            ]
+                            csv_rows = [row for row in csv_rows if any(v not in (None, "") for v in row.values())]
+                            if csv_rows:
+                                _LAST_FETCH_ERRORS.pop(ep, None)
+                                return {"ok": True, "date": t0, "data": csv_rows, "source_format": "csv"}
+                        except Exception as csv_error:  # noqa: BLE001
+                            diagnostic["detail"] = f"JSON parse: {e}; CSV parse: {csv_error}"[:400]
                 if isinstance(j, dict) and j.get("ok") is True and j.get("data") is not None:
                     if ep == "futures-institutional":
                         _valid, _reason = _valid_futures_institutional_payload(j, t0)
@@ -1097,8 +1127,19 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     unav.extend(_missing_night_fields(night))
 
     # ---------- 期貨 3：法人 OI + 變化 ----------
-    oi = _by_inst(_rows(P["futures-institutional-oi"]))
-    hist = (_fetch("futures-institutional-oi-history", t0) or {}).get("data") or []
+    hist_payload = _fetch("futures-institutional-oi-history", t0) or {}
+    hist = hist_payload.get("data") or []
+    current_oi_rows = (
+        hist[0].get("data")
+        if hist and hist[0].get("date") == t0 and isinstance(hist[0].get("data"), list)
+        else None
+    )
+    # Reuse the T0 row already returned by the history endpoint. Only fall back
+    # to the dedicated endpoint if the history response lacks a verified T0 row.
+    if current_oi_rows is None:
+        current_oi_payload = _fetch("futures-institutional-oi", t0)
+        current_oi_rows = _rows(current_oi_payload)
+    oi = _by_inst(current_oi_rows)
     prev = {}
     if len(hist) >= 2:
         for r in hist[1].get("data") or []:
