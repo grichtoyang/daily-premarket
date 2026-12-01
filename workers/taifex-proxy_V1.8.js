@@ -666,6 +666,196 @@ function parseRows(html) {
 }
 
 
+function parseOptionsTop10WebRows(html, requestedMonth = null) {
+  const date = pageDataDate(html) ||
+    ((String(html).match(/\\b(20\\d{2})\\/(\\d{1,2})\\/(\\d{1,2})\\b/) || [])
+      .slice(1).length === 3
+      ? (() => {
+          const m = String(html).match(/\\b(20\\d{2})\\/(\\d{1,2})\\/(\\d{1,2})\\b/);
+          return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+        })()
+      : null);
+  const rows = parseRows(html);
+  let product = null;
+  let callPut = null;
+  const candidates = [];
+
+  const numeric = value => {
+    const match = String(value ?? "").replace(/,/g, "").match(/-?\\d+(?:\\.\\d+)?/);
+    if (!match) return null;
+    const valueNumber = Number(match[0]);
+    return Number.isFinite(valueNumber) ? valueNumber : null;
+  };
+
+  for (const row of rows) {
+    if (row.some(cell => /臺指/.test(String(cell)))) product = "TXO";
+    if (row.some(cell => /買權/.test(String(cell)))) callPut = "買權";
+    else if (row.some(cell => /賣權/.test(String(cell)))) callPut = "賣權";
+
+    if (product !== "TXO" || !callPut) continue;
+
+    let month = null;
+    let dataStart = -1;
+    for (let i = 0; i < row.length - 1; i++) {
+      const year = String(row[i] ?? "").trim();
+      const monthText = String(row[i + 1] ?? "").trim();
+      if (/^20\\d{2}$/.test(year) && /^(0?[1-9]|1[0-2])$/.test(monthText)) {
+        month = year + monthText.padStart(2, "0");
+        dataStart = i + 2;
+        break;
+      }
+    }
+    if (!month) {
+      for (let i = 0; i < row.length; i++) {
+        const match = String(row[i] ?? "").trim().match(/^(20\\d{2})\\s+(0?[1-9]|1[0-2])$/);
+        if (match) {
+          month = match[1] + match[2].padStart(2, "0");
+          dataStart = i + 1;
+          break;
+        }
+      }
+    }
+    if (!month || dataStart < 0 || row.length < dataStart + 7) continue;
+
+    // Table columns after contract/month:
+    // Top5 buy, %, Top10 buy, %, Top5 sell, %, Top10 sell, %, total OI.
+    const buy = numeric(row[dataStart + 2]);
+    const sell = numeric(row[dataStart + 6]);
+    if (buy === null || sell === null) continue;
+    candidates.push({
+      Contract: "TXO",
+      CallPut: callPut,
+      TypeOfTraders: "0",
+      SettlementMonth: month,
+      Date: date ? date.replace(/-/g, "") : null,
+      Top10Buy: buy,
+      Top10Sell: sell
+    });
+  }
+
+  const usable = candidates.filter(row => row.Date && row.SettlementMonth);
+  const months = [...new Set(usable.map(row => row.SettlementMonth))].sort();
+  const selectedMonth = requestedMonth && months.includes(String(requestedMonth))
+    ? String(requestedMonth)
+    : months[months.length - 1];
+  const selected = usable.filter(row => row.SettlementMonth === selectedMonth);
+  const hasCall = selected.some(row => row.CallPut === "買權");
+  const hasPut = selected.some(row => row.CallPut === "賣權");
+  return {
+    found: Boolean(date && hasCall && hasPut),
+    date,
+    rows: selected,
+    source_format: "taifex_html_table",
+    reason: date && hasCall && hasPut ? null : "TAIFEX options top10 HTML table missing date/call/put month rows",
+    diagnostics: {
+      html_row_count: rows.length,
+      candidate_count: candidates.length,
+      available_months: months,
+      selected_month: selectedMonth,
+      call_rows: selected.filter(row => row.CallPut === "買權").length,
+      put_rows: selected.filter(row => row.CallPut === "賣權").length
+    }
+  };
+}
+
+async function fetchOptionsTop10Rows(requestedMonth = null, requestedDate = null) {
+  const api = await fetchTAIFEXOpenAPI("/OpenInterestOfLargeTradersOptions");
+  const apiRows = (api.rows || []).filter(row =>
+    row && row.Contract === "TXO" && String(row.TypeOfTraders) === "0" &&
+    (row.CallPut === "買權" || row.CallPut === "賣權") &&
+    row.SettlementMonth !== "999912" && row.SettlementMonth !== "666666"
+  );
+  const apiDates = [...new Set(apiRows.map(row => apiDateISO(row.Date || row.date)).filter(Boolean))];
+  const apiMonthRows = requestedMonth
+    ? apiRows.filter(row => String(row.SettlementMonth) === String(requestedMonth))
+    : apiRows;
+  const apiHasBothSides = ["買權", "賣權"].every(side =>
+    apiMonthRows.some(row => row.CallPut === side &&
+      nullableNumber(row.Top10Buy) !== null &&
+      nullableNumber(row.Top10Sell) !== null)
+  );
+  if (api.found && apiHasBothSides) {
+    return {
+      found: true,
+      rows: apiRows,
+      date: apiDates.length === 1 ? apiDates[0] : null,
+      source_format: api.source_format || "json",
+      source: "openapi",
+      diagnostics: {
+        api_found: true,
+        api_http_status: api.response?.status ?? null,
+        api_content_type: api.diagnostics?.content_type ?? null,
+        api_body_length: api.diagnostics?.body_length ?? null,
+        api_parse_error: api.diagnostics?.parse_error ?? null,
+        api_row_count: api.rows.length,
+        txo_type0_row_count: apiRows.length,
+        call_rows: apiRows.filter(row => row.CallPut === "買權").length,
+        put_rows: apiRows.filter(row => row.CallPut === "賣權").length
+      }
+    };
+  }
+
+  let web = { found: false, rows: [], reason: "HTML fallback not attempted" };
+  try {
+    const response = await fetch(`${TAIFEX}/cht/3/largeTraderOptQryTbl`, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; TAIFEX-Proxy/V1.8)",
+        "Accept": "text/html,application/xhtml+xml,*/*"
+      },
+      signal: AbortSignal.timeout(8000)
+    });
+    const html = await response.text();
+    if (response.ok) {
+      web = parseOptionsTop10WebRows(html, requestedMonth);
+      if (requestedDate && web.date !== requestedDate) {
+        web.found = false;
+        web.reason = `TAIFEX HTML table date ${web.date || "unknown"} != requested ${requestedDate}`;
+      }
+    } else {
+      web.reason = `TAIFEX HTML table HTTP ${response.status}`;
+    }
+  } catch (error) {
+    web.reason = `TAIFEX HTML table fetch failed: ${error?.message || String(error)}`;
+  }
+
+  if (web.found) {
+    return {
+      ...web,
+      source: "taifex_html_table",
+      diagnostics: {
+        api_found: Boolean(api.found),
+        api_reason: api.reason || null,
+        api_http_status: api.response?.status ?? null,
+        api_content_type: api.diagnostics?.content_type ?? null,
+        api_body_length: api.diagnostics?.body_length ?? null,
+        api_body_preview: api.diagnostics?.body_preview ?? null,
+        api_parse_error: api.diagnostics?.parse_error ?? null,
+        api_row_count: api.rows?.length ?? 0,
+        html: web.diagnostics
+      }
+    };
+  }
+  return {
+    found: false,
+    rows: [],
+    date: web.date || (apiDates.length === 1 ? apiDates[0] : null),
+    reason: web.reason || api.reason || "TAIFEX options top10 unavailable",
+    diagnostics: {
+      api_found: Boolean(api.found),
+      api_reason: api.reason || null,
+      api_http_status: api.response?.status ?? null,
+      api_content_type: api.diagnostics?.content_type ?? null,
+      api_body_length: api.diagnostics?.body_length ?? null,
+      api_body_preview: api.diagnostics?.body_preview ?? null,
+      api_parse_error: api.diagnostics?.parse_error ?? null,
+      api_row_count: api.rows?.length ?? 0,
+      html: web.diagnostics || null,
+      html_reason: web.reason || null
+    }
+  };
+}
+
+
 async function fetchOpenAPIDeltaForDate(requestedISO, requestContext = null) {
   const load = async () => {
     const result = await fetchTAIFEXOpenAPI("/DailyOptionsDelta", requestContext || {});
@@ -3697,16 +3887,27 @@ async function collectSnapshotBundle(taipeiISO, taifexSlash) {
   }
 
   try {
-    const o = await fetchTAIFEXOpenAPI(
-      "/OpenInterestOfLargeTradersOptions"
-    );
-    if (o.found) {
-      bundle.data.top10opt = o.rows.filter(r =>
-        r.Contract === "TXO" &&
-        String(r.TypeOfTraders) === "0"
-      );
-    }
-  } catch (_) { /* keep partial bundle */ }
+    const o = await fetchOptionsTop10Rows();
+    bundle.diagnostics.top10opt = {
+      endpoint: "/OpenInterestOfLargeTradersOptions",
+      found: Boolean(o.found),
+      source: o.source || null,
+      source_format: o.source_format || null,
+      date: o.date || null,
+      row_count: Array.isArray(o.rows) ? o.rows.length : 0,
+      call_rows: (o.rows || []).filter(r => r.CallPut === "買權").length,
+      put_rows: (o.rows || []).filter(r => r.CallPut === "賣權").length,
+      reason: o.reason || null,
+      ...(o.diagnostics || {})
+    };
+    if (o.found) bundle.data.top10opt = o.rows;
+  } catch (error) {
+    bundle.diagnostics.top10opt = {
+      endpoint: "/OpenInterestOfLargeTradersOptions",
+      found: false,
+      error: error?.message || String(error)
+    };
+  }
 
   /* Chain 每次請求已有 25 秒整體 deadline；最多 2 次，間隔 3 秒，避免長時間重試放大上游負載。 */
   try {
@@ -3779,6 +3980,17 @@ async function collectSnapshotBundle(taipeiISO, taifexSlash) {
   ];
   const availableDatasets = expectedDatasets.filter((key) => {
     const value = bundle.data[key];
+    if (key === "top10opt") {
+      return Array.isArray(value) &&
+        ["買權", "賣權"].every(side => value.some(row =>
+          row && row.Contract === "TXO" &&
+          String(row.TypeOfTraders) === "0" &&
+          row.CallPut === side &&
+          nullableNumber(row.Top10Buy) !== null &&
+          nullableNumber(row.Top10Sell) !== null &&
+          apiDateISO(row.Date) !== null
+        ));
+    }
     if (Array.isArray(value)) return value.length > 0;
     return value !== null && typeof value === "object";
   });
@@ -6088,6 +6300,7 @@ export default {
           market: "TX",
           date: picked.date,
           requested_date: requestedDate,
+          source: api.source || "openapi",
           data: {
             buy,
             sell,
@@ -6113,9 +6326,7 @@ export default {
         const typeParam =
           String(url.searchParams.get("type") || "call").toLowerCase();
         const want = typeParam.startsWith("put") ? "賣權" : "買權";
-        const api = await fetchTAIFEXOpenAPI(
-          "/OpenInterestOfLargeTradersOptions"
-        );
+        const api = await fetchOptionsTop10Rows(requestedMonth, requestedDate);
         if (!api.found) {
           return json({
             ok: false,
