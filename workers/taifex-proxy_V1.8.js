@@ -1192,8 +1192,8 @@ async function fetchTAIFEX(path) {
   }
 
   /* Futures institutional current-day fallback. */
-  if (path === "/cht/3/futContractsDate" || path === "/cht/3/futContractsDateAh") {
-    if (path.endsWith("Date")) {
+  if (endpointPath === "/cht/3/futContractsDate" || endpointPath === "/cht/3/futContractsDateAh") {
+    if (endpointPath.endsWith("Date")) {
       const fb = await fetchOpenAPIInstitutionalFutures({
         deadlineAt: institutionalDeadlineAt, timeoutMs: 8000
       });
