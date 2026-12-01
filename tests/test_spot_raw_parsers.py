@@ -93,6 +93,24 @@ class BorrowedShortParserTests(unittest.TestCase):
         self.assertEqual(result["sale_chg"], 150)
 
 
+
+    def test_twt93u_accepts_adjustment_amount_alias(self):
+        fields = [
+            "證券代號", "名稱", "前日餘額", "當日賣出", "當日還券",
+            "借券賣出當日調整數額", "當日餘額",
+        ]
+        payload = {
+            "stat": "OK",
+            "date": "115/11/30",
+            "fields": fields,
+            "data": [["合計", "合計", "1000", "200", "100", "50", "1150"]],
+        }
+        with patch.object(spot_raw, "_get_json", return_value=payload):
+            result = spot_raw.twse_twt93u_sbl("1151130")
+        self.assertTrue(result["date_ok"], result)
+        self.assertEqual(result["sale_bal"], 1150)
+        self.assertEqual(result["sale_chg"], 150)
+
     def test_twt72u_uses_official_overall_market_row(self):
         fields = [
             "市場別", "證券代號", "前日借券餘額(1)股",
