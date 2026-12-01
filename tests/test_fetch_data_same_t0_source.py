@@ -2,7 +2,7 @@ import unittest
 
 from src.fetch_data import (
     merge_same_t0, _snapshot_chain_source_label, _sum_gex_model_oi, _adr_stale_note, _gamma_flip_status_label,
-    _market_coverage, _top10_oi_coverage, _validate_market_quote_completeness,
+    _market_coverage, _top10_oi_coverage, _snapshot_coverage_fields, _validate_market_quote_completeness,
 )
 from src.sources.us_market import _apply_adr_freshness
 
@@ -26,6 +26,36 @@ class SameT0SourceAttributionTests(unittest.TestCase):
         self.assertTrue(any(".pct" in item for item in unavailable))
         self.assertEqual(len(partial), 1)
         self.assertIn("change", partial[0])
+
+    def test_legacy_snapshot_without_coverage_metadata_is_unknown_not_incomplete(self):
+        status, complete, available, missing = _snapshot_coverage_fields({
+            "collection_status": "unknown",
+            "data": {"top10opt": [{"CallPut": "買權"}]},
+        })
+        self.assertEqual(status, "unknown")
+        self.assertEqual(complete, "unknown")
+        self.assertIsNone(available)
+        self.assertIsNone(missing)
+
+    def test_snapshot_with_explicit_incomplete_coverage_remains_false(self):
+        status, complete, available, missing = _snapshot_coverage_fields({
+            "collection_status": "partial",
+            "coverage": {"complete": False, "available": ["top10opt"], "missing": ["chain"]},
+        })
+        self.assertEqual(status, "partial")
+        self.assertEqual(complete, "false")
+        self.assertEqual(available, ["top10opt"])
+        self.assertEqual(missing, ["chain"])
+
+    def test_snapshot_with_explicit_complete_coverage_remains_true(self):
+        status, complete, available, missing = _snapshot_coverage_fields({
+            "collection_status": "complete",
+            "coverage": {"complete": True, "available": ["top10opt"], "missing": []},
+        })
+        self.assertEqual(status, "complete")
+        self.assertEqual(complete, "true")
+        self.assertEqual(available, ["top10opt"])
+        self.assertEqual(missing, [])
 
     def test_top10_oi_coverage_counts_raw_call_put_oi_and_net(self):
         partial, unavailable = _top10_oi_coverage(
