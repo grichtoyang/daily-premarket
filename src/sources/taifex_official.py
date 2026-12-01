@@ -88,6 +88,8 @@ def _get(path: str, timeout: int = 60):
                                 "日期": "Date",
                                 "契約": "Contract",
                                 "交易人類別": "TypeOfTraders",
+                                "買賣權": "CallPut",
+                                "買權/賣權": "CallPut",
                                 "到期月份(週別)": "SettlementMonth",
                                 "前十大交易人買方數量": "Top10Buy",
                                 "前十大交易人賣方數量": "Top10Sell",
