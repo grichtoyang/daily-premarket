@@ -5,6 +5,8 @@ https://openapi.taifex.com.tw/v1/ (servers 欄位確認)
 TypeOfTraders=0 (全部交易人)；999912/666666 為合計列，取指定月份列。
 """
 from __future__ import annotations
+import csv
+import io
 import requests
 from src.utils import HEADERS
 
@@ -49,7 +51,41 @@ def _get(path: str, timeout: int = 60):
             try:
                 r = requests.get(BASE + path, headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
                 r.raise_for_status()
-                j = r.json()
+                try:
+                    j = r.json()
+                except Exception as json_error:  # noqa: BLE001
+                    j = None
+                    if path == "/OpenInterestOfLargeTradersOptions":
+                        # TAIFEX currently serves this endpoint as CSV with an
+                        # application/octet-stream content type on some responses.
+                        try:
+                            reader = csv.DictReader(io.StringIO(r.text.lstrip("\\ufeff")))
+                            csv_rows = [
+                                {
+                                    str(key).strip().lstrip("\\ufeff"): (
+                                        value.strip() if isinstance(value, str) else value
+                                    )
+                                    for key, value in row.items()
+                                    if key is not None
+                                }
+                                for row in reader
+                            ]
+                            csv_rows = [
+                                row for row in csv_rows
+                                if any(value not in (None, "") for value in row.values())
+                            ]
+                            if csv_rows:
+                                _cache[path] = csv_rows
+                                print(
+                                    "[INFO] taifex official options top10 parsed CSV "
+                                    f"rows={len(csv_rows)} content_type={r.headers.get('content-type')}"
+                                )
+                                break
+                        except Exception as csv_error:  # noqa: BLE001
+                            print(
+                                "[WARN] taifex official options top10 CSV parse failed "
+                                f"json_error={json_error} csv_error={csv_error}"
+                            )
                 if isinstance(j, list) and j:
                     _cache[path] = j
                     break
