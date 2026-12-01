@@ -6357,7 +6357,7 @@ export default {
         const sell = nullableNumber(picked.row.Top10Sell);
         return json({
           ok: true,
-          source: "TAIFEX",
+          source: api.source || "TAIFEX",
           dataset: "options_top10",
           market: "TXO",
           date: picked.date,
