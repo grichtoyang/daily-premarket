@@ -35,7 +35,7 @@ V1.8 現行功能基準：
 - Delta 與 TAIEX 指數請求在 Chain 完成後平行執行，並共用 compact deadline。
 - 兩項平行工作使用 `Promise.allSettled`，保留各自成功結果；單項意外失敗會留下明確的 unavailable reason / diagnostics。
 - 增加 compact stage timing / outcome diagnostics。
-- `/health` 版本字串仍為 `V1.8 — TXO parse-aware OpenAPI fallback (additive)`；V1.7 direct historical Delta CSV 功能完整保留。
+- `/health` 版本字串仍為 `V1.8 — Repo baseline with same-day snapshot recovery`；V1.7 direct historical Delta CSV 功能完整保留。
 
 Repo Worker 快照與 Cron 候選行為（尚未部署）：
 - 每日快照 Cron 使用既有排程 `30 8 * * 2-6`（UTC，台北時間 16:30）；首次收集每個資料集，Chain 在該次 invocation 只抓取 1 次，單次 Chain deadline 25 秒。
@@ -90,7 +90,7 @@ curl -i https://taifex.grichtoyang.workers.dev/health
 - HTTP 200
 - `ok: true`
 - `service: "taifex-proxy"`
-- `version` 應回報 `V1.8 — TXO parse-aware OpenAPI fallback (additive)`。
+- `version` 應回報 `V1.8 — Repo baseline with same-day snapshot recovery`。
 
 若 `version` 未回報 V1.8，表示尚未部署正確版本；停止後續驗收並評估回滾。
 
