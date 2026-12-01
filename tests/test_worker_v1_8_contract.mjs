@@ -224,6 +224,26 @@ assert.equal(kvWrites.length, 1, "scheduled handler should issue one KV write");
 assert.match(kvWrites[0].key, /^snapshot:\d{4}-\d{2}-\d{2}$/);
 const persistedBundle = JSON.parse(kvWrites[0].value);
 assert.equal(persistedBundle.date, kvWrites[0].key.slice("snapshot:".length));
+assert.equal(persistedBundle.collection_status, "partial");
+assert.equal(persistedBundle.coverage.complete, false);
+assert.deepEqual(persistedBundle.coverage.available, []);
+assert.deepEqual(persistedBundle.coverage.missing, [
+  "top10fut", "top10opt", "chain", "fut_trade_day",
+  "fut_trade_night", "opt_pos_day", "walls"
+]);
+
+const snapshotReadResponse = await scheduledWorker.fetch(
+  new Request("https://worker.test/snapshots/bundle?date=" + persistedBundle.date),
+  { SNAPSHOTS: { async get(key) {
+      assert.equal(key, kvWrites[0].key);
+      return kvWrites[0].value;
+    } } }
+);
+const snapshotReadBody = await snapshotReadResponse.json();
+assert.equal(snapshotReadBody.ok, true, "KV retrieval can succeed for a partial bundle");
+assert.equal(snapshotReadBody.collection_status, "partial");
+assert.equal(snapshotReadBody.coverage.complete, false);
+assert.equal(snapshotReadBody.data.collection_status, "partial");
 assert.equal(
   Object.prototype.hasOwnProperty.call(persistedBundle.data, "fut_trade_day"),
   false,
