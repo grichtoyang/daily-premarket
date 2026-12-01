@@ -4458,6 +4458,10 @@ export default {
         } else {
           shouldWrite = false;
           finalWriteAction = guarded.action;
+          if (guarded.action === "skipped_complete_regression") {
+            existingComplete = true;
+            existingHasChainAndWalls = true;
+          }
         }
       }
 
