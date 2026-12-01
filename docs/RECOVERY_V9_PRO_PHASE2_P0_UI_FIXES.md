@@ -1682,3 +1682,6 @@ Commits：
 - `b49e3f78a744b0e3c0d916c50f86b25abd2d0589`：Chain key-level 計算例外納入 pending retry failure 流程，避免因計算例外而不消耗 retry 次數、每半小時無限重試。
 - `5be21d7ee8d8e243619a4bb72a4eb19714f5cbf4`：修正 DEPLOY 文件的 /health 預期版本字串，與 Repo Worker 實際回傳一致。
 - 最新程式碼仍未執行 Node syntax／contract tests；上述補記只代表已提交修改，不代表測試 PASS。
+
+- `e442543f1a31bac4fd08ffcdbd55e0f441ed90fd`：Health 版本字串改為 `V1.8 — Repo baseline with same-day snapshot recovery`，讓部署後可辨識 Repo 候選，不升版為 V1.9。
+- `1593f4efb04415c45325c6282a9aabc86fac4b2f`：DEPLOY 文件同步更新 Health 預期字串。
