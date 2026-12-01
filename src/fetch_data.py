@@ -159,6 +159,24 @@ def _coverage_status_lines(partial: list[str], unavailable: list[str]) -> list[s
         f"- 未取得欄位 ({len(unavailable_fields)})：{', '.join(unavailable_fields) if unavailable_fields else '無'}",
     ]
 
+def _snapshot_coverage_fields(bundle: dict) -> tuple[str, str, list[str] | None, list[str] | None]:
+    """Keep legacy snapshots with no coverage metadata distinct from incomplete snapshots."""
+    coverage = bundle.get("coverage")
+    collection_status = bundle.get("collection_status") or "unknown"
+    if not isinstance(coverage, dict):
+        return collection_status, "unknown", None, None
+    complete = coverage.get("complete")
+    complete_label = "true" if complete is True else "false" if complete is False else "unknown"
+    available = coverage.get("available")
+    missing = coverage.get("missing")
+    return (
+        collection_status,
+        complete_label,
+        available if isinstance(available, list) else [],
+        missing if isinstance(missing, list) else [],
+    )
+
+
 def _top10_oi_coverage(call_data: dict, put_data: dict) -> tuple[list[str], list[str]]:
     """Track raw Call/Put Top10 OI independently from its historical change."""
     partial: list[str] = []
@@ -1697,12 +1715,12 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         A("- Worker KV 快照：`unavailable`（未取得與 T0 完全相符的快照）")
         _bundle_unav.append("worker.snapshot_bundle")
     else:
-        _bundle_coverage = _t0_bundle.get("coverage") if isinstance(_t0_bundle.get("coverage"), dict) else {}
-        _bundle_status = _t0_bundle.get("collection_status") or "unknown"
-        _bundle_available = _bundle_coverage.get("available") or []
-        _bundle_missing = _bundle_coverage.get("missing") or []
-        A(f"- Worker KV 快照：日期 `{_t0_bundle.get('date')}`；collection_status `{_bundle_status}`；coverage.complete `{bool(_bundle_coverage.get('complete'))}`")
-        A(f"- Worker KV Bundle：available `{', '.join(_bundle_available) if _bundle_available else '無'}`；missing `{', '.join(_bundle_missing) if _bundle_missing else '無'}`")
+        _bundle_status, _coverage_complete, _bundle_available, _bundle_missing = _snapshot_coverage_fields(_t0_bundle)
+        A(f"- Worker KV 快照：日期 `{_t0_bundle.get('date')}`；collection_status `{_bundle_status}`；coverage.complete `{_coverage_complete}`")
+        if _bundle_available is None or _bundle_missing is None:
+            A("- Worker KV Bundle 覆蓋資訊：`unknown`（此快照未包含 coverage metadata；不能據此判定完整或不完整）")
+        else:
+            A(f"- Worker KV Bundle：available `{', '.join(_bundle_available) if _bundle_available else '無'}`；missing `{', '.join(_bundle_missing) if _bundle_missing else '無'}`")
         _top10_diag = (_t0_bundle.get("diagnostics") or {}).get("top10opt", {})
         if _top10_diag:
             A("- Worker KV 選擇權前十大診斷：" +
