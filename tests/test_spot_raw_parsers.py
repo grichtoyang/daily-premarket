@@ -48,6 +48,25 @@ class BorrowedShortParserTests(unittest.TestCase):
         self.assertEqual(result["sale_bal"], 1150)
         self.assertEqual(result["sale_chg"], 150)
 
+
+    def test_twt72u_uses_official_overall_market_row(self):
+        fields = [
+            "市場別", "證券代號", "前日借券餘額(1)股",
+            "本日異動股借券(2)", "本日異動股還券(3)",
+            "本日借券餘額股(4)=(1)+(2)-(3)",
+        ]
+        payload = {
+            "stat": "OK",
+            "date": "115/11/30",
+            "fields": fields,
+            "data": [["整體市場", "合計", "1000", "200", "100", "1100"]],
+        }
+        with patch.object(spot_raw, "_get_json", return_value=payload):
+            result = spot_raw.twse_twt72u_sbl("1151130")
+        self.assertTrue(result["date_ok"], result)
+        self.assertEqual(result["bal"], 1100)
+        self.assertEqual(result["chg"], 100)
+
     def test_twt93u_rejects_mismatched_date(self):
         payload = {
             "stat": "OK", "date": "115/11/27",
