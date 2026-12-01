@@ -1620,3 +1620,57 @@ Commits：
 5. 由使用者確認正式 Worker 程式碼後手動部署；先做唯讀 endpoint 驗收，再由使用者允許時手動觸發 daily-data。
 6. 實測 build elapsed 與端點耗時，確認 180 秒目標有足夠餘裕；未達標時不得以犧牲資料完整性換取速度。
 
+
+
+## 2026-12-01 追加：使用者指定 Repo V1.8 為唯一 Worker 維護基準
+
+> 本節為最新決策，**取代本文件第 3 節「正式 Worker 原始碼不一致」所述的 BLOCKED 前提**。使用者已明確指定直接以 Repo 的 `workers/taifex-proxy_V1.8.js` 修改，不再等待 Library 原始碼。
+
+### 基準與提交
+
+- Repo：`grichtoyang/daily-premarket`
+- Branch：`phase2-p0-ui-fixes`
+- Worker 維護基準：`workers/taifex-proxy_V1.8.js`
+- 本輪主要 Worker commits：
+  - `007c1ab0f14d4011d634a175152df5018f7bcd2f`：OI History T0 首次查詢失敗／例外時立即回傳 502，避免將 T-1 錯標為 T0。
+  - `4bf9a918f78baebf9bef5422b19a1d0450c6a145`：增加快照 Chain retry 與保護既有 complete snapshot 的初步處理。
+  - `8e36343dfef82861bc6bccc0090e76be248efb78`：`/snapshots/write-now` 改為 fail-closed；Secret 缺失回 503，key 不符回 403。
+  - `9e6380d7cffa88f72a439717f723ba24d5956432`：加入 Chain 完整性驗證、coverage helper 與同日 pending retry 狀態處理。
+  - `9a61fda9776a82b1d33c42669f735ad59105883b`：區分每日快照 Cron 與 `*/30 * * * *` pending-only Cron。
+  - `01e67c4ec7d071e3c4bec126f3503bb0ad0eda51`：補上 Chain 診斷，僅在 Chain／walls 缺失時建立 pending。
+  - `16bdac02726b3d0134fe693c705e667b320bbc67`：每日快照 invocation 的 Chain 初次請求限制為 1 次，避免單次 Cron 重複解析造成額外 CPU。
+- 部署文件同步更新：`workers/DEPLOY.md`。
+
+### Worker 本輪修正內容
+
+1. OI History：T0 首次請求 HTTP 非成功、解析不完整、來源日期不符或拋出例外時，直接回傳 `FUTURES_INSTITUTIONAL_OI_T0_MISSING`／502，不繼續往前查並將 T-1 標成 T0。
+2. Snapshot Chain：寫入 bundle 前要求至少 100 筆、Call／Put 各至少 30 筆、合約 key 唯一、每個到期月份 Call／Put 履約價集合一致、OI 完整度至少 95%。
+3. 每日快照 Cron：初次 Chain 只請求 1 次；若 Chain 或 walls 缺失，保存 partial bundle 並建立同日 pending marker。
+4. 半小時 Cron：只有當 `event.cron === "*/30 * * * *"` 時才執行 pending-only recovery，不重新抓 top10、法人部位或整份 bundle。
+5. 同日補抓：初次失敗後等待 30 分鐘；額外最多 4 次，後續間隔 30／60／60 分鐘；成功且可產生 walls 後更新同日 bundle 並清除 pending；四次仍失敗則 exhausted。
+6. 快照保護：同日已存在 complete bundle 時，不允許新的 partial bundle 覆蓋它。
+7. 手動寫入端點：`SNAPSHOT_KEY` 缺失時 fail-closed（503），錯誤 key 回 403。
+
+### 已知範圍限制／待審項目
+
+- 本版只處理**當日** pending，不包含先前 DEPLOY 文件草案提及的 45 日歷史 pending 掃描；不可宣稱已實作歷史恢復。
+- 必須同時保留每日 Cron（預期 `30 8 * * 2-6` UTC）及半小時 Cron（`*/30 * * * *`）。若只有半小時 Cron，程式只會檢查 pending，不會建立每日 bundle；若只有每日 Cron，pending 不會在當日自動補抓。
+- 半小時 Cron 必須使用完全相同的 cron 字串，因程式透過 `event.cron` 精確辨識。
+- Free plan Cron CPU 上限為 10 ms；網路等待不計入 CPU，但 HTML／JSON 解析及資料處理仍計入。每次 Cron 僅做一次 Chain fetch 是為降低單次 CPU 工作量；實際 CPU 使用量尚未在 Cloudflare 量測。
+- 本輪 Worker 修改、Python 修改與 CSV parser 均尚未執行測試；不得把靜態修改當成測試 PASS。
+
+### 最新驗收狀態
+
+| 項目 | 狀態 | 說明 |
+|---|---|---|
+| Repo Worker 基準選定 | PASS | 使用者明確指定 Repo V1.8 |
+| Worker T0／snapshot／KV 安全修改 | NOT TESTED | 已提交，尚未執行 Node syntax／contract tests |
+| Python 日期參數與 CSV parser | NOT TESTED | 已提交，尚未執行 Python tests |
+| Recovery／Cron 行為靜態一致性 | NOT TESTED | 已更新程式與 DEPLOY 文件，仍需完整 Auditor 檢查 |
+| Cloudflare Cron 設定 | NOT VERIFIED | 需確認每日與半小時兩個 Trigger 均存在且 expression 正確 |
+| Cloudflare Worker 部署 | NOT DONE | Repo commit 不會自動部署；尚未修改線上 Worker |
+| daily-data 再測 | NOT DONE | 依使用者要求，尚未觸發 |
+| Free plan 10 ms CPU 實測 | NOT TESTED | 尚無部署後 invocation CPU 證據 |
+| 180 秒 daily-data build 目標 | NOT VERIFIED | 最近 build 175.2 秒，僅 4.8 秒餘裕 |
+
+本輪只有單一模型執行與自我複核，沒有獨立多模型 Auditor。完成程式修改不代表已通過測試、部署或正式資料驗收。
