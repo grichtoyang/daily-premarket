@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const source = readFileSync(new URL("../workers/taifex-proxy_V1.8.js", import.meta.url), "utf8");
-  .replace(/\r\n/g, "\n");
+const source = readFileSync(new URL("../workers/taifex-proxy_V1.8.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 function section(start, end) {
   const i = source.indexOf(start);
   assert.notEqual(i, -1, "missing " + start);
