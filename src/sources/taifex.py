@@ -22,7 +22,7 @@ from src.utils import HEADERS
 
 BASE = "https://taifex.grichtoyang.workers.dev"
 DATE_EPS = {"futures-institutional", "futures-institutional-oi", "futures-institutional-oi-history", "futures-options-chain",
-            "options-gamma-levels", "options-key-levels", "options-market-structure-compact",
+            "options-day-call-put", "options-gamma-levels", "options-key-levels", "options-market-structure-compact",
             "options-market-structure"}
 TXO_CHAIN_EPS = {"options-key-levels", "futures-options-chain", "options-market-structure-compact", "options-market-structure", "options-gamma-levels"}
 FREE_EPS = ["futures-price", "futures-price-after-hours", "futures-institutional",
@@ -35,7 +35,9 @@ FREE_EPS = ["futures-price", "futures-price-after-hours", "futures-institutional
 # keep it in DATE_EPS for explicit compatibility, but never fetch it in build().
 BUILD_INITIAL_EPS = tuple(FREE_EPS) + tuple(sorted(
     DATE_EPS - {
+        "futures-institutional",
         "futures-institutional-oi",
+        "options-day-call-put",
         "options-gamma-levels",
         "options-market-structure-compact",
         "futures-options-chain",
