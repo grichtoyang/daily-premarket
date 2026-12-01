@@ -4192,18 +4192,27 @@ async function collectSnapshotBundle(taipeiISO, taifexSlash) {
     const type0Rows = txRows.filter(r =>
       String(r.TypeOfTraders) === "0"
     );
+    const top10Dates = [...new Set(type0Rows
+      .map(row => apiDateISO(row.Date || row.date))
+      .filter(Boolean))].sort();
+    const selectedTop10Date = top10Dates[top10Dates.length - 1] || null;
+    const selectedTop10Rows = selectedTop10Date
+      ? type0Rows.filter(row => apiDateISO(row.Date || row.date) === selectedTop10Date)
+      : [];
 
     bundle.diagnostics.top10fut = {
       endpoint: "/OpenInterestOfLargeTradersFutures",
-      found: Boolean(f.found),
+      found: Boolean(f.found && selectedTop10Rows.length),
       source_format: f.source_format ?? null,
       http_status: f.response?.status ?? null,
-      reason: f.reason || null,
+      reason: f.reason || (!selectedTop10Rows.length ? "No dated TX TypeOfTraders=0 rows" : null),
       raw_row_count: f.rows.length,
       sample_keys: f.rows.length ? Object.keys(f.rows[0]).slice(0, 30) : [],
       tx_row_count: txRows.length,
       type0_row_count: type0Rows.length,
-      selected_row_count: f.found ? type0Rows.length : null,
+      selected_row_count: selectedTop10Rows.length,
+      date: selectedTop10Date,
+      available_dates: top10Dates,
       error: null,
       content_type: f.diagnostics?.content_type ?? null,
       body_length: f.diagnostics?.body_length ?? null,
@@ -4211,11 +4220,8 @@ async function collectSnapshotBundle(taipeiISO, taifexSlash) {
       parse_error: f.diagnostics?.parse_error ?? null
     };
 
-    if (f.found) {
-      bundle.data.top10fut = f.rows.filter(r =>
-        r.Contract === "TX" &&
-        String(r.TypeOfTraders) === "0"
-      );
+    if (selectedTop10Rows.length) {
+      bundle.data.top10fut = selectedTop10Rows;
     }
   } catch (error) {
     bundle.diagnostics.top10fut.error =
