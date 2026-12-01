@@ -40,6 +40,7 @@ jobs:
           python -m unittest discover -s tests -p "test_us_market_freshness.py" -v
           python -m unittest discover -s tests -p "test_fetch_data_same_t0_source.py" -v
           python -m unittest discover -s tests -p "test_fetch_data_borrowed_sources.py" -v
+          python -m unittest discover -s tests -p "test_spot_raw_parsers.py" -v
           python -m unittest discover -s tests -p "test_taifex_gamma_fallback.py" -v
       - name: Fetch daily data
         timeout-minutes: 18

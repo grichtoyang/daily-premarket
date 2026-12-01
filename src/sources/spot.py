@@ -275,9 +275,10 @@ def build(t0: str) -> dict:
         sources["listed_breadth"] = "twse-proxy"
     if any(lb.get(key) is None for key in _LISTED_BREADTH_KEYS):
         raw = spot_raw.listed_breadth_raw(date8)
+        primary_had_values = any(lb.get(key) is not None for key in _LISTED_BREADTH_KEYS)
         lb, filled = _merge_listed_breadth(lb, raw)
         if filled:
-            primary_source = sources.get("listed_breadth")
+            primary_source = sources.get("listed_breadth") if primary_had_values else None
             fallback_source = "TWSE OpenAPI twtazu_od (日期驗證後逐欄補齊)"
             sources["listed_breadth"] = (
                 f"{primary_source} + {fallback_source}" if primary_source else fallback_source
