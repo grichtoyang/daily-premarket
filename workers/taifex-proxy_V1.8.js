@@ -3983,6 +3983,16 @@ async function retryPendingSnapshotChain(env, date) {
   try {
     pending = JSON.parse(raw);
   } catch (error) {
+    const invalidMarker = {
+      date,
+      status: "manual_review",
+      retry_count: 4,
+      max_retries: 4,
+      next_retry_at: null,
+      updated_at: new Date().toISOString(),
+      last_error: "pending_marker_invalid_json"
+    };
+    await env.SNAPSHOTS.put(pendingKey, JSON.stringify(invalidMarker));
     console.log(JSON.stringify({
       event: "snapshot_pending_invalid",
       date,
@@ -3990,12 +4000,37 @@ async function retryPendingSnapshotChain(env, date) {
     }));
     return;
   }
-  if (pending.date !== date || pending.status !== "pending") return;
-  if (pending.retry_count >= 4) return;
+
+  const retryCountValue = Number(pending.retry_count);
+  const dueAt = Date.parse(pending.next_retry_at || "");
+  if (pending.date !== date || pending.status !== "pending") {
+    console.log(JSON.stringify({
+      event: "snapshot_pending_state_skipped",
+      date,
+      marker_date: pending.date || null,
+      status: pending.status || null
+    }));
+    return;
+  }
+  if (!Number.isInteger(retryCountValue) || retryCountValue < 0 ||
+      retryCountValue >= 4 || !Number.isFinite(dueAt)) {
+    pending.status = "manual_review";
+    pending.retry_count = 4;
+    pending.next_retry_at = null;
+    pending.updated_at = new Date().toISOString();
+    pending.last_error = "pending_marker_state_invalid_or_exhausted";
+    await env.SNAPSHOTS.put(pendingKey, JSON.stringify(pending));
+    console.log(JSON.stringify({
+      event: "snapshot_pending_state_invalid",
+      date,
+      retry_count: pending.retry_count,
+      next_retry_at: pending.next_retry_at
+    }));
+    return;
+  }
 
   const now = Date.now();
-  const dueAt = Date.parse(pending.next_retry_at || "");
-  if (Number.isFinite(dueAt) && now + 5 * 60 * 1000 < dueAt) {
+  if (now + 5 * 60 * 1000 < dueAt) {
     console.log(JSON.stringify({
       event: "snapshot_pending_not_due",
       date,
@@ -4032,9 +4067,18 @@ async function retryPendingSnapshotChain(env, date) {
     return;
   }
 
-  if (bundle.collection_status === "complete" || bundle.coverage?.complete === true) {
+  const bundleAlreadyHasChainAndWalls =
+    Array.isArray(bundle.data?.chain) &&
+    bundle.data.chain.length > 0 &&
+    bundle.data.walls &&
+    typeof bundle.data.walls === "object";
+  if (bundleAlreadyHasChainAndWalls) {
     await env.SNAPSHOTS.delete(pendingKey);
-    console.log(JSON.stringify({ event: "snapshot_pending_already_complete", date }));
+    console.log(JSON.stringify({
+      event: "snapshot_pending_chain_already_present",
+      date,
+      collection_status: bundle.collection_status || "unknown"
+    }));
     return;
   }
 
