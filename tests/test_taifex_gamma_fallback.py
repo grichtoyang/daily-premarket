@@ -21,7 +21,13 @@ class GammaFallbackAvailabilityTests(unittest.TestCase):
 
         with patch("src.sources.taifex.ThreadPoolExecutor") as executor:
             pool = executor.return_value.__enter__.return_value
-            pool.submit.side_effect = lambda fn, ep, day: Mock(result=fn(ep, day))
+
+            def fake_submit(fn, ep, day):
+                future = Mock()
+                future.result.return_value = fn(ep, day)
+                return future
+
+            pool.submit.side_effect = fake_submit
             result = _fetch_initial_batch(fetch, "2026-11-30")
 
         self.assertEqual(executor.call_args.kwargs["max_workers"], 4)
