@@ -667,21 +667,17 @@ function parseRows(html) {
 
 
 function parseOptionsTop10WebRows(html, requestedMonth = null) {
-  const date = pageDataDate(html) ||
-    ((String(html).match(/\\b(20\\d{2})\\/(\\d{1,2})\\/(\\d{1,2})\\b/) || [])
-      .slice(1).length === 3
-      ? (() => {
-          const m = String(html).match(/\\b(20\\d{2})\\/(\\d{1,2})\\/(\\d{1,2})\\b/);
-          return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
-        })()
-      : null);
+  const dateMatch = String(html).match(/\\b(20\\d{2})\\/(\\d{1,2})\\/(\\d{1,2})\\b/);
+  const date = pageDataDate(html) || (dateMatch
+    ? `${dateMatch[1]}-${dateMatch[2].padStart(2, "0")}-${dateMatch[3].padStart(2, "0")}`
+    : null);
   const rows = parseRows(html);
   let product = null;
   let callPut = null;
   const candidates = [];
 
   const numeric = value => {
-    const match = String(value ?? "").replace(/,/g, "").match(/-?\\d+(?:\\.\\d+)?/);
+    const match = String(value ?? "").replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
     if (!match) return null;
     const valueNumber = Number(match[0]);
     return Number.isFinite(valueNumber) ? valueNumber : null;
@@ -689,7 +685,7 @@ function parseOptionsTop10WebRows(html, requestedMonth = null) {
 
   for (const row of rows) {
     const firstCell = String(row[0] ?? "").trim();
-    if (firstCell && !/^20\\d{2}$/.test(firstCell) &&
+    if (firstCell && !/^20\d{2}$/.test(firstCell) &&
         !/^(0?[1-9]|1[0-2])$/.test(firstCell)) {
       if (/臺指/.test(firstCell)) product = "TXO";
       else product = null;
@@ -704,7 +700,7 @@ function parseOptionsTop10WebRows(html, requestedMonth = null) {
     for (let i = 0; i < row.length - 1; i++) {
       const year = String(row[i] ?? "").trim();
       const monthText = String(row[i + 1] ?? "").trim();
-      if (/^20\\d{2}$/.test(year) && /^(0?[1-9]|1[0-2])$/.test(monthText)) {
+      if (/^20\d{2}$/.test(year) && /^(0?[1-9]|1[0-2])$/.test(monthText)) {
         month = year + monthText.padStart(2, "0");
         dataStart = i + 2;
         break;
@@ -712,7 +708,7 @@ function parseOptionsTop10WebRows(html, requestedMonth = null) {
     }
     if (!month) {
       for (let i = 0; i < row.length; i++) {
-        const match = String(row[i] ?? "").trim().match(/^(20\\d{2})\\s+(0?[1-9]|1[0-2])$/);
+        const match = String(row[i] ?? "").trim().match(/^(20\d{2})\s+(0?[1-9]|1[0-2])$/);
         if (match) {
           month = match[1] + match[2].padStart(2, "0");
           dataStart = i + 1;
