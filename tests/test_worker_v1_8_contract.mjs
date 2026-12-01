@@ -299,4 +299,54 @@ try {
   console.log = originalConsoleLog;
 }
 
+
+assert.match(source, /function parseOptionsTop10WebRows/);
+assert.match(source, /fetchOptionsTop10Rows\(requestedMonth, requestedDate\)/);
+assert.match(source, /bundle\.diagnostics\.top10opt/);
+assert.match(source, /key === "top10opt"/);
+
+const optionsTop10Html = `
+<div>日期：2026/11/30</div>
+<table>
+<tr><td>臺指</td><td>買權</td><td>週契約</td><td>100</td><td>50%</td><td>200</td><td>60%</td><td>300</td><td>70%</td><td>400</td><td>80%</td><td>500</td></tr>
+<tr><td>2026</td><td>12</td><td>110</td><td>51%</td><td>2100</td><td>61%</td><td>310</td><td>71%</td><td>1900</td><td>81%</td><td>510</td></tr>
+<tr><td>所有</td><td>契約</td><td>120</td><td>52%</td><td>220</td><td>62%</td><td>320</td><td>72%</td><td>420</td><td>82%</td><td>520</td></tr>
+<tr><td>臺指</td><td>賣權</td><td>週契約</td><td>100</td><td>50%</td><td>200</td><td>60%</td><td>300</td><td>70%</td><td>400</td><td>80%</td><td>500</td></tr>
+<tr><td>2026</td><td>12</td><td>110</td><td>51%</td><td>1700</td><td>61%</td><td>310</td><td>71%</td><td>2300</td><td>81%</td><td>510</td></tr>
+</table>`;
+
+const optionsModuleUrl = "data:text/javascript;base64," +
+  Buffer.from(source, "utf8").toString("base64");
+const optionsWorker = (await import(optionsModuleUrl)).default;
+const originalOptionsFetch = globalThis.fetch;
+globalThis.fetch = async url => {
+  if (String(url).includes("/OpenInterestOfLargeTradersOptions")) {
+    return new Response("", {
+      status: 200, headers: { "content-type": "application/json" }
+    });
+  }
+  if (String(url).includes("/cht/3/largeTraderOptQryTbl")) {
+    return new Response(optionsTop10Html, {
+      status: 200, headers: { "content-type": "text/html" }
+    });
+  }
+  throw new Error("unexpected upstream request: " + String(url));
+};
+try {
+  const response = await optionsWorker.fetch(
+    new Request("https://worker.test/options-top10?date=2026-11-30&type=call&month=202612"),
+    {}
+  );
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.source, "taifex_html_table");
+  assert.equal(body.date, "2026-11-30");
+  assert.equal(body.data.buy, 2100);
+  assert.equal(body.data.sell, 1900);
+  assert.equal(body.data.net, 200);
+} finally {
+  globalThis.fetch = originalOptionsFetch;
+}
+
 console.log("PASS: V1.8 institutional timeout/fallback/date/completeness scheduled/KV success and failure integration");
