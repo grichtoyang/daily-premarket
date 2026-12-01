@@ -66,18 +66,30 @@ def _get(path: str, timeout: int = 60):
                                 except UnicodeDecodeError:
                                     csv_text = bytes(raw_body).decode("big5")
                             else:
-                                csv_text = str(r.text).lstrip("\\ufeff")
+                                csv_text = str(r.text).lstrip("\ufeff")
                             reader = csv.DictReader(io.StringIO(csv_text))
-                            csv_rows = [
-                                {
-                                    str(key).strip().lstrip("\\ufeff"): (
-                                        value.strip() if isinstance(value, str) else value
-                                    )
-                                    for key, value in row.items()
-                                    if key is not None
-                                }
-                                for row in reader
-                            ]
+                            aliases = {
+                                "日期": "Date",
+                                "契約": "Contract",
+                                "交易人類別": "TypeOfTraders",
+                                "到期月份(週別)": "SettlementMonth",
+                                "前十大交易人買方數量": "Top10Buy",
+                                "前十大交易人賣方數量": "Top10Sell",
+                            }
+                            csv_rows = []
+                            for row in reader:
+                                normalized = {}
+                                for key, value in row.items():
+                                    if key is None:
+                                        continue
+                                    header = str(key).strip().lstrip("\ufeff")
+                                    cell = value.strip() if isinstance(value, str) else value
+                                    normalized[header] = cell
+                                    alias = aliases.get(header)
+                                    if alias:
+                                        normalized[alias] = cell
+                                if any(value not in (None, "") for value in normalized.values()):
+                                    csv_rows.append(normalized)
                             csv_rows = [
                                 row for row in csv_rows
                                 if any(value not in (None, "") for value in row.values())
