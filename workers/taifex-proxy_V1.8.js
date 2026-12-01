@@ -6796,6 +6796,17 @@ export default {
             error: `TAIFEX futures Top10 date ${picked.date || "unknown"} != requested ${requestedDate}`
           }, 502);
         }
+        if (requestedMonth && picked.month !== requestedMonth) {
+          return json({
+            ok: false,
+            source: "TAIFEX",
+            dataset: "futures_top10",
+            market: "TX",
+            requested_month: requestedMonth,
+            actual_month: picked.month || null,
+            error: `TAIFEX futures Top10 month ${picked.month || "unknown"} != requested ${requestedMonth}`
+          }, 502);
+        }
         if (!picked.row) {
           return json({
             ok: false,
