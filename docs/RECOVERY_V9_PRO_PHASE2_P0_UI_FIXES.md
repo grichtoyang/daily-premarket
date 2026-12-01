@@ -1727,7 +1727,7 @@ Commits：
 
 | 項目 | 狀態 | 證據／限制 |
 |---|---|---|
-| Worker JavaScript syntax | PASS | 對分支最新 Worker source 做 syntax-only compilation |
+| Worker JavaScript syntax | PASS | 以 V8 `new Function` 對分支 Worker source 做 syntax-only compilation |
 | Worker Parser／Coverage 邏輯 | PASS | 執行 source-extracted harness：法人完整／缺值拒絕、Chain／Walls fixture、coverage complete |
 | Python regression tests | NOT TESTED | 本環境未執行 Python test runner |
 | Worker HTTP／API contract tests | NOT TESTED | 未執行 TAIFEX live requests 或完整 Worker request harness |
@@ -1738,3 +1738,8 @@ Commits：
 #### 部署判定
 
 **目前仍不可宣稱已完成部署驗收，亦不建議直接部署。** Worker syntax 與部分 parser/coverage harness 已通過，但 Python regression tests、Worker HTTP/contract tests 及正式 Cloudflare KV 併發情境仍未測。KV 最終讀寫間仍有無法由一般 KV get/put 消除的競態窗口；若要求嚴格原子互斥，需另行批准 Durable Object 等基礎設施方案。本批只有單一模型自我複核，並非獨立多模型審核。
+
+
+- 本輪 Worker 程式碼最後修改 commit（文件更新前）：`4a244a90cdb2139aea5b69337ba9b1b68b848f8a`；Worker blob：`a552c043a6460d2b7a70e499e7bcaf77b890090e`。
+- Python CSV／Proxy blob：`51a3146d4c4a4dbfcbfd6e6206440cbdfd995501`；Regression test blob：`f91644a4ae0e1d32c6be4dcc347b0a0066af075f`。
+- Worker source syntax 與抽取 parser／coverage harness 已在 V8 執行；Python unittest 仍未執行。這不是完整測試 PASS，也不是 Cloudflare 部署驗收。
