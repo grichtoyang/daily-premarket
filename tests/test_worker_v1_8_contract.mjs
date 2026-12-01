@@ -102,9 +102,20 @@ assert.equal(fallbackBlankField.found, false);
 
 
 // Integration-level Worker.fetch tests with mocked upstream responses.
-function makeWorker(mockFetch) {
-  const executable = source.replace("export default {", "const __worker = {");
-  return new Function("fetch", executable + "\nreturn __worker;")(mockFetch);
+const originalFetch = globalThis.fetch;
+async function callInstitutional(mockFetch) {
+  globalThis.fetch = mockFetch;
+  try {
+    const moduleUrl = "data:text/javascript;base64," +
+      Buffer.from(source, "utf8").toString("base64");
+    const imported = await import(moduleUrl);
+    const response = await imported.default.fetch(
+      new Request("https://worker.test/futures-institutional"), {}
+    );
+    return { status: response.status, body: await response.json() };
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 }
 function institutionalApiRows(date = "20261127", names = ["外資", "投信", "自營商"]) {
   return names.map(Item => ({
@@ -114,13 +125,7 @@ function institutionalApiRows(date = "20261127", names = ["外資", "投信", "�
     "TradingVolume(Net)": 5, "TradingValue(Net)(Thousands)": 6
   }));
 }
-async function callInstitutional(mockFetch) {
-  const worker = makeWorker(mockFetch);
-  const response = await worker.fetch(
-    new Request("https://worker.test/futures-institutional"), {}
-  );
-  return { status: response.status, body: await response.json() };
-}
+
 const openApiPath = "MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate";
 
 let primaryCalls = 0, fallbackCalls = 0, primarySignal = null;
