@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from src.sources.taifex import (
-    BASE, DATE_EPS, TXO_CHAIN_EPS, BUILD_INITIAL_EPS, _LAST_FETCH_ERRORS, _get, _gamma_status, _chain_rollover,
+    BASE, DATE_EPS, TXO_CHAIN_EPS, BUILD_INITIAL_EPS, _LAST_FETCH_ERRORS, _get, _fetch_initial_batch, _gamma_status, _chain_rollover,
     _sync_gamma_unavailable, _valid_gex_levels, _complete_sum, _complete_ratio, _oi_distribution,
     _gamma_proxy_fallback,
     _gamma_expiry_metadata,
@@ -11,6 +11,25 @@ from src.sources.taifex import (
 
 
 class GammaFallbackAvailabilityTests(unittest.TestCase):
+
+    def test_initial_batch_fetches_in_parallel_with_bounded_worker_pool(self):
+        from threading import Barrier, current_thread
+
+        barrier = Barrier(4)
+        seen_threads = set()
+
+        def fetch(ep, day):
+            self.assertEqual(day, "2026-11-30")
+            seen_threads.add(current_thread().name)
+            barrier.wait(timeout=3)
+            return {"endpoint": ep, "date": day}
+
+        result = _fetch_initial_batch(fetch, "2026-11-30")
+        self.assertEqual(set(result), set(BUILD_INITIAL_EPS))
+        self.assertTrue(all(result[ep]["endpoint"] == ep for ep in BUILD_INITIAL_EPS))
+        self.assertGreaterEqual(len(seen_threads), 4)
+        self.assertTrue(all(name.startswith("taifex-initial") for name in seen_threads))
+
     def test_build_initial_fetch_excludes_unused_legacy_market_structure_endpoint(self):
         self.assertNotIn("options-market-structure", BUILD_INITIAL_EPS)
         self.assertIn("options-gamma-levels", DATE_EPS)

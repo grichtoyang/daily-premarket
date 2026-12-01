@@ -124,7 +124,7 @@ class BorrowedShortParserTests(unittest.TestCase):
     def test_tpex_s47_aggregates_only_valid_complete_stock_rows(self):
         fields = [
             "股票代號", "前日餘額", "當日賣出", "當日還券",
-            "當日調整數額", "當日餘額",
+            "借券賣出當日調整", "當日餘額",
         ]
         payload = {
             "date": "2026/11/30",

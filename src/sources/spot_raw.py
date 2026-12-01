@@ -557,7 +557,7 @@ def tpex_sbl(roc: str, timeout: int = SBL_SOURCE_TIMEOUT) -> dict:
     prev_idx, bal_idx = _borrowed_short_field_pair(fields)
     sell_idx = next((normalized[k] for k in ("當日賣出", "借券賣出當日賣出") if k in normalized), None)
     return_idx = next((normalized[k] for k in ("當日還券", "借券賣出當日還券") if k in normalized), None)
-    adjust_idx = next((normalized[k] for k in ("當日調整數額", "當日調整", "借券賣出當日調整數額") if k in normalized), None)
+    adjust_idx = next((normalized[k] for k in ("當日調整數額", "當日調整", "借券賣出當日調整", "借券賣出當日調整數額") if k in normalized), None)
     if symbol_idx is None or prev_idx is None or bal_idx is None or sell_idx is None or return_idx is None or adjust_idx is None:
         print(f"[WARN] TPEX margin_sbl required S47 fields absent: fields={fields!r}")
         return out

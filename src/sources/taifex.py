@@ -14,6 +14,7 @@ https://taifex.grichtoyang.workers.dev/
 純數據整理，不做分析判斷。
 """
 from __future__ import annotations
+from concurrent.futures import ThreadPoolExecutor
 import sys
 from datetime import datetime
 import requests
@@ -219,6 +220,21 @@ def _memoized_build_fetch(fetch):
         return result
 
     return _cached
+
+
+
+def _fetch_initial_batch(fetch, t0: str) -> dict:
+    """Fetch independent TAIFEX endpoints concurrently with a bounded worker pool."""
+    endpoints = BUILD_INITIAL_EPS
+    if len(endpoints) <= 1:
+        return {ep: fetch(ep, t0) for ep in endpoints}
+    with ThreadPoolExecutor(
+        max_workers=min(4, len(endpoints)),
+        thread_name_prefix="taifex-initial",
+    ) as pool:
+        futures = {ep: pool.submit(fetch, ep, t0) for ep in endpoints}
+        # Preserve the stable endpoint-keyed result shape used by build().
+        return {ep: futures[ep].result() for ep in endpoints}
 
 
 def _sync_gamma_unavailable(unavailable: list[str], wall, flip) -> list[str]:
@@ -939,7 +955,7 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     if _content != t0:
         notes.append(f"無日期端點為最新盤勢快照 (判定資料日期 {_content}，非 T0 {t0})，"
                      "適用：日盤價／法人交易／夜盤／選擇權法人；T0 相符時不另標註")
-    P = {ep: _fetch(ep, t0) for ep in BUILD_INITIAL_EPS}
+    P = _fetch_initial_batch(_fetch, t0)
     _inst_payload = P.get("futures-institutional")
     if _inst_payload is not None:
         _inst_valid, _inst_reason = _valid_futures_institutional_payload(_inst_payload, t0)
