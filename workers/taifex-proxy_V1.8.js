@@ -4463,7 +4463,7 @@ export default {
         ok: true,
         service: "taifex-proxy",
         taifex: true,
-        version: "V1.8 — TXO parse-aware OpenAPI fallback (additive)"
+        version: "V1.8 — Repo baseline with same-day snapshot recovery"
       });
     }
 
