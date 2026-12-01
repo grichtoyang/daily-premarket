@@ -784,18 +784,29 @@ async function fetchOptionsTop10Rows(requestedMonth = null, requestedDate = null
   const datedRows = selectedDate
     ? apiRows.filter(row => apiDateISO(row.Date || row.date) === selectedDate)
     : [];
-  const apiMonthRows = requestedMonth
-    ? datedRows.filter(row => String(row.SettlementMonth) === String(requestedMonth))
-    : datedRows;
+  const usableSideRows = side => datedRows.filter(row =>
+    row.CallPut === side &&
+    nullableNumber(row.Top10Buy) !== null &&
+    nullableNumber(row.Top10Sell) !== null
+  );
+  const callMonths = new Set(usableSideRows("買權").map(row => String(row.SettlementMonth)));
+  const putMonths = new Set(usableSideRows("賣權").map(row => String(row.SettlementMonth)));
+  const commonMonths = [...callMonths].filter(month => putMonths.has(month)).sort();
+  const selectedMonth = requestedMonth
+    ? (commonMonths.includes(String(requestedMonth)) ? String(requestedMonth) : null)
+    : (commonMonths[commonMonths.length - 1] || null);
+  const apiMonthRows = selectedMonth
+    ? datedRows.filter(row => String(row.SettlementMonth) === selectedMonth)
+    : [];
   const apiHasBothSides = ["買權", "賣權"].every(side =>
     apiMonthRows.some(row => row.CallPut === side &&
       nullableNumber(row.Top10Buy) !== null &&
       nullableNumber(row.Top10Sell) !== null)
   );
-  if (api.found && selectedDate && apiHasBothSides) {
+  if (api.found && selectedDate && selectedMonth && apiHasBothSides) {
     return {
       found: true,
-      rows: datedRows,
+      rows: apiMonthRows,
       date: selectedDate,
       source_format: api.source_format || "json",
       source: "openapi",
