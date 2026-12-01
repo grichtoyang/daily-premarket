@@ -11,6 +11,21 @@
 
 正式網址：`https://taifex.grichtoyang.workers.dev`
 
+> **重要：正式程式碼與 Repo 檔案尚未完成逐檔同步。** 使用者提供的 Cloudflare 正式 V1.8 程式碼副本為 Library 檔案 `貼上的文字 (1)(5).txt`（讀取索引共 7,009 行）；Repo 的 `workers/taifex-proxy_V1.8.js` 是另一份不同內容的版本。已確認兩者在 `fetchTAIFEX`、`institutionalEndpoint`、OI history 及 options-day-call-put 路由有實質差異。**不得把 Repo Worker 全檔直接貼入 Cloudflare，也不得宣稱以下 Worker 修正已經部署。** Repo Worker 的本輪修改僅屬維護草稿；必須先以正式部署副本為基準完成差異合併、程式檢查及使用者核准。
+
+## 1.1 2026-12-01 維護差異（尚未部署）
+
+本輪依 2026-11-30 T0 / 2026-12-01 daily-data 報告與程式靜態審查，已在 Repo 建立下列維護修改：
+
+- `/futures-institutional`：加入指定日期查詢及回傳日期一致性驗證。
+- `/options-day-call-put`：加入指定日期查詢；資料日期不符或 Call/Put 不完整時回傳 unavailable。
+- `/futures-institutional-oi-history`：保留舊版預設 6 日相容性，新增 `days=2`；Python builder 僅要求 T0 與 T-1，且驗證每筆實際日期。
+- Python builder 優先重用 history 的 T0 OI，避免再獨立抓一次相同 T0 資料；history 缺少已驗證 T0 時才回退單日端點。
+- Worker 一般 TAIFEX GET 與 OpenAPI GET 加入明確 timeout。
+- Python 官方選擇權前十大端點新增 CSV／BOM／UTF-8、Big5 解析及日期正規化。
+
+**上述修改尚未完成正式 Worker 原始碼合併、測試及 Cloudflare 部署。** 在正式部署副本未合併前，Worker 修正狀態為 BLOCKED；Python 與 Worker 必須作為相容的一組版本驗收，不可只部署其中一側。
+
 V1.8 現行功能基準：
 - Compact endpoint 設定 75 秒共用 deadline。
 - TXO Chain 仍保留 V1.6 的 25 秒內部 deadline。
