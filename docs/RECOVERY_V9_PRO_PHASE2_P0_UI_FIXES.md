@@ -1689,3 +1689,10 @@ Commits：
 - `0be888ac4dd0918171ba37fc4112e19d5943c4fa`：每日 Cron 與受控手動寫入均保護既有 Chain／walls，避免新的 partial bundle 覆蓋先前有效 Chain。
 - `aee826fc26d5b3579147be10bfee154f1366f013`：手動寫入因資料回退保護而略過時回傳 HTTP 409／`ok:false`，避免回報假成功。
 - `4cbf748e03d82e2d860cbefa14164ddfac639284`：部署文件同步記錄上述保護與 HTTP 409 行為。
+
+### 2026-12-01 最新 Repo HEAD／驗收邊界
+
+- Branch head：`7f6099240c2cf02270e15392ce015c30f46a7a91`（相較本階段基準 `19d2b35d0a3b7820d87e1ec5e1e25ff2f9ddc06d`，ahead 17、behind 0）。
+- Worker 檔案最新 blob：`7b7b3049f4a5b2edb387641557d311eeb7c1cd44`；DEPLOY 文件最新 blob：`c6172bf7670c7abdf683b4023b0e124fc2871b1d`。
+- 手動 `/snapshots/write-now` 若將覆蓋既有 complete bundle 或既有 Chain／walls，現在跳過寫入並回傳 HTTP 409／`ok:false`；不再回報假成功。
+- **仍未測試**：Node syntax／Worker contract、Python regression tests、KV 模擬與 Cron 事件分流。未完成測試前不可部署為正式版本。
