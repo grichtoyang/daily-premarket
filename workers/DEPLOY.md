@@ -90,7 +90,7 @@ curl -i https://taifex.grichtoyang.workers.dev/health
 - HTTP 200
 - `ok: true`
 - `service: "taifex-proxy"`
-- `version` 應回報 `V1.8 — validated Chain snapshots with automatic recovery`。
+- `version` 應回報 `V1.8 — TXO parse-aware OpenAPI fallback (additive)`。
 
 若 `version` 未回報 V1.8，表示尚未部署正確版本；停止後續驗收並評估回滾。
 
