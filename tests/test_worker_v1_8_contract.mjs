@@ -239,9 +239,12 @@ assert.ok(
 );
 
 
-// KV write rejection must remain attached to ctx.waitUntil so the runtime can observe it.
+// KV write rejection must be logged with date/key and remain visible to the runtime.
 const kvFailurePromises = [];
+const kvFailureLogs = [];
+const originalConsoleLog = console.log;
 globalThis.fetch = async () => { throw new Error("simulated upstream unavailable"); };
+console.log = (...args) => kvFailureLogs.push(args.join(" "));
 try {
   await scheduledWorker.scheduled(
     {},
@@ -263,9 +266,17 @@ try {
     Promise.all(kvFailurePromises),
     /simulated KV write failure/
   );
+  const kvFailureEvent = kvFailureLogs
+    .map(line => { try { return JSON.parse(line); } catch { return null; } })
+    .find(event => event?.event === "snapshot_kv_write_failed");
+  assert.ok(kvFailureEvent, "KV write failure must emit a structured diagnostic");
+  assert.match(kvFailureEvent.date, /^\\d{4}-\\d{2}-\\d{2}$/);
+  assert.match(kvFailureEvent.key, /^snapshot:\\d{4}-\\d{2}-\\d{2}$/);
+  assert.equal(kvFailureEvent.error, "simulated KV write failure");
 } finally {
   globalThis.fetch = scheduledOriginalFetch;
   globalThis.setTimeout = scheduledOriginalSetTimeout;
+  console.log = originalConsoleLog;
 }
 
 console.log("PASS: V1.8 institutional timeout/fallback/date/completeness scheduled/KV success and failure integration");
