@@ -3854,6 +3854,254 @@ async function institutionalEndpoint(
    V1.4 module-level snapshot collector (used by scheduled + endpoints).
 ========================= */
 
+function validateSnapshotChain(rows) {
+  const data = Array.isArray(rows) ? rows : [];
+  const calls = data.filter(row => row && row.type === "call");
+  const puts = data.filter(row => row && row.type === "put");
+  const keys = new Set();
+  const expiryGroups = new Map();
+  let oiPresent = 0;
+
+  for (const row of data) {
+    const month = String(row.contract_month ?? "").trim();
+    const expiry = isoCompactDate(row.contract_expiry_date);
+    const strike = nullableNumber(row.strike);
+    const type = row.type;
+    if (!month || !expiry || strike === null || !["call", "put"].includes(type)) {
+      continue;
+    }
+    const key = `${month}|${expiry}|${type}|${strike}`;
+    keys.add(key);
+    const expiryKey = `${month}|${expiry}`;
+    if (!expiryGroups.has(expiryKey)) {
+      expiryGroups.set(expiryKey, { call: new Set(), put: new Set() });
+    }
+    expiryGroups.get(expiryKey)[type].add(strike);
+    if (nullableNumber(row.open_interest) !== null) oiPresent++;
+  }
+
+  const duplicateCount = data.length - keys.size;
+  const mismatchedExpiries = [];
+  for (const [expiry, sides] of expiryGroups.entries()) {
+    if (sides.call.size !== sides.put.size ||
+        [...sides.call].some(strike => !sides.put.has(strike))) {
+      mismatchedExpiries.push(expiry);
+    }
+  }
+  const oiCoverage = data.length ? oiPresent / data.length : 0;
+  const checks = {
+    row_count: data.length,
+    call_count: calls.length,
+    put_count: puts.length,
+    unique_contracts: keys.size,
+    duplicate_contracts: duplicateCount,
+    expiry_groups: expiryGroups.size,
+    mismatched_expiries: mismatchedExpiries,
+    open_interest_coverage: oiCoverage
+  };
+  const found =
+    data.length >= 100 &&
+    calls.length >= 30 &&
+    puts.length >= 30 &&
+    duplicateCount === 0 &&
+    expiryGroups.size > 0 &&
+    mismatchedExpiries.length === 0 &&
+    oiCoverage >= 0.95;
+
+  return {
+    found,
+    checks,
+    reason: found ? null : "Snapshot Chain failed minimum row, side, uniqueness, expiry-pair, or OI coverage validation"
+  };
+}
+
+function updateSnapshotBundleCoverage(bundle) {
+  const expectedDatasets = [
+    "top10fut",
+    "top10opt",
+    "chain",
+    "fut_trade_day",
+    "fut_trade_night",
+    "opt_pos_day",
+    "walls"
+  ];
+  const availableDatasets = expectedDatasets.filter((key) => {
+    const value = bundle.data[key];
+    if (key === "top10opt") {
+      return Array.isArray(value) &&
+        ["買權", "賣權"].every(side => value.some(row =>
+          row && row.Contract === "TXO" &&
+          String(row.TypeOfTraders) === "0" &&
+          row.CallPut === side &&
+          nullableNumber(row.Top10Buy) !== null &&
+          nullableNumber(row.Top10Sell) !== null &&
+          apiDateISO(row.Date) !== null
+        ));
+    }
+    if (Array.isArray(value)) return value.length > 0;
+    return value !== null && typeof value === "object";
+  });
+  const missingDatasets = expectedDatasets.filter(
+    key => !availableDatasets.includes(key)
+  );
+  bundle.coverage = {
+    expected: expectedDatasets,
+    available: availableDatasets,
+    missing: missingDatasets,
+    complete: missingDatasets.length === 0
+  };
+  bundle.collection_status = bundle.coverage.complete ? "complete" : "partial";
+  return bundle.coverage;
+}
+
+async function createSnapshotPending(env, date, reason) {
+  const now = Date.now();
+  const pending = {
+    date,
+    status: "pending",
+    retry_count: 0,
+    max_retries: 4,
+    next_retry_at: new Date(now + 30 * 60 * 1000).toISOString(),
+    created_at: new Date(now).toISOString(),
+    updated_at: new Date(now).toISOString(),
+    last_error: reason || "Snapshot Chain unavailable"
+  };
+  await env.SNAPSHOTS.put(`snapshot-pending:${date}`, JSON.stringify(pending));
+  return pending;
+}
+
+async function retryPendingSnapshotChain(env, date) {
+  const pendingKey = `snapshot-pending:${date}`;
+  const snapshotKey = `snapshot:${date}`;
+  const raw = await env.SNAPSHOTS.get(pendingKey);
+  if (!raw) {
+    console.log(JSON.stringify({ event: "snapshot_pending_none", date }));
+    return;
+  }
+
+  let pending;
+  try {
+    pending = JSON.parse(raw);
+  } catch (error) {
+    console.log(JSON.stringify({
+      event: "snapshot_pending_invalid",
+      date,
+      error: error?.message || String(error)
+    }));
+    return;
+  }
+  if (pending.date !== date || pending.status !== "pending") return;
+  if (pending.retry_count >= 4) return;
+
+  const now = Date.now();
+  const dueAt = Date.parse(pending.next_retry_at || "");
+  if (Number.isFinite(dueAt) && now + 5 * 60 * 1000 < dueAt) {
+    console.log(JSON.stringify({
+      event: "snapshot_pending_not_due",
+      date,
+      next_retry_at: pending.next_retry_at
+    }));
+    return;
+  }
+
+  const snapshotRaw = await env.SNAPSHOTS.get(snapshotKey);
+  if (!snapshotRaw) {
+    pending.status = "manual_review";
+    pending.last_error = "snapshot_bundle_missing";
+    pending.next_retry_at = null;
+    pending.updated_at = new Date(now).toISOString();
+    await env.SNAPSHOTS.put(pendingKey, JSON.stringify(pending));
+    console.log(JSON.stringify({ event: "snapshot_pending_bundle_missing", date }));
+    return;
+  }
+
+  let bundle;
+  try {
+    bundle = JSON.parse(snapshotRaw);
+  } catch (error) {
+    pending.status = "manual_review";
+    pending.last_error = "snapshot_bundle_invalid";
+    pending.next_retry_at = null;
+    pending.updated_at = new Date(now).toISOString();
+    await env.SNAPSHOTS.put(pendingKey, JSON.stringify(pending));
+    console.log(JSON.stringify({
+      event: "snapshot_pending_bundle_invalid",
+      date,
+      error: error?.message || String(error)
+    }));
+    return;
+  }
+
+  if (bundle.collection_status === "complete" || bundle.coverage?.complete === true) {
+    await env.SNAPSHOTS.delete(pendingKey);
+    console.log(JSON.stringify({ event: "snapshot_pending_already_complete", date }));
+    return;
+  }
+
+  let chain = { found: false, reason: "Chain retry did not run" };
+  try {
+    chain = await fetchTXOChainForDate(date.replace(/-/g, "/"));
+    const validation = validateSnapshotChain(chain.rows);
+    chain.validation = validation;
+    if (!chain.found || !validation.found) {
+      chain.found = false;
+      chain.reason = validation.reason || chain.reason;
+    }
+  } catch (error) {
+    chain = { found: false, reason: error?.message || String(error) };
+  }
+
+  if (chain.found) {
+    bundle.data = bundle.data || {};
+    bundle.data.chain = chain.rows;
+    const levels = calculateTXOKeyLevels(chain.rows, date);
+    if (levels.found) {
+      bundle.data.walls = {
+        call_wall: levels.call_wall,
+        put_wall: levels.put_wall,
+        max_pain: levels.max_pain,
+        primary_expiry: levels.primary_expiry
+      };
+    }
+    bundle.chain_recovered_at = new Date().toISOString();
+    bundle.chain_recovery_validation = chain.validation?.checks || null;
+    updateSnapshotBundleCoverage(bundle);
+    await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
+    await env.SNAPSHOTS.delete(pendingKey);
+    console.log(JSON.stringify({
+      event: "snapshot_pending_recovered",
+      date,
+      collection_status: bundle.collection_status,
+      coverage: bundle.coverage,
+      validation: chain.validation?.checks || null
+    }));
+    return;
+  }
+
+  const retryCount = Number(pending.retry_count || 0) + 1;
+  pending.retry_count = retryCount;
+  pending.last_error = chain.reason || "Chain retry failed";
+  pending.updated_at = new Date().toISOString();
+  if (retryCount >= 4) {
+    pending.status = "exhausted";
+    pending.next_retry_at = null;
+  } else {
+    const waitMinutes = [30, 60, 60][retryCount - 1];
+    pending.next_retry_at = new Date(Date.now() + waitMinutes * 60 * 1000).toISOString();
+  }
+  await env.SNAPSHOTS.put(pendingKey, JSON.stringify(pending));
+  console.log(JSON.stringify({
+    event: "snapshot_pending_retry_failed",
+    date,
+    retry_count: retryCount,
+    max_retries: 4,
+    status: pending.status,
+    next_retry_at: pending.next_retry_at,
+    error: pending.last_error,
+    validation: chain.validation?.checks || null
+  }));
+}
+
 async function collectSnapshotBundle(taipeiISO, taifexSlash) {
   const bundle = {
     version: "1.4",
@@ -4015,43 +4263,7 @@ async function collectSnapshotBundle(taipeiISO, taifexSlash) {
     }
   } catch (_) { /* keep partial bundle */ }
 
-  // A persisted/readable bundle is not necessarily a complete collection.
-  // Keep coverage explicit so consumers and operators can distinguish the two.
-  const expectedDatasets = [
-    "top10fut",
-    "top10opt",
-    "chain",
-    "fut_trade_day",
-    "fut_trade_night",
-    "opt_pos_day",
-    "walls"
-  ];
-  const availableDatasets = expectedDatasets.filter((key) => {
-    const value = bundle.data[key];
-    if (key === "top10opt") {
-      return Array.isArray(value) &&
-        ["買權", "賣權"].every(side => value.some(row =>
-          row && row.Contract === "TXO" &&
-          String(row.TypeOfTraders) === "0" &&
-          row.CallPut === side &&
-          nullableNumber(row.Top10Buy) !== null &&
-          nullableNumber(row.Top10Sell) !== null &&
-          apiDateISO(row.Date) !== null
-        ));
-    }
-    if (Array.isArray(value)) return value.length > 0;
-    return value !== null && typeof value === "object";
-  });
-  const missingDatasets = expectedDatasets.filter(
-    (key) => !availableDatasets.includes(key)
-  );
-  bundle.coverage = {
-    expected: expectedDatasets,
-    available: availableDatasets,
-    missing: missingDatasets,
-    complete: missingDatasets.length === 0
-  };
-  bundle.collection_status = bundle.coverage.complete ? "complete" : "partial";
+  updateSnapshotBundleCoverage(bundle);
 
   return bundle;
 }
