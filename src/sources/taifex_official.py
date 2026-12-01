@@ -33,10 +33,26 @@ def _proxy_top10(kind: str, t0: str, month: str) -> dict | None:
         if not isinstance(j, dict) or j.get("ok") is not True:
             return None
         d = j.get("data") or {}
-        if d.get("buy") is None:
+        actual_date = _iso(j.get("date") or "")
+        expected_date = _iso(t0)
+        if not actual_date or actual_date != expected_date:
+            print(
+                f"[WARN] proxy top10 date mismatch ({kind}): "
+                f"requested={expected_date or t0} actual={actual_date or 'unknown'}"
+            )
             return None
-        return {"date": (j.get("date") or "").replace("-", ""),
-                "buy": d.get("buy"), "sell": d.get("sell"), "net": d.get("net"),
+        if month and str(d.get("month") or "") != str(month):
+            print(
+                f"[WARN] proxy top10 month mismatch ({kind}): "
+                f"requested={month} actual={d.get('month') or 'unknown'}"
+            )
+            return None
+        buy, sell = _num(d.get("buy")), _num(d.get("sell"))
+        if buy is None or sell is None:
+            return None
+        return {"date": actual_date.replace("-", ""),
+                "buy": buy, "sell": sell,
+                "net": _num(d.get("net")) if d.get("net") is not None else buy - sell,
                 "month": d.get("month"), "via": "proxy"}
     except Exception as e:  # noqa: BLE001
         print(f"[INFO] proxy top10 不可用 ({kind})，改官方備援：{e}")
