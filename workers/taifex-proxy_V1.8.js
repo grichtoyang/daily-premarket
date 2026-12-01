@@ -4052,30 +4052,32 @@ async function retryPendingSnapshotChain(env, date) {
   }
 
   if (chain.found) {
-    bundle.data = bundle.data || {};
-    bundle.data.chain = chain.rows;
     const levels = calculateTXOKeyLevels(chain.rows, date);
     if (levels.found) {
+      bundle.data = bundle.data || {};
+      bundle.data.chain = chain.rows;
       bundle.data.walls = {
         call_wall: levels.call_wall,
         put_wall: levels.put_wall,
         max_pain: levels.max_pain,
         primary_expiry: levels.primary_expiry
       };
+      bundle.chain_recovered_at = new Date().toISOString();
+      bundle.chain_recovery_validation = chain.validation?.checks || null;
+      updateSnapshotBundleCoverage(bundle);
+      await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
+      await env.SNAPSHOTS.delete(pendingKey);
+      console.log(JSON.stringify({
+        event: "snapshot_pending_recovered",
+        date,
+        collection_status: bundle.collection_status,
+        coverage: bundle.coverage,
+        validation: chain.validation?.checks || null
+      }));
+      return;
     }
-    bundle.chain_recovered_at = new Date().toISOString();
-    bundle.chain_recovery_validation = chain.validation?.checks || null;
-    updateSnapshotBundleCoverage(bundle);
-    await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
-    await env.SNAPSHOTS.delete(pendingKey);
-    console.log(JSON.stringify({
-      event: "snapshot_pending_recovered",
-      date,
-      collection_status: bundle.collection_status,
-      coverage: bundle.coverage,
-      validation: chain.validation?.checks || null
-    }));
-    return;
+    chain.found = false;
+    chain.reason = "Validated Chain returned no usable key levels";
   }
 
   const retryCount = Number(pending.retry_count || 0) + 1;
@@ -4222,15 +4224,29 @@ async function collectSnapshotBundle(taipeiISO, taifexSlash) {
         await new Promise(r => setTimeout(r, 3000));
       }
     }
+    bundle.diagnostics.chain = {
+      found: Boolean(c.found),
+      attempts: c.found ? undefined : maxAttempts,
+      row_count: Array.isArray(c.rows) ? c.rows.length : 0,
+      reason: c.reason || null,
+      error_code: c.error_code || null,
+      validation: c.validation?.checks || null,
+      upstream: c.diagnostics || null
+    };
     if (c.found) bundle.data.chain = c.rows;
     else console.log(JSON.stringify({
       event: "snapshot_chain_exhausted",
       date: taipeiISO,
       attempts: maxAttempts,
       error_code: c.error_code || null,
-      reason: c.reason || null
+      reason: c.reason || null,
+      validation: c.validation?.checks || null
     }));
   } catch (error) {
+    bundle.diagnostics.chain = {
+      found: false,
+      reason: error?.message || String(error)
+    };
     console.log(JSON.stringify({
       event: "snapshot_chain_collector_error",
       date: taipeiISO,
@@ -4334,7 +4350,12 @@ export default {
         await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(bundle));
       }
 
-      if (bundle.collection_status === "complete" || existingComplete) {
+      const chainNeedsRecovery =
+        !Array.isArray(bundle.data.chain) ||
+        bundle.data.chain.length === 0 ||
+        !bundle.data.walls;
+
+      if (!chainNeedsRecovery || existingComplete) {
         try {
           await env.SNAPSHOTS.delete(pendingKey);
         } catch (error) {
@@ -4359,7 +4380,7 @@ export default {
         coverage: bundle.coverage || null,
         kv_write: shouldWrite ? "written" : "skipped_incomplete_regression",
         previous_status: existingStatus,
-        pending_created: !existingComplete && bundle.collection_status !== "complete"
+        pending_created: !existingComplete && chainNeedsRecovery
       }));
     } catch (error) {
       console.log(JSON.stringify({
