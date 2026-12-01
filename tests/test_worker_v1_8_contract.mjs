@@ -187,4 +187,55 @@ assert.equal(staleFallback.body.date_source, "openapi");
 
 assert.match(source, /sourceDateMatches\s*=\s*key\s*!==\s*"fut_trade_day"\s*\|\|\s*r\.date\s*===\s*taipeiISO/);
 
-console.log("PASS: V1.8 institutional timeout/fallback/date/completeness integration");
+
+// Scheduled handler + KV integration: upstream failures may still yield a
+// persisted partial bundle. Verify KV persistence is not mistaken for data completeness.
+const scheduledModuleUrl = "data:text/javascript;base64," +
+  Buffer.from(source, "utf8").toString("base64");
+const scheduledWorker = (await import(scheduledModuleUrl)).default;
+const scheduledOriginalFetch = globalThis.fetch;
+const scheduledOriginalSetTimeout = globalThis.setTimeout;
+const kvWrites = [];
+const waitUntilPromises = [];
+globalThis.fetch = async () => { throw new Error("simulated upstream unavailable"); };
+globalThis.setTimeout = callback => { callback(); return 0; };
+try {
+  await scheduledWorker.scheduled(
+    {},
+    {
+      SNAPSHOTS: {
+        async put(key, value) {
+          kvWrites.push({ key, value });
+        }
+      }
+    },
+    {
+      waitUntil(promise) {
+        waitUntilPromises.push(promise);
+      }
+    }
+  );
+  await Promise.all(waitUntilPromises);
+} finally {
+  globalThis.fetch = scheduledOriginalFetch;
+  globalThis.setTimeout = scheduledOriginalSetTimeout;
+}
+assert.equal(kvWrites.length, 1, "scheduled handler should issue one KV write");
+assert.match(kvWrites[0].key, /^snapshot:\d{4}-\d{2}-\d{2}$/);
+const persistedBundle = JSON.parse(kvWrites[0].value);
+assert.equal(persistedBundle.date, kvWrites[0].key.slice("snapshot:".length));
+assert.equal(
+  Object.prototype.hasOwnProperty.call(persistedBundle.data, "fut_trade_day"),
+  false,
+  "failed/stale daily institutional data must not be written into the snapshot"
+);
+assert.equal(
+  Object.prototype.hasOwnProperty.call(persistedBundle.data, "fut_trade_night"),
+  false
+);
+assert.ok(
+  Object.keys(persistedBundle.data).length < 6,
+  "simulated upstream failure should produce an explicitly partial data bundle"
+);
+
+console.log("PASS: V1.8 institutional timeout/fallback/date/completeness scheduled/KV integration");
