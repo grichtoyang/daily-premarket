@@ -4089,16 +4089,31 @@ async function retryPendingSnapshotChain(env, date) {
       // the final read/write race inherent to KV.
       const latestRaw = await env.SNAPSHOTS.get(snapshotKey);
       if (!latestRaw) {
-        throw new Error("Snapshot bundle disappeared before Chain recovery write");
+        console.log(JSON.stringify({
+          event: "snapshot_pending_recovery_write_skipped",
+          date,
+          reason: "snapshot_bundle_disappeared"
+        }));
+        return;
       }
       let latestBundle;
       try {
         latestBundle = JSON.parse(latestRaw);
       } catch (error) {
-        throw new Error("Latest snapshot bundle is invalid; refusing stale overwrite");
+        console.log(JSON.stringify({
+          event: "snapshot_pending_recovery_write_skipped",
+          date,
+          reason: "latest_snapshot_invalid_json"
+        }));
+        return;
       }
       if (!latestBundle || latestBundle.date !== date || !latestBundle.data) {
-        throw new Error("Latest snapshot bundle date/schema mismatch; refusing stale overwrite");
+        console.log(JSON.stringify({
+          event: "snapshot_pending_recovery_write_skipped",
+          date,
+          reason: "latest_snapshot_date_or_schema_mismatch"
+        }));
+        return;
       }
       latestBundle.data.chain = bundle.data.chain;
       latestBundle.data.walls = bundle.data.walls;
@@ -4110,8 +4125,8 @@ async function retryPendingSnapshotChain(env, date) {
       console.log(JSON.stringify({
         event: "snapshot_pending_recovered",
         date,
-        collection_status: bundle.collection_status,
-        coverage: bundle.coverage,
+        collection_status: latestBundle.collection_status,
+        coverage: latestBundle.coverage,
         validation: chain.validation?.checks || null
       }));
       return;
