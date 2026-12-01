@@ -3788,8 +3788,21 @@ export default {
       const slash = iso.replace(/-/g, "/");
       const bundle = await collectSnapshotBundle(iso, slash);
       if (env && env.SNAPSHOTS) {
+        const snapshotKey = `snapshot:${iso}`;
+        const writePromise = env.SNAPSHOTS.put(
+          snapshotKey,
+          JSON.stringify(bundle)
+        );
         ctx.waitUntil(
-          env.SNAPSHOTS.put(`snapshot:${iso}`, JSON.stringify(bundle))
+          Promise.resolve(writePromise).catch((error) => {
+            console.log(JSON.stringify({
+              event: "snapshot_kv_write_failed",
+              date: iso,
+              key: snapshotKey,
+              error: error?.message || String(error)
+            }));
+            throw error;
+          })
         );
       }
     } catch (e) {
