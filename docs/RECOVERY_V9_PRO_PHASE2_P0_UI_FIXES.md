@@ -1558,3 +1558,65 @@ Commits：
 
 ---
 
+# 2026-12-01 補記：TAIFEX Worker／Python 資料品質問題重新開啟
+
+> 本節更新較早章節中「資料層 FROZEN／所有問題已完成」的歷史狀態。使用者已明確要求重新檢查 TAIFEX Worker 與資料擷取缺陷；本節為目前維護狀態的優先依據。不得將早期凍結紀錄解讀為禁止本次已授權的修正。
+
+## 1. 最新正式執行證據
+
+- T0：2026-11-30；報告產出／更新日期：2026-12-01。
+- daily-data Run：`46596793537`；Job：`142467806539`。
+- DATA_REPORT commit：`41b981916729da281f2e6c086a2b52ff0695eff1`。
+- `fetch_data.py` build elapsed：175.2 秒，低於 180 秒目標但只剩 4.8 秒餘裕；不能解讀為效能已穩定。
+- 期貨法人日盤回傳 2026-12-01，與 T0 2026-11-30 不符，Python 正確拒收；此欄位本次 unavailable／沿用舊資料。
+- 選擇權日盤 Call/Put、期貨法人 OI 相關端點出現 40 秒 Read Timeout 後重試成功，耗時約 45–50 秒。
+- 官方 `OpenInterestOfLargeTradersOptions` 回傳 HTTP 200、`application/octet-stream`、CSV body（約 13.7 KB）；原 Python 官方 fallback 僅呼叫 `response.json()`，兩次解析失敗，造成前十大選擇權資料 unavailable。
+- 本次 workflow log 出現 `force_rewrite=true`，報告被覆寫且部分欄位沿用前版；不得將舊值當成本次新抓取成功。
+
+## 2. 已在 Repo 修改（尚未測試）
+
+- `src/sources/taifex.py`：
+  - 期貨日盤法人與選擇權日盤 Call/Put 改為傳入 T0 日期。
+  - OI history 請求新增 `days=2`；保留單日 OI 端點作為 history 缺少已驗證 T0 時的 fallback。
+  - builder 優先重用 history 的 T0 OI，避免重複抓取同一 T0 OI。
+- `src/sources/taifex_official.py`：
+  - 官方選擇權前十大支援 CSV fallback，處理 UTF-8 BOM、UTF-8／Big5 解碼及斜線日期。
+- `workers/taifex-proxy_V1.8.js`（Repo 版本）：
+  - 一般 TAIFEX GET／OpenAPI GET 加入 timeout。
+  - 法人與日盤 Call/Put 端點加入日期查詢及日期驗證。
+  - OI history 支援可設定 2–6 個交易日，並驗證實際來源日期及 T0。
+  - 不完整日盤 Call/Put 回傳 502，不再以 `ok:true` 包裝不完整資料。
+- 新增／擴充測試：官方 CSV、T0 日期 query、OI history days=2。
+
+## 3. 阻斷項：正式 Worker 原始碼不一致
+
+- 使用者提供的 Cloudflare 正式 V1.8 程式碼副本：Library 檔案 `貼上的文字 (1)(5).txt`，索引共 7,009 行。
+- Repo `workers/taifex-proxy_V1.8.js` 為不同內容；先前檢查時為 6,694 行，且以下實際程式存在差異：
+  - 正式副本 `fetchTAIFEX` 沒有統一 AbortSignal timeout；Repo 版本有部分 timeout。
+  - 正式副本 `institutionalEndpoint` 未接收指定日期；Repo 版本已有不同的日期驗證實作。
+  - 正式副本 OI history 固定搜尋最多 30 日、收集 6 筆；Repo 版本另有差異。
+  - 正式副本 `options-day-call-put` 未指定日期；Repo 版本另有差異。
+- Library 原始檔目前只有索引文字可讀，`files.materialize` 回報沒有授權 raw-byte materialization path。故目前無法安全地以原檔為基礎完成整份 Worker 的程式修改及差異合併。
+- **BLOCKED：正式部署 Worker 的完整程式尚未合併本輪修正。** 不得把 Repo Worker 全檔貼上 Cloudflare，避免覆蓋正式版已有的 snapshot retry／KV recovery 功能。
+
+## 4. 驗收狀態
+
+| 項目 | 狀態 | 說明 |
+|---|---|---|
+| Repo Python 日期參數與 OI 重用修改 | NOT TESTED | 已提交程式修改，尚未執行單元測試 |
+| 官方選擇權前十大 CSV parser | NOT TESTED | 已新增 regression test，尚未執行 |
+| Repo Worker 靜態修改 | NOT TESTED | 尚未執行 Node syntax／contract tests |
+| 正式 Worker V1.8 原始碼合併 | BLOCKED | Library 檔案無 raw-byte materialization；Repo 與正式副本不一致 |
+| Cloudflare 部署 | NOT DONE | 未部署、未修改正式 Worker |
+| daily-data 再測 | NOT DONE | 依使用者要求，所有修正完成前不觸發 |
+| 180 秒效能目標 | NOT VERIFIED | 最近 build 175.2 秒，只有 4.8 秒餘裕 |
+
+## 5. 後續必須完成
+
+1. 取得可編輯的正式部署 V1.8 Worker 原始檔，將本輪日期、timeout、OI history 修正合併進去，同時完整保留 snapshot retry、pending marker、KV recovery、Cron 行為及其他端點。
+2. 修正並測試 Python CSV parser、T0 query、OI history 重用；不得觸發 daily-data。
+3. 執行相關 Python tests、Worker Node syntax／contract tests；失敗項目修正後重跑對應測試。
+4. Auditor 自我複核完整 diff、日期標籤、fallback、超時、KV／Cron 未回歸；目前只有單一模型，不能宣稱獨立多模型審核。
+5. 由使用者確認正式 Worker 程式碼後手動部署；先做唯讀 endpoint 驗收，再由使用者允許時手動觸發 daily-data。
+6. 實測 build elapsed 與端點耗時，確認 180 秒目標有足夠餘裕；未達標時不得以犧牲資料完整性換取速度。
+
