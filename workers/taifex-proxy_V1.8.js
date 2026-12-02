@@ -4424,7 +4424,7 @@ export default {
       }
 
       const slash = iso.replace(/-/g, "/");
-      const bundle = await collectSnapshotBundle(iso, slash);
+      let bundle = await collectSnapshotBundle(iso, slash);
       const snapshotKey = `snapshot:${iso}`;
       const pendingKey = `snapshot-pending:${iso}`;
       let shouldWrite = true;
