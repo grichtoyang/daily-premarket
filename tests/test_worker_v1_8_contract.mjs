@@ -8,7 +8,7 @@ function section(start, end) {
   assert.notEqual(j, -1, "missing end " + end);
   return source.slice(i, j);
 }
-assert.match(section("async function fetchTAIFEX(path)", "function institutionCode"), /AbortSignal\.timeout\(12000\)/);
+assert.match(section("async function fetchTAIFEX(path)", "function institutionCode"), /AbortSignal\.timeout\(isDayInstitutional\s*\?\s*12000\s*:\s*15000\)/);
 assert.match(section("async function fetchTAIFEX(path)", "function institutionCode"), /deadlineAt: institutionalDeadlineAt/);
 assert.match(section("async function fetchTAIFEX(path)", "function institutionCode"), /!pageDataDate\(html\)/);
 assert.match(section("async function fetchOpenAPIInstitutionalFutures", "async function fetchOpenAPIInstitutionalOptionsRows"), /timeoutMs: Number\.isFinite\(options\.timeoutMs\) \? options\.timeoutMs : 8000/);
