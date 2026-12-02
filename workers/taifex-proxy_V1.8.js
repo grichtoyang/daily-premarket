@@ -7224,7 +7224,7 @@ export default {
         const iso =
           url.searchParams.get("date") || taipeiTodayISO();
         const slash = iso.replace(/-/g, "/");
-        const bundle = await collectSnapshotBundle(iso, slash);
+        let bundle = await collectSnapshotBundle(iso, slash);
         const snapshotKey = `snapshot:${iso}`;
         let kvWrite = "written";
         const existingRaw = await env.SNAPSHOTS.get(snapshotKey);
