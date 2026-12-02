@@ -204,8 +204,14 @@ try {
     {},
     {
       SNAPSHOTS: {
+        async get(key) {
+          return null;
+        },
         async put(key, value) {
           kvWrites.push({ key, value });
+        },
+        async delete(key) {
+          return;
         }
       }
     },
@@ -220,8 +226,10 @@ try {
   globalThis.fetch = scheduledOriginalFetch;
   globalThis.setTimeout = scheduledOriginalSetTimeout;
 }
-assert.equal(kvWrites.length, 1, "scheduled handler should issue one KV write");
+assert.equal(kvWrites.length, 2, "scheduled handler should write the snapshot and pending recovery marker");
 assert.match(kvWrites[0].key, /^snapshot:\d{4}-\d{2}-\d{2}$/);
+assert.match(kvWrites[1].key, /^snapshot-pending:\d{4}-\d{2}-\d{2}$/);
+assert.equal(JSON.parse(kvWrites[1].value).status, "pending");
 const persistedBundle = JSON.parse(kvWrites[0].value);
 assert.equal(persistedBundle.date, kvWrites[0].key.slice("snapshot:".length));
 assert.equal(persistedBundle.collection_status, "partial");
