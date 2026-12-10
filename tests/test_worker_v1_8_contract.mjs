@@ -278,6 +278,9 @@ try {
     {},
     {
       SNAPSHOTS: {
+        async get(key) {
+          return null;
+        },
         async put() {
           throw new Error("simulated KV write failure");
         }
