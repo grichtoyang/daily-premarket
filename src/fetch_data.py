@@ -298,14 +298,17 @@ def _night_scenario(nchg, fgn):
 
 
 def _sbl_publication_line(market: str, metadata: dict | None) -> str:
-    """Render scheduled update, observed query time, and source-reported production time separately."""
+    """Render scheduled update and observed query time separately.
+
+    The source never publishes a production timestamp, so that field is
+    rendered as not applicable; never fabricate one.
+    """
     meta = metadata if isinstance(metadata, dict) else {}
     data_date = meta.get("data_date") or MISSING
     expected = meta.get("expected_time") or MISSING
-    actual = meta.get("production_time") or MISSING
     checked = meta.get("checked_at") or MISSING
     status = meta.get("status") if meta.get("status") in {"published", "pending", "available_after_schedule", "unknown"} else "unknown"
-    return f"- {market}：資料日期：`{data_date}`；最後預定更新：`{expected}`；來源回報產製時間：`{actual}`；本次查詢時間：`{checked}`；狀態：`{status}`"
+    return f"- {market}：資料日期：`{data_date}`；最後預定更新：`{expected}`；來源回報產製時間：`不適用（來源未發布）`；本次查詢時間：`{checked}`；狀態：`{status}`"
 def _sbl_status_line(label: str, status: str | None) -> str:
     """Render an explicit, fail-closed market-coverage status for SBL aggregates."""
     value = status if status in {"complete", "partial", "unavailable"} else "unavailable"

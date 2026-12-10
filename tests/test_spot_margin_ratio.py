@@ -72,7 +72,7 @@ class SblPublicationStatusTests(unittest.TestCase):
     def test_tpex_pending_before_final_public_page_update(self):
         result = spot_raw._sbl_publication_metadata("20261105", "22:30", now=datetime(2026, 11, 5, 22, 29, tzinfo=self.TAIPEI))
         self.assertEqual(result["status"], "pending")
-        self.assertIsNone(result["production_time"])
+        self.assertNotIn("production_time", result)
 
     def test_twse_pending_before_official_production_time(self):
         result = spot_raw._sbl_publication_metadata("20261105", "23:30", now=datetime(2026, 11, 5, 23, 29, tzinfo=self.TAIPEI))
@@ -81,22 +81,17 @@ class SblPublicationStatusTests(unittest.TestCase):
     def test_after_schedule_without_valid_data_remains_unknown(self):
         result = spot_raw._sbl_publication_metadata("20261105", "22:30", now=datetime(2026, 11, 5, 22, 31, tzinfo=self.TAIPEI))
         self.assertEqual(result["status"], "unknown")
-        self.assertIsNone(result["production_time"])
+        self.assertNotIn("production_time", result)
 
     def test_matching_data_observed_after_schedule_is_not_claimed_as_published(self):
         result = spot_raw._sbl_publication_metadata("20261105", "22:30", now=datetime(2026, 11, 5, 22, 31, tzinfo=self.TAIPEI), data_available=True)
         self.assertEqual(result["status"], "available_after_schedule")
         self.assertEqual(result["checked_at"], "2026-11-05T22:31:00+08:00")
-        self.assertIsNone(result["production_time"])
+        self.assertNotIn("production_time", result)
 
-    def test_explicit_source_production_time_confirms_published(self):
-        result = spot_raw._sbl_publication_metadata("20261105", "22:30", actual_time="2235")
-        self.assertEqual(result["status"], "published")
-        self.assertEqual(result["production_time"], "2235")
-
-    def test_report_line_separates_source_time_from_query_time(self):
-        line = _sbl_publication_line("TPEx S47", {"data_date": "20261105", "expected_time": "22:30", "production_time": None, "checked_at": "2026-11-05T22:31:00+08:00", "status": "available_after_schedule"})
-        self.assertIn("來源回報產製時間：`unavailable`", line)
+    def test_report_line_marks_source_production_time_not_applicable(self):
+        line = _sbl_publication_line("TPEx S47", {"data_date": "20261105", "expected_time": "22:30", "checked_at": "2026-11-05T22:31:00+08:00", "status": "available_after_schedule"})
+        self.assertIn("來源回報產製時間：`不適用（來源未發布）`", line)
         self.assertIn("本次查詢時間：`2026-11-05T22:31:00+08:00`", line)
         self.assertIn("狀態：`available_after_schedule`", line)
 

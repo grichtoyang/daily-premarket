@@ -170,20 +170,17 @@ def sbl_tw() -> dict:
     return out
 
 
-def _sbl_publication_metadata(date_value: str, expected_time: str, actual_time: str | None = None, now: datetime | None = None, data_available: bool = False) -> dict:
-    """Separate scheduled update, observed query time, and source-reported production time."""
+def _sbl_publication_metadata(date_value: str, expected_time: str, now: datetime | None = None, data_available: bool = False) -> dict:
+    """Separate scheduled update and observed query time.
+
+    TWSE/TPEX publish no production timestamp for SBL data, so no
+    production_time is ever reported; the report renders that field as
+    not applicable instead of inventing a timestamp.
+    """
     date8 = _twse_date8(date_value)
-    result = {"data_date": date8, "expected_time": expected_time, "production_time": None, "checked_at": None, "status": "unknown"}
+    result = {"data_date": date8, "expected_time": expected_time, "checked_at": None, "status": "unknown"}
     if date8 is None:
         return result
-    import re
-    if actual_time is not None:
-        value = str(actual_time).strip()
-        if re.fullmatch(r"(?:[01]\d|2[0-3])[0-5]\d", value):
-            result["production_time"] = value
-            if value >= expected_time.replace(":", ""):
-                result["status"] = "published"
-            return result
     taipei = ZoneInfo("Asia/Taipei")
     current = now or datetime.now(taipei)
     if current.tzinfo is None:

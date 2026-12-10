@@ -28,7 +28,7 @@ class SBLPublicationMetadataTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "available_after_schedule")
         self.assertEqual(result["checked_at"], "2026-11-08T10:38:00+08:00")
-        self.assertIsNone(result["production_time"])
+        self.assertNotIn("production_time", result)
 
     def test_same_day_before_schedule_remains_pending(self):
         now = datetime(2026, 11, 6, 22, 0, tzinfo=ZoneInfo("Asia/Taipei"))
