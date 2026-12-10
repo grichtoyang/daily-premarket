@@ -1,8 +1,9 @@
 """同 T0 沿用年齡門檻（2026-12-10，正確優先於零缺失）。
 
-舊值只有在能證明其資料日期是 T0（前十大區段另允 T0 前一日曆日）
+舊值只有在能證明其資料日期是 T0（前十大區段另允 T0 之前最近一個台股交易日）
 時才能沿用；日期過期或無法判定時一律不沿用，維持 unavailable。
 被沿用的前十大值，其日期／月份標籤隨值一起帶回。
+前一交易日的舊值只允許補缺值，不允許凍結本次新值。
 """
 import unittest
 
@@ -65,23 +66,22 @@ def _top10_new():
 
 
 class AgeGateTop10Tests(unittest.TestCase):
-    def test_expired_top10_values_are_not_carried(self):
-        # 11/30 真實案例：舊值日期 11/27，相隔 3 曆日，已過期 → 不沿用。
+    def test_prev_trading_day_top10_values_are_carried_on_monday(self):
+        # T0=11/30（週一），舊值日期 11/27（週五）是前一交易日：前十大文件化
+        # 落後約一日，交易日計允許沿用，日期標籤一起帶回。
         old = _top10_old("2026-11-27")
         new = _top10_new()
-        merged, filled = merge_same_t0(old, new, new_session="全日", protect=True)
-        self.assertEqual(filled, 0)
-        self.assertIn("| 買權多方 OI | unavailable | unavailable |", merged)
-        self.assertIn("| 賣權多空淨 OI | unavailable | unavailable |", merged)
-        self.assertIn("| 買權多空淨 OI 變化 | unavailable | unavailable |", merged)
-        self.assertNotIn("17,360", merged)
-        self.assertNotIn("13,865", merged)
-        self.assertNotIn("+707", merged)
-        self.assertNotIn("沿用前版", merged)
-        self.assertIn("- 資料日期：買權 unavailable／賣權 unavailable "
-                      "(TypeOfTraders=0 全部交易人；契約月份 unavailable)", merged)
-        self.assertIn("同 T0 年齡門檻", merged)
-        self.assertIn("16 格因資料日期過期未沿用", merged)
+        merged, filled = merge_same_t0(
+            old, new, new_session="全日", protect=True,
+            prev_trading_day="2026-11-27")
+        self.assertEqual(filled, 16)
+        self.assertIn("| 買權多方 OI | 17,360 | 沿用前版（原來源：TAIFEX Proxy） |", merged)
+        self.assertIn("| 賣權多方 OI | 13,865 | 沿用前版（原來源：TAIFEX Proxy） |", merged)
+        self.assertIn("| 買權多空淨 OI 變化 | +707 | 沿用前版（原來源：TAIFEX Proxy snapshots (2026-11-27)） |", merged)
+        self.assertIn("- 資料日期：買權 2026-11-27／賣權 2026-11-27 "
+                      "(TypeOfTraders=0 全部交易人；契約月份 202612)", merged)
+        self.assertIn("同 T0 保護：16 格沿用前版有值", merged)
+        self.assertNotIn("同 T0 年齡門檻", merged)
 
     def test_current_day_top10_values_are_carried_with_date_label(self):
         # 舊值日期 = T0 → 沿用，且日期／月份標籤一起帶回。
@@ -106,7 +106,9 @@ class AgeGateTop10Tests(unittest.TestCase):
         new = _top10_new().replace(
             "# DATA_REPORT_20261130", "# DATA_REPORT_20261201").replace(
             "- T0 交易日期：`2026-11-30`", "- T0 交易日期：`2026-12-01`")
-        merged, filled = merge_same_t0(old, new, new_session="全日", protect=True)
+        merged, filled = merge_same_t0(
+            old, new, new_session="全日", protect=True,
+            prev_trading_day="2026-11-30")
         self.assertEqual(filled, 16)
         self.assertIn("| 買權多方 OI | 17,360 | 沿用前版（原來源：TAIFEX Proxy） |", merged)
         self.assertIn("- 資料日期：買權 2026-11-30／賣權 2026-11-30 "
@@ -120,6 +122,80 @@ class AgeGateTop10Tests(unittest.TestCase):
                          net="-1,500", chg="+900",
                          chg_src="TAIFEX Proxy snapshots (2026-11-29)")
         merged, filled = merge_same_t0(old, new, new_session="全日", protect=True)
+        self.assertIn("| 買權多方 OI | 18,000 | TAIFEX Proxy |", merged)
+        self.assertIn("| 買權多空淨 OI 變化 | +900 | TAIFEX Proxy snapshots (2026-11-29) |", merged)
+        self.assertNotIn("17,360", merged)
+        self.assertNotIn("+707", merged)
+        self.assertNotIn("同 T0 年齡門檻", merged)
+
+    def test_holiday_prev_trading_day_top10_values_are_carried(self):
+        # 連假情境：T0=2026-04-07（週二），週一 2026-04-06 為清明連假休市日，
+        # 前一交易日是週五 2026-04-03 → 允許沿用。
+        # 前一交易日以 src/t0.py 的 TWSE 交易日曆判定（休市日集合傳入，不碰網路）。
+        from datetime import date
+        from src.t0 import prev_trading_day
+        prev_td = prev_trading_day(date(2026, 4, 7), {"2026-04-06"})
+        self.assertEqual(prev_td, date(2026, 4, 3))
+        old = _top10_old("2026-04-03", month="202604").replace(
+            "# DATA_REPORT_20261130", "# DATA_REPORT_20260407").replace(
+            "- T0 交易日期：`2026-11-30`", "- T0 交易日期：`2026-04-07`")
+        new = _top10_new().replace(
+            "# DATA_REPORT_20261130", "# DATA_REPORT_20260407").replace(
+            "- T0 交易日期：`2026-11-30`", "- T0 交易日期：`2026-04-07`")
+        merged, filled = merge_same_t0(
+            old, new, new_session="全日", protect=True,
+            prev_trading_day=prev_td.isoformat())
+        self.assertEqual(filled, 16)
+        self.assertIn("| 買權多方 OI | 17,360 | 沿用前版（原來源：TAIFEX Proxy） |", merged)
+        self.assertIn("- 資料日期：買權 2026-04-03／賣權 2026-04-03 "
+                      "(TypeOfTraders=0 全部交易人；契約月份 202604)", merged)
+        self.assertNotIn("同 T0 年齡門檻", merged)
+
+    def test_two_trading_days_back_top10_values_are_not_carried(self):
+        # T0=11/30（週一），舊值日期 11/26（週四）是再往前一個交易日，
+        # 已過期 → 不沿用。
+        old = _top10_old("2026-11-26")
+        new = _top10_new()
+        merged, filled = merge_same_t0(
+            old, new, new_session="全日", protect=True,
+            prev_trading_day="2026-11-27")
+        self.assertEqual(filled, 0)
+        self.assertIn("| 買權多方 OI | unavailable | unavailable |", merged)
+        self.assertIn("| 賣權多空淨 OI | unavailable | unavailable |", merged)
+        self.assertNotIn("17,360", merged)
+        self.assertNotIn("13,865", merged)
+        self.assertNotIn("沿用前版", merged)
+        self.assertIn("- 資料日期：買權 unavailable／賣權 unavailable "
+                      "(TypeOfTraders=0 全部交易人；契約月份 unavailable)", merged)
+        self.assertIn("同 T0 年齡門檻", merged)
+        self.assertIn("16 格因資料日期過期未沿用", merged)
+
+    def test_t1_not_allowed_when_calendar_unavailable(self):
+        # 日曆不可用（prev_trading_day 未傳入）時 fail-closed：即使舊值日期
+        # 是 T0 前一日曆日，也不沿用。
+        old = _top10_old("2026-11-30").replace(
+            "# DATA_REPORT_20261130", "# DATA_REPORT_20261201").replace(
+            "- T0 交易日期：`2026-11-30`", "- T0 交易日期：`2026-12-01`")
+        new = _top10_new().replace(
+            "# DATA_REPORT_20261130", "# DATA_REPORT_20261201").replace(
+            "- T0 交易日期：`2026-11-30`", "- T0 交易日期：`2026-12-01`")
+        merged, filled = merge_same_t0(old, new, new_session="全日", protect=True)
+        self.assertEqual(filled, 0)
+        self.assertIn("| 買權多方 OI | unavailable | unavailable |", merged)
+        self.assertNotIn("17,360", merged)
+        self.assertIn("同 T0 年齡門檻", merged)
+        self.assertIn("16 格因資料日期過期未沿用", merged)
+
+    def test_fresh_values_win_over_prev_trading_day_old_values(self):
+        # 前一交易日舊值只允許補缺值：本次已有 T0 新值時，新值勝出，
+        # 不以舊值凍結（即使舊值日期通過年齡門檻）。
+        old = _top10_old("2026-11-27")
+        new = _top10_old("2026-11-30", buy="18,000", sell="19,500",
+                         net="-1,500", chg="+900",
+                         chg_src="TAIFEX Proxy snapshots (2026-11-29)")
+        merged, filled = merge_same_t0(
+            old, new, new_session="全日", protect=True,
+            prev_trading_day="2026-11-27")
         self.assertIn("| 買權多方 OI | 18,000 | TAIFEX Proxy |", merged)
         self.assertIn("| 買權多空淨 OI 變化 | +900 | TAIFEX Proxy snapshots (2026-11-29) |", merged)
         self.assertNotIn("17,360", merged)
@@ -164,15 +240,15 @@ class AgeGateFuturesTop10Tests(unittest.TestCase):
 - 未取得欄位 (futures.top10.buy_oi)
 """
 
-    def test_expired_futures_top10_values_are_not_carried(self):
+    def test_prev_trading_day_futures_top10_values_are_carried_on_monday(self):
+        # T0=11/30（週一），舊值日期 11/27（週五）是前一交易日 → 允許沿用。
         merged, filled = merge_same_t0(
             self._futures_old("2026-11-27"), self._futures_new(),
-            new_session="全日", protect=True)
-        self.assertEqual(filled, 0)
-        self.assertIn("| 前十大交易人多方 OI | unavailable | unavailable |", merged)
-        self.assertNotIn("113,572", merged)
-        self.assertIn("- 資料日期：unavailable (TypeOfTraders=0 全部交易人；契約月份 unavailable)", merged)
-        self.assertIn("同 T0 年齡門檻", merged)
+            new_session="全日", protect=True, prev_trading_day="2026-11-27")
+        self.assertEqual(filled, 6)
+        self.assertIn("| 前十大交易人多方 OI | 113,572 | 沿用前版（原來源：TAIFEX Proxy） |", merged)
+        self.assertIn("- 資料日期：2026-11-27 (TypeOfTraders=0 全部交易人；契約月份 202612)", merged)
+        self.assertNotIn("同 T0 年齡門檻", merged)
 
     def test_current_futures_top10_values_are_carried_with_date_label(self):
         merged, filled = merge_same_t0(

@@ -625,22 +625,20 @@ def _is_top10_section(hkey) -> bool:
         for p in hkey)
 
 
-def _age_gate_allows(data_date, t0, allow_t1) -> bool:
-    """年齡門檻：資料日期須為 T0；文件化落後來源另允 T0 前一日（曆日）。
+def _age_gate_allows(data_date, t0, allow_t1, prev_trading_day=None) -> bool:
+    """年齡門檻：資料日期須為 T0；文件化落後來源另允 T0 之前最近一個台股交易日。
 
-    日期缺失或過期回 False。T-1 以曆日計：例如 T0=11/30（週一）時 11/27
-    （週五，相隔 3 曆日）視為過期，不沿用。"""
-    import datetime as _dt
+    T-1 以交易日計：prev_trading_day 由呼叫端以 src/t0.py 的
+    prev_trading_day（TWSE 休市日曆）算出並傳入。例如 T0=11/30（週一）時
+    11/27（週五）是前一交易日，允許沿用；T0=11/30、舊值 11/26（再往前
+    一個交易日）則過期，不沿用。prev_trading_day 為 None（日曆不可用、
+    無法驗證）時 fail-closed：只允許資料日期 = T0。日期缺失或過期回 False。"""
     if not data_date or not t0:
         return False
     if data_date == t0:
         return True
-    if allow_t1:
-        try:
-            prev = (_dt.date.fromisoformat(t0) - _dt.timedelta(days=1)).isoformat()
-        except ValueError:
-            return False
-        return data_date == prev
+    if allow_t1 and prev_trading_day:
+        return data_date == prev_trading_day
     return False
 
 
@@ -702,7 +700,7 @@ def _count_would_carry(new_cells, old_cells) -> int:
     return n
 
 
-def _carry_top10_date_labels(merged: str, old_text: str, t0):
+def _carry_top10_date_labels(merged: str, old_text: str, t0, prev_trading_day=None):
     """被沿用的前十大值，其日期／月份標籤一起帶過來（fix (b)）。
 
     只處理：新日期為 unavailable、舊日期通過年齡門檻、且該邊表格在合併後
@@ -747,11 +745,11 @@ def _carry_top10_date_labels(merged: str, old_text: str, t0):
             new_call, new_put, new_month = m.group(1), m.group(2), m.group(3)
             rep_call, rep_put, rep_month = new_call, new_put, new_month
             if (new_call == "unavailable" and old_top10.get("call")
-                    and _age_gate_allows(old_top10["call"], t0, True)
+                    and _age_gate_allows(old_top10["call"], t0, True, prev_trading_day)
                     and _side_carried(span, "買權")):
                 rep_call = old_top10["call"]
             if (new_put == "unavailable" and old_top10.get("put")
-                    and _age_gate_allows(old_top10["put"], t0, True)
+                    and _age_gate_allows(old_top10["put"], t0, True, prev_trading_day)
                     and _side_carried(span, "賣權")):
                 rep_put = old_top10["put"]
             if (new_month == "unavailable" and old_top10.get("month")
@@ -775,7 +773,7 @@ def _carry_top10_date_labels(merged: str, old_text: str, t0):
             new_date, new_month = m.group(1), m.group(2)
             rep_date, rep_month = new_date, new_month
             if (new_date == "unavailable" and old_top10.get("futures")
-                    and _age_gate_allows(old_top10["futures"], t0, True)
+                    and _age_gate_allows(old_top10["futures"], t0, True, prev_trading_day)
                     and _side_carried(span, "前十大交易人")):
                 rep_date = old_top10["futures"]
             if (new_month == "unavailable" and old_top10.get("futures_month")
@@ -790,7 +788,7 @@ def _carry_top10_date_labels(merged: str, old_text: str, t0):
 
 
 def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
-                  protect: bool = True) -> tuple[str, int]:
+                  protect: bool = True, prev_trading_day: str | None = None) -> tuple[str, int]:
     """同 T0 保護：次日晨間全日刷新會覆寫同檔，若本次某格缺失而前版同位有值，沿用舊格。
 
     規則（穩定優先，2026-10-14 定案：已發布報告只認凍結版 bytes，
@@ -812,8 +810,11 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
       盤別規則全部照舊。
     - 年齡門檻（2026-12-10，正確優先於零缺失）：沿用舊值之前，須先證明其
       資料日期是 T0；文件化落後來源（前十大，TAIFEX 官方／Proxy，落後約一日）
-      另允 T0 前一日（曆日）。日期過期或無法判定時一律不沿用，維持
-      unavailable（fail-closed）。日期判定優先順序：列內資料日期欄 →
+      另允 T0 之前最近一個台股交易日（由呼叫端以 src/t0.py 的 TWSE 交易日曆
+      算出，經 prev_trading_day 參數傳入；日曆不可用時 fail-closed，只允 T0）。
+      日期過期或無法判定時一律不沿用，維持 unavailable（fail-closed）。
+      前一交易日的舊值只允許補缺值，不允許凍結本次新值（本次有 T0 新值時
+      新值勝出）。日期判定優先順序：列內資料日期欄 →
       前十大區段日期行 → 同表資料日期列 → 來源格「資料日期：」標示 →
       報告 T0（管線契約：未標示日期的列皆為 T0 資料）。被沿用的前十大值，
       其日期／月份標籤隨值一起帶回（新日期為 unavailable 時才帶）。
@@ -956,18 +957,24 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                 if _adr_stale_row:
                     old = None
                 # 年齡門檻（2026-12-10）：舊值須證明其資料日期是 T0（前十大區段
-                # 另允 T0 前一日）；日期過期或無法判定時不沿用（old=None），
-                # 缺值維持 unavailable；新舊皆有值時不以過期舊值凍結新值。
+                # 另允 T0 之前最近一個台股交易日）；日期過期或無法判定時不沿用
+                # （old=None），缺值維持 unavailable；新舊皆有值時不以過期舊值
+                # 凍結新值。前一交易日舊值只允許補缺值：本次已有 T0 新值時新值
+                # 勝出，不以舊值凍結（_old_may_freeze=False）。
+                _old_may_freeze = True
                 if old is not None and len(old) == len(cells):
                     _row_date = _resolve_carried_value_date(
                         hkey, _label, old, cur_header, old_top10, old_table_dates, t0)
-                    if not _age_gate_allows(_row_date, t0, _is_top10_section(hkey)):
+                    if not _age_gate_allows(_row_date, t0, _is_top10_section(hkey),
+                                            prev_trading_day):
                         blocked_cells += _count_would_carry(cells, old)
                         _section = "／".join(x for x in hkey if x)
                         _row_label = f"{_section}／{_label}" if _section else _label
                         if _row_label not in blocked_rows:
                             blocked_rows.append(_row_label)
                         old = None
+                    elif _row_date != t0:
+                        _old_may_freeze = False
                 if old and len(old) == len(cells):
                     # 夜盤衍生欄位若數值完全相同、只有來源標籤改善，應更新來源欄，
                     # 不應把「沿用前版」凍結成永久標籤；數值有差異時仍走原同 T0 保護。
@@ -1061,7 +1068,7 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                             # 夜盤是已完成的特定 T0 節次；本次有有效來源的新行情應更新舊值。
                             # 只有本次缺值／遞補時才沿用前版，避免永久凍結舊報價。
                             overwritten += 1
-                        elif (not prefer_new and protect
+                        elif (not prefer_new and protect and _old_may_freeze
                                 and old[j] not in (MISSING, "") and new_cells[j] not in (MISSING, "")
                                 and new_cells[j] != old[j]):
                             new_cells[j] = old[j]
@@ -1088,7 +1095,7 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                         continue
         out_lines.append(ln)
     merged = "\n".join(out_lines)
-    merged = _carry_top10_date_labels(merged, old_text, t0)
+    merged = _carry_top10_date_labels(merged, old_text, t0, prev_trading_day)
     if filled:
         merged = merged.replace(
             "\n- 未取得欄位 (",
@@ -2346,9 +2353,29 @@ def main() -> None:
             print("[INFO] 同 T0 保護模式：DATA_REPORT 已存在（不依賴 Daily_REPORT 是否存在）")
         else:
             print("[INFO] 同 T0 覆蓋模式：--force-rewrite 明示覆蓋")
+        # 年齡門檻 T-1（交易日計，2026-12-10）：T0 之前最近一個台股交易日，
+        # 由 src/t0.py 的 TWSE 休市日曆算出（load_closed 已 memoize，resolve／
+        # slot_params 走過時不再發新請求）。日曆不可用時 fail-closed：
+        # _prev_td=None，T-1 沿用停用，只允 T0。_LAST_CAL_ERROR 是 t0.py
+        # 文件化的錯誤通道（load_closed 失敗時設值、成功／命中快取時清空），
+        # 呼叫後立即讀取才可靠。
+        _prev_td = None
+        try:
+            from src.t0 import load_closed as _lc, prev_trading_day as _ptd
+            import src.t0 as _t0mod
+            from datetime import date as _date
+            _t0d = _date.fromisoformat(t0)
+            _closed = _lc(_t0d.year)
+            if not _t0mod._LAST_CAL_ERROR:
+                _prev_td = _ptd(_t0d, _closed).isoformat()
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] 前一交易日判定失敗，T-1 沿用停用（只允 T0）：{e}")
+            _prev_td = None
         try:
             old_text = out.read_text(encoding="utf-8")
-            new_text, _filled = merge_same_t0(old_text, new_text, session, protect=protect)
+            new_text, _filled = merge_same_t0(
+                old_text, new_text, session, protect=protect,
+                prev_trading_day=_prev_td)
             if _filled:
                 print(f"[INFO] 同 T0 保護：沿用前版 {_filled} 格有值")
             if protect and new_text == old_text:
