@@ -533,6 +533,262 @@ def _is_session_upgrade(old_text: str, new_session: str) -> bool:
     return _SESSION_RANK[n] > _SESSION_RANK[o]
 
 
+def _coerce_report_date(value) -> str | None:
+    """把報告文字裡的日期格正規化為 YYYY-MM-DD；無法判定回 None。
+
+    接受 YYYY-MM-DD 與 YYYYMMDD；unavailable／空白／非法日期一律回 None。
+    """
+    import datetime as _dt
+    import re as _re
+    if value is None:
+        return None
+    s = str(value).strip().strip("`").strip()
+    if not s or s in (MISSING, "—", "-"):
+        return None
+    m = _re.match(r"^(\d{4})-(\d{2})-(\d{2})$", s)
+    if not m:
+        m = _re.match(r"^(\d{4})(\d{2})(\d{2})$", s)
+        if not m:
+            return None
+        s = f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    try:
+        _dt.date.fromisoformat(s)
+    except ValueError:
+        return None
+    return s
+
+
+def _extract_report_t0(text: str) -> str | None:
+    """從報告文字取出 T0（報告本身的交易日期）。
+
+    優先順序：`- T0 交易日期：` 標頭行 → `# DATA_REPORT_YYYYMMDD` 標題
+    → §18 `- 資料日期：...；本次報告產製時間` 行。都沒有回 None。
+    """
+    import re as _re
+    m = _re.search(r"T0 交易日期：`?(\d{4}-\d{2}-\d{2})`?", text)
+    if m:
+        return _coerce_report_date(m.group(1))
+    m = _re.search(r"^# DATA_REPORT_(\d{8})\s*$", text, _re.M)
+    if m:
+        return _coerce_report_date(m.group(1))
+    m = _re.search(r"- 資料日期：(\d{4}-\d{2}-\d{2})；本次報告產製時間", text)
+    if m:
+        return _coerce_report_date(m.group(1))
+    return None
+
+
+def _top10_dates_from_text(text: str) -> dict:
+    """從報告文字取出前十大區段的資料日期（以前版文字為準）。
+
+    回傳 {"futures": date|None, "call": date|None, "put": date|None,
+            "futures_month": str|None, "month": str|None}；
+    某邊日期為 unavailable 或該日期行缺失時對應值為 None。
+    """
+    import re as _re
+    out = {"futures": None, "call": None, "put": None,
+           "futures_month": None, "month": None}
+    hkey: tuple = (None, None, None)
+    for ln in text.split("\n"):
+        s = ln.strip()
+        m = _re.match(r"^(#{2,4})\s+(.*\S)\s*$", s)
+        if m:
+            lv = len(m.group(1))
+            cur = list(hkey)
+            cur[lv - 2] = m.group(2)
+            for k in range(lv - 1, 3):
+                cur[k] = None
+            hkey = tuple(cur)
+            continue
+        m = _re.match(
+            r"^- 資料日期：買權 (\d{4}-\d{2}-\d{2}|unavailable)／賣權 "
+            r"(\d{4}-\d{2}-\d{2}|unavailable) \(TypeOfTraders=0 全部交易人；"
+            r"契約月份 (\d{6}|unavailable)\)", s)
+        if m and any("選擇權前十大" in (p or "") for p in hkey):
+            out["call"] = _coerce_report_date(m.group(1))
+            out["put"] = _coerce_report_date(m.group(2))
+            out["month"] = None if m.group(3) == "unavailable" else m.group(3)
+            continue
+        m = _re.match(
+            r"^- 資料日期：(\d{4}-\d{2}-\d{2}|unavailable) \(TypeOfTraders=0 全部交易人；"
+            r"契約月份 (\d{6}|unavailable)\)", s)
+        if m and any("前十大交易人多空未平倉部位" in (p or "") for p in hkey):
+            out["futures"] = _coerce_report_date(m.group(1))
+            out["futures_month"] = None if m.group(2) == "unavailable" else m.group(2)
+    return out
+
+
+def _is_top10_section(hkey) -> bool:
+    """該區段是否為前十大（期貨 §三-4 或選擇權 §17）：其底層 TAIFEX 前十大
+    資料集文件化落後約一日（最新 = T-1），為年齡門檻唯一允許 T-1 的區段。"""
+    return any(
+        ("選擇權前十大" in (p or "") or "前十大交易人多空未平倉部位" in (p or ""))
+        for p in hkey)
+
+
+def _age_gate_allows(data_date, t0, allow_t1) -> bool:
+    """年齡門檻：資料日期須為 T0；文件化落後來源另允 T0 前一日（曆日）。
+
+    日期缺失或過期回 False。T-1 以曆日計：例如 T0=11/30（週一）時 11/27
+    （週五，相隔 3 曆日）視為過期，不沿用。"""
+    import datetime as _dt
+    if not data_date or not t0:
+        return False
+    if data_date == t0:
+        return True
+    if allow_t1:
+        try:
+            prev = (_dt.date.fromisoformat(t0) - _dt.timedelta(days=1)).isoformat()
+        except ValueError:
+            return False
+        return data_date == prev
+    return False
+
+
+def _resolve_carried_value_date(hkey, label, old_cells, cur_header,
+                                old_top10, old_table_dates, t0):
+    """判定舊列被沿用值的資料日期；無法判定回 None（不沿用）。
+
+    優先順序：列內資料日期欄（重要市場等表）→ 前十大區段日期行
+    （§三-4 期貨前十大、§17 選擇權前十大，分買權／賣權邊）
+    → 同表資料日期列（Gamma Wall／Flip、GEX 等表內的「…資料日期」列）
+    → 來源格「資料日期：」標示（融資維持率、履約價資料筆數等）
+    → 報告 T0（管線契約：未標示日期的列皆為 T0 資料；T0 本身取不到時回 None）。
+    """
+    import re as _re
+    # 1. 列內資料日期欄：日期即在列中，最直接的證據。
+    if cur_header:
+        for _idx, _h in enumerate(cur_header):
+            if "資料日期" in (_h or ""):
+                if _idx >= len(old_cells):
+                    return None
+                _d = _coerce_report_date(old_cells[_idx])
+                return _d  # 欄位存在但值無效 → 無法判定（不沿用）
+    # 2. 前十大區段日期行：買權／賣權分邊；期貨前十大單一日期。
+    if _is_top10_section(hkey):
+        if label.startswith("買權"):
+            return old_top10.get("call")
+        if label.startswith("賣權"):
+            return old_top10.get("put")
+        if label.startswith("期貨前十大") or any(
+                "前十大交易人多空未平倉部位" in (p or "") for p in hkey):
+            return old_top10.get("futures")
+        return None
+    # 3. 同表資料日期列。
+    if hkey in old_table_dates:
+        return old_table_dates[hkey]
+    # 4. 來源格「資料日期：」標示。
+    if old_cells:
+        _src = old_cells[-1] or ""
+        if "資料日期" in _src:
+            _m = _re.search(r"資料日期：?\s*(\d{4}-\d{2}-\d{2}|\d{8})", _src)
+            if _m:
+                return _coerce_report_date(_m.group(1))
+            return None
+    # 5. 報告 T0。
+    return t0
+
+
+def _count_would_carry(new_cells, old_cells) -> int:
+    """計算某列若未被年齡門檻擋下、合併迴圈會填入的缺值格數（供註記用）。
+
+    只計本次缺值、舊版有值的填入格；新舊皆有值時新值勝出（非維持
+    unavailable），不計入——註記的目的是讓誠實空白的格子看得見。"""
+    n = 0
+    for j in range(1, len(new_cells)):
+        if j >= len(old_cells):
+            break
+        if new_cells[j] == MISSING and old_cells[j] not in (MISSING, ""):
+            n += 1
+    return n
+
+
+def _carry_top10_date_labels(merged: str, old_text: str, t0):
+    """被沿用的前十大值，其日期／月份標籤一起帶過來（fix (b)）。
+
+    只處理：新日期為 unavailable、舊日期通過年齡門檻、且該邊表格在合併後
+    確有沿用值（來源格以「沿用前版」開頭）的情況；否則維持本次結果
+    （誠實 unavailable）。日期行一律按舊行原樣帶回，不加修飾，
+    以免破壞 builder 對該行的解析。"""
+    import re as _re
+    if not t0:
+        return merged
+    old_top10 = _top10_dates_from_text(old_text)
+
+    def _section_span(text, heading_pat):
+        m = _re.search(heading_pat, text, _re.M)
+        if not m:
+            return None, None
+        start = m.end()
+        m2 = _re.search(r"^### ", text[start:], _re.M)
+        end = start + m2.start() if m2 else len(text)
+        return start, end
+
+    def _side_carried(span, side_prefix):
+        for ln in span.split("\n"):
+            s = ln.strip()
+            if not (s.startswith("|") and s.endswith("|")):
+                continue
+            cells = [c.strip() for c in s.strip("|").split("|")]
+            if len(cells) < 2 or not cells[0].startswith(side_prefix):
+                continue
+            if (cells[-1] or "").startswith("沿用前版"):
+                return True
+        return False
+
+    # --- §17 選擇權前十大：買權／賣權分邊 ---
+    start, end = _section_span(merged, r"^### (?:17|18)．選擇權前十大\s*$")
+    if start is not None:
+        span = merged[start:end]
+        m = _re.search(
+            r"^- 資料日期：買權 (\d{4}-\d{2}-\d{2}|unavailable)／賣權 "
+            r"(\d{4}-\d{2}-\d{2}|unavailable) \(TypeOfTraders=0 全部交易人；"
+            r"契約月份 (\d{6}|unavailable)\)", span, _re.M)
+        if m:
+            new_call, new_put, new_month = m.group(1), m.group(2), m.group(3)
+            rep_call, rep_put, rep_month = new_call, new_put, new_month
+            if (new_call == "unavailable" and old_top10.get("call")
+                    and _age_gate_allows(old_top10["call"], t0, True)
+                    and _side_carried(span, "買權")):
+                rep_call = old_top10["call"]
+            if (new_put == "unavailable" and old_top10.get("put")
+                    and _age_gate_allows(old_top10["put"], t0, True)
+                    and _side_carried(span, "賣權")):
+                rep_put = old_top10["put"]
+            if (new_month == "unavailable" and old_top10.get("month")
+                    and (rep_call != new_call or rep_put != new_put)):
+                rep_month = old_top10["month"]
+            if (rep_call, rep_put, rep_month) != (new_call, new_put, new_month):
+                span = span.replace(
+                    m.group(0),
+                    f"- 資料日期：買權 {rep_call}／賣權 {rep_put} "
+                    f"(TypeOfTraders=0 全部交易人；契約月份 {rep_month})", 1)
+                merged = merged[:start] + span + merged[end:]
+
+    # --- §三-4 期貨前十大 ---
+    start, end = _section_span(merged, r"^### 4．前十大交易人多空未平倉部位\s*$")
+    if start is not None:
+        span = merged[start:end]
+        m = _re.search(
+            r"^- 資料日期：(\d{4}-\d{2}-\d{2}|unavailable) \(TypeOfTraders=0 全部交易人；"
+            r"契約月份 (\d{6}|unavailable)\)", span, _re.M)
+        if m:
+            new_date, new_month = m.group(1), m.group(2)
+            rep_date, rep_month = new_date, new_month
+            if (new_date == "unavailable" and old_top10.get("futures")
+                    and _age_gate_allows(old_top10["futures"], t0, True)
+                    and _side_carried(span, "前十大交易人")):
+                rep_date = old_top10["futures"]
+            if (new_month == "unavailable" and old_top10.get("futures_month")
+                    and rep_date != new_date):
+                rep_month = old_top10["futures_month"]
+            if (rep_date, rep_month) != (new_date, new_month):
+                span = span.replace(
+                    m.group(0),
+                    f"- 資料日期：{rep_date} (TypeOfTraders=0 全部交易人；契約月份 {rep_month})", 1)
+                merged = merged[:start] + span + merged[end:]
+    return merged
+
+
 def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                   protect: bool = True) -> tuple[str, int]:
     """同 T0 保護：次日晨間全日刷新會覆寫同檔，若本次某格缺失而前版同位有值，沿用舊格。
@@ -554,6 +810,14 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
       人工明示）：取消「新舊皆有實值沿用舊值」，改以本次新抓取覆蓋並計數於
       「同 T0 覆蓋」註記；MISSING 填空、_fb 遞補取舊、標籤格永不覆寫、
       盤別規則全部照舊。
+    - 年齡門檻（2026-12-10，正確優先於零缺失）：沿用舊值之前，須先證明其
+      資料日期是 T0；文件化落後來源（前十大，TAIFEX 官方／Proxy，落後約一日）
+      另允 T0 前一日（曆日）。日期過期或無法判定時一律不沿用，維持
+      unavailable（fail-closed）。日期判定優先順序：列內資料日期欄 →
+      前十大區段日期行 → 同表資料日期列 → 來源格「資料日期：」標示 →
+      報告 T0（管線契約：未標示日期的列皆為 T0 資料）。被沿用的前十大值，
+      其日期／月份標籤隨值一起帶回（新日期為 unavailable 時才帶）。
+      擋下的格數與涉及列記入註記行與 [INFO] log。
     - protect=True 時另在表格比對之前凍結表格以外的內容（F11，2026-10-19：
       已發布報告的 T0 被重跑時 DATA 不得被破壞）：
        · 維持率列：本次 unavailable 時不得沿用前版數值；由表格合併的 T0 缺值特例處理。
@@ -623,12 +887,22 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
     old_norm: dict = {}
     for (hkey, first), cells in old_rows.items():
         old_norm[(hkey, _norm_label(first))] = cells
+    # 年齡門檻前置：T0、前十大舊日期、同表資料日期列。
+    t0 = _extract_report_t0(old_text) or _extract_report_t0(new_text)
+    old_top10 = _top10_dates_from_text(old_text)
+    old_table_dates: dict = {}
+    for (_hk, _first), _ocells in old_rows.items():
+        if "資料日期" in _norm_label(_first) and len(_ocells) > 1:
+            old_table_dates.setdefault(_hk, _coerce_report_date(_ocells[1]))
     filled = 0
     kept = 0
     kept_rows: list[str] = []
     overwritten = 0
+    blocked_cells = 0
+    blocked_rows: list[str] = []
     out_lines = []
     hkey: tuple = (None, None, None)
+    cur_header: list | None = None
     import re as _re3
     for i, ln in enumerate(new_lines):
         s = ln.strip()
@@ -640,6 +914,7 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
             for k in range(lv - 1, 3):
                 cur[k] = None
             hkey = tuple(cur)
+            cur_header = None
             out_lines.append(ln)
             continue
         if s.startswith("|") and s.endswith("|"):
@@ -648,6 +923,8 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
             nxt = new_lines[i + 1].strip() if i + 1 < len(new_lines) else ""
             nc = [c.strip() for c in nxt.strip("|").split("|")] if nxt.startswith("|") else []
             is_hdr = bool(nc) and all(_re3.fullmatch(r":?-{3,}:?", c or "") for c in nc)
+            if is_hdr:
+                cur_header = cells
             if not is_sep and not is_hdr and cells:
                 _label = _norm_label(cells[0])
                 old = old_norm.get((hkey, _label))
@@ -678,6 +955,19 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                 )
                 if _adr_stale_row:
                     old = None
+                # 年齡門檻（2026-12-10）：舊值須證明其資料日期是 T0（前十大區段
+                # 另允 T0 前一日）；日期過期或無法判定時不沿用（old=None），
+                # 缺值維持 unavailable；新舊皆有值時不以過期舊值凍結新值。
+                if old is not None and len(old) == len(cells):
+                    _row_date = _resolve_carried_value_date(
+                        hkey, _label, old, cur_header, old_top10, old_table_dates, t0)
+                    if not _age_gate_allows(_row_date, t0, _is_top10_section(hkey)):
+                        blocked_cells += _count_would_carry(cells, old)
+                        _section = "／".join(x for x in hkey if x)
+                        _row_label = f"{_section}／{_label}" if _section else _label
+                        if _row_label not in blocked_rows:
+                            blocked_rows.append(_row_label)
+                        old = None
                 if old and len(old) == len(cells):
                     # 夜盤衍生欄位若數值完全相同、只有來源標籤改善，應更新來源欄，
                     # 不應把「沿用前版」凍結成永久標籤；數值有差異時仍走原同 T0 保護。
@@ -798,6 +1088,7 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                         continue
         out_lines.append(ln)
     merged = "\n".join(out_lines)
+    merged = _carry_top10_date_labels(merged, old_text, t0)
     if filled:
         merged = merged.replace(
             "\n- 未取得欄位 (",
@@ -814,6 +1105,14 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
             "\n- 未取得欄位 (",
             f"\n- 註記：同 T0 覆蓋：{overwritten} 格以本次新抓取覆蓋（該 T0 尚無報告，無凍結對象）\n- 未取得欄位 (",
             1)
+    if blocked_cells:
+        _blocked_detail = "；涉及資料列：" + "、".join(blocked_rows) if blocked_rows else ""
+        merged = merged.replace(
+            "\n- 未取得欄位 (",
+            f"\n- 註記：同 T0 年齡門檻：{blocked_cells} 格因資料日期過期未沿用（維持 unavailable）{_blocked_detail}\n- 未取得欄位 (",
+            1)
+        print(f"[INFO] 同 T0 年齡門檻：擋下 {blocked_cells} 格過期沿用（維持 unavailable）"
+              f"{_blocked_detail}")
     return merged, filled
 
 def _asia_stale_note(mk: dict, t0: str) -> str | None:
