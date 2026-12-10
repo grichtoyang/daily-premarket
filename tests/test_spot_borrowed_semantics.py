@@ -73,7 +73,9 @@ class TWT93USourceTests(unittest.TestCase):
         }
         result = spot_raw.twse_twt93u_sbl("1151030")
         get_json.assert_called_once_with(
-            "https://www.twse.com.tw/rwd/zh/marginTrading/TWT93U?response=json&date=20261030"
+            "https://www.twse.com.tw/rwd/zh/marginTrading/TWT93U?response=json&date=20261030",
+            timeout=15,
+            retries=1,
         )
         self.assertEqual(result["prev_bal"], 16691222049)
         self.assertEqual(result["sale_bal"], 16795859189)
@@ -140,7 +142,9 @@ class TWT72USourceTests(unittest.TestCase):
         }
         result = spot_raw.twse_twt72u_sbl("1151030")
         get_json.assert_called_once_with(
-            "https://www.twse.com.tw/rwd/zh/lending/TWT72U?response=json&date=20261030"
+            "https://www.twse.com.tw/rwd/zh/lending/TWT72U?response=json&date=20261030",
+            timeout=15,
+            retries=1,
         )
         self.assertEqual(result["prev_bal"], 29828535000)
         self.assertEqual(result["bal"], 30037685000)
@@ -199,7 +203,9 @@ class TPEXSBLS47SourceTests(unittest.TestCase):
         }
         result = spot_raw.tpex_sbl("1151030")
         get_json.assert_called_once_with(
-            "https://www.tpex.org.tw/www/zh-tw/margin/sbl?response=json&date=2026/10/30"
+            "https://www.tpex.org.tw/www/zh-tw/margin/sbl?response=json&date=2026/10/30",
+            timeout=15,
+            retries=1,
         )
         self.assertEqual(result["sale_bal"], 1100)
         self.assertEqual(result["sale_chg"], 100)
