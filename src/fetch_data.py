@@ -267,6 +267,36 @@ def _pct(v) -> str:
     return f"{float(v):+.2f}" if v is not None else MISSING
 
 
+def _night_scenario(nchg, fgn):
+    """Classify the night-session scenario; zero is a valid observed value, not missing data.
+
+    The 2x2 rule (night up/down x foreign long/short) had no branch for a flat
+    night session or a neutral foreign flow, so a change of exactly +0 rendered
+    all three scenario rows unavailable even though both inputs were present.
+    Flat night -> 劇本五（夜盤持平）; neutral foreign flow -> 劇本六（外資中性）.
+    Either input genuinely missing still renders unavailable.
+    """
+    if nchg is None or fgn is None:
+        return MISSING, MISSING, MISSING
+    if nchg == 0:
+        if fgn > 0:
+            return "劇本五（夜盤持平）", "夜盤持平＋外資偏多", "開盤方向未定，觀望"
+        if fgn < 0:
+            return "劇本五（夜盤持平）", "夜盤持平＋外資偏空", "開盤方向未定，觀望"
+        return "劇本五（夜盤持平）", "夜盤持平＋外資中性", "開盤方向未定，觀望"
+    if fgn == 0:
+        _up = nchg > 0
+        return ("劇本六（外資中性）",
+                f"夜盤{'上漲' if _up else '下跌'}＋外資中性",
+                f"夜盤{'上漲' if _up else '下跌'}、外資未表態，觀望延續性")
+    _up, _bull = nchg > 0, fgn > 0
+    _play = ("劇本一" if _up and _bull else "劇本二" if _up else "劇本三" if not _bull else "劇本四")
+    _cond = f"夜盤{'上漲' if _up else '下跌'}＋外資偏{'多' if _bull else '空'}"
+    _feat = {"劇本一": "開高、續漲機率高", "劇本二": "先漲、小心開高走低",
+             "劇本三": "開低、續跌機率高", "劇本四": "先跌、開低反彈"}[_play]
+    return _play, _cond, _feat
+
+
 def _sbl_publication_line(market: str, metadata: dict | None) -> str:
     """Render scheduled update, observed query time, and source-reported production time separately."""
     meta = metadata if isinstance(metadata, dict) else {}
@@ -1178,20 +1208,14 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
              SRC_SNAP if _t10chg and _t10chg.get("chg") is not None else ("換月基準重建" if _t10chg and _t10chg.get("status") == "rollover_baseline_reset" else MISSING))],
            ("項目", "口數", "資料來源")))
     A("")
-    A("#### 7.4 夜盤劇本分類 (規則對應：夜盤漲跌 × 外資夜盤偏多空)")
+    A("#### 7.4 夜盤劇本分類 (規則對應：夜盤漲跌（漲／跌／持平）× 外資夜盤偏多空（偏多／偏空／中性）)")
     A("")
     _nv, _dv = n["vol"], d["vol_day"]
     _nratio = (_nv / (_nv + _dv)) if _nv is not None and _dv is not None and (_nv + _dv) else None
     _nchg = n["change"] if n["change"] is not None else _night_vs_day
     _nchg_src = (_nvia if n["change"] is not None else _night_compare_src) if _nchg is not None else MISSING
     _fgn = _tr[("night", "foreign")]["net"]
-    _play, _cond, _feat = MISSING, MISSING, MISSING
-    if _nchg is not None and _fgn is not None and _nchg != 0 and _fgn != 0:
-        _up, _bull = _nchg > 0, _fgn > 0
-        _play = ("劇本一" if _up and _bull else "劇本二" if _up else "劇本三" if not _bull else "劇本四")
-        _cond = f"夜盤{'上漲' if _up else '下跌'}＋外資偏{'多' if _bull else '空'}"
-        _feat = {"劇本一": "開高、續漲機率高", "劇本二": "先漲、小心開高走低",
-                 "劇本三": "開低、續跌機率高", "劇本四": "先跌、開低反彈"}[_play]
+    _play, _cond, _feat = _night_scenario(_nchg, _fgn)
     A(_tbl([("夜盤成交量占比 (夜盤量／(夜盤量＋日盤量))",
              f"{_nratio * 100:.2f}%" if _nratio is not None else MISSING, _combine_source_labels(SRC_FX, _nvia) if _nratio is not None else MISSING),
             ("夜盤漲跌點數", _f2s(_nchg), _nchg_src),
