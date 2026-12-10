@@ -350,6 +350,16 @@ def calculate_historical_correlation(db_path="dashboards/v9_pro_history.db", min
                 except (TypeError, ValueError, OverflowError):
                     values.append(None)
             samples.append(values)
+        # DASHBOARD_UNIT_MAP block 41: a correlation matrix must not be
+        # fabricated from fewer than 5 complete samples (all 8 indicators
+        # present). Future rows are already excluded by the T0 filter above,
+        # so a future-only DB yields 0 complete samples here.
+        complete_samples = sum(1 for row in samples if all(value is not None for value in row))
+        if complete_samples < 5:
+            return {"labels": [], "matrix": [], "sample_counts": [],
+                    "computable_pairs": 0,
+                    "min_reference_samples": int(min_samples),
+                    "desc": f"歷史資料累積中｜目前 {complete_samples}/5 筆完整有效樣本；未達 5 筆不產生相關矩陣"}
         labels = [name for name, _ in fields]
         size = len(fields)
         matrix = [[None for _ in range(size)] for _ in range(size)]
@@ -1069,13 +1079,25 @@ def parse_data_report(report_path):
     margin_ratio_source_date=margin_provenance["source_date"]
     margin_ratio_status=margin_provenance["status"]
     sbl_heading="### 5. 借券資料"
-    sbl_balance=_extract_section_table_value(text,sbl_heading,"整體市場借券餘額",expected_unit="張")
+    # Real DATA_REPORTs label the overall borrowed balance "借券餘額"; the
+    # wide fixture / older reports use "整體市場借券餘額". Read the real
+    # label first so the balance is not left None on current reports.
+    sbl_balance=get_value(r"\| 借券餘額 \| ([0-9,]+) \| 張",None)
+    if sbl_balance is None:
+        sbl_balance=_extract_section_table_value(text,sbl_heading,"整體市場借券餘額",expected_unit="張")
     sbl_sold_listed=_extract_wide_section_table_value(text,sbl_heading,"借券賣出餘額","上市")
     sbl_sold_otc=_extract_wide_section_table_value(text,sbl_heading,"借券賣出餘額","上櫃")
     sbl_sold_balance=_extract_wide_section_table_value(text,sbl_heading,"借券賣出餘額","兩者合計")
     sbl_change_listed=_extract_wide_section_table_value(text,sbl_heading,"借券賣出增減","上市")
     sbl_change_otc=_extract_wide_section_table_value(text,sbl_heading,"借券賣出增減","上櫃")
     sbl_sold_change=_extract_wide_section_table_value(text,sbl_heading,"借券賣出增減","兩者合計")
+    # Legacy narrow tables carry a single value per row (no 上市/上櫃/兩者合計
+    # columns). Fall back to that single value as the total instead of
+    # leaving borrowed_sell / borrowed_sell_diff as None.
+    if sbl_sold_balance is None:
+        sbl_sold_balance=_extract_section_table_value(text,sbl_heading,"借券賣出餘額",expected_unit="張")
+    if sbl_sold_change is None:
+        sbl_sold_change=_extract_section_table_value(text,sbl_heading,"借券賣出增減",expected_unit="張")
     sbl_scope_row=re.search(r"\|\s*借券賣出增減\s*\|[^|]*\|[^|]*\|\s*([^|]+)\|",text)
     sbl_scope_source=sbl_scope_row.group(1).strip() if sbl_scope_row else ""
     has_listed_scope=("上市" in sbl_scope_source and ("TWT93U" in sbl_scope_source or "上市" in sbl_scope_source))
@@ -1085,6 +1107,12 @@ def parse_data_report(report_path):
     elif sbl_change_listed is not None:
         sbl_sold_change_scope="上市（上櫃未取得）"
     elif sbl_change_otc is not None:
+        sbl_sold_change_scope="上櫃（上市未取得）"
+    elif has_listed_scope and has_otc_scope:
+        sbl_sold_change_scope="上市+上櫃"
+    elif has_listed_scope:
+        sbl_sold_change_scope="上市（上櫃未取得）"
+    elif has_otc_scope:
         sbl_sold_change_scope="上櫃（上市未取得）"
     elif re.search(r"借券賣出增減僅上櫃值",text):
         sbl_sold_change_scope="上櫃（上市 TWT93U 未取得）"
@@ -2095,35 +2123,47 @@ def run_17f_self_tests():
             conn.commit(); conn.close()
             assert init_db(invalid_db) is None
         # Correlation is pairwise and advisory: sparse history must never block output.
+        # DASHBOARD_UNIT_MAP block 41: fewer than 5 complete samples produce
+        # no matrix at all (no fabricated 8x8 placeholder, no 2-point
+        # correlation of exactly 1.0). Only complete rows count.
         with tempfile.TemporaryDirectory() as tmp:
             corr_db=str(pathlib.Path(tmp)/"correlation.db")
             corr_conn=init_db(corr_db)
             assert corr_conn is not None
-            corr_conn.execute(
-                "INSERT INTO v9_pro_history (date,spot_pct,foreign_spot) VALUES (?,?,?)",
-                ("2026-10-01",1,2)
-            )
-            corr_conn.execute(
-                "INSERT INTO v9_pro_history (date,spot_pct,foreign_spot) VALUES (?,?,?)",
-                ("2026-10-02",2,4)
-            )
+            for day in (1, 2):
+                corr_conn.execute(
+                    "INSERT INTO v9_pro_history (date,spot_pct,foreign_spot,foreign_fut,pcr,vix,rsi,k,d) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (f"2026-10-{day:02d}",day,day*10,day*100,0.5+day/100,15+day,30+day,20+day,25+day)
+                )
             corr_conn.commit(); corr_conn.close()
             sparse=calculate_historical_correlation(corr_db)
-            assert sparse["matrix"] and sparse["matrix"][0][1] == 1.0
-            assert sparse["sample_counts"][0][1] == 2
-            assert "樣本偏少" in sparse["desc"]
+            assert sparse["matrix"] == [] and sparse["labels"] == []
+            assert "2/5" in sparse["desc"] and "累積中" in sparse["desc"]
             empty_db=str(pathlib.Path(tmp)/"empty.db")
             empty=calculate_historical_correlation(empty_db)
-            assert len(empty["matrix"]) == 8 and all(len(row) == 8 for row in empty["matrix"]) and all(value is None for row in empty["matrix"] for value in row) and "累積中" in empty["desc"]
-            # A null field affects only pairs involving that field.
+            assert empty["matrix"] == [] and empty["labels"] == [] and "0/5" in empty["desc"] and "累積中" in empty["desc"]
+            # Five complete rows reach the threshold: a real 8x8 matrix.
             conn=sqlite3.connect(corr_db)
-            conn.execute("INSERT INTO v9_pro_history (date,spot_pct,foreign_spot,pcr) VALUES (?,?,?,?)",
-                         ("2026-10-03",3,6,0.8))
+            for day in (3, 4, 5):
+                conn.execute(
+                    "INSERT INTO v9_pro_history (date,spot_pct,foreign_spot,foreign_fut,pcr,vix,rsi,k,d) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (f"2026-10-{day:02d}",day,day*10,day*100,0.5+day/100,15+day,30+day,20+day,25+day)
+                )
+            conn.commit(); conn.close()
+            full=calculate_historical_correlation(corr_db)
+            assert len(full["matrix"]) == 8 and all(len(row) == 8 for row in full["matrix"])
+            assert full["matrix"][0][1] == 1.0
+            assert full["sample_counts"][0][1] == 5
+            assert "樣本有限" in full["desc"]
+            # An incomplete row only affects pairs involving its present fields.
+            conn=sqlite3.connect(corr_db)
+            conn.execute("INSERT INTO v9_pro_history (date,spot_pct,foreign_spot) VALUES (?,?,?)",
+                         ("2026-10-06",6,60))
             conn.commit(); conn.close()
             pairwise=calculate_historical_correlation(corr_db)
-            assert pairwise["sample_counts"][0][1] == 3
-            assert pairwise["sample_counts"][0][3] == 1
-            assert pairwise["matrix"][0][3] is None
+            assert pairwise["sample_counts"][0][1] == 6
+            assert pairwise["sample_counts"][0][3] == 5
+            assert pairwise["matrix"][0][3] == 1.0
             assert calculate_historical_correlation(corr_db,lookback=500)["sample_counts"][0][1] <= 60
         print("[17F SELF-TEST] PASS: full, sparse, empty-data, normalization, optimizer-before-score, T0-sqlite-date, v9-only-schema, invalid-schema-rejection, data-report-consistency, data-ui-05-correlation")
         return 0
