@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from src.sources import taifex
+from src.fetch_data import _snapshot_chain_source_label
 
 T0 = "2026-11-27"
 T1 = "2026-11-26"
@@ -129,6 +130,17 @@ class PrevChainFallbackTests(unittest.TestCase):
         self.assertEqual(chg["c_chg"], 30)
         self.assertEqual(chg["previous_chain_source"], "snapshot")
         self.assertNotIn(("futures-options-chain", T1), self.calls)
+
+    def test_source_label_names_fallback_and_keeps_snapshot_label(self):
+        fallback = {"c_chg": 30, "p_chg": -10, "snapshot_date": T1,
+                    "previous_chain_source": "worker_fallback",
+                    "previous_chain_date": T1}
+        label = _snapshot_chain_source_label(fallback, T1, T0)
+        self.assertIn("備援", label)
+        self.assertIn(T1, label)
+        snapshot = {"c_chg": 30, "snapshot_date": T1}
+        self.assertEqual(_snapshot_chain_source_label(snapshot, T1, T0),
+                         f"TAIFEX Proxy snapshot bundle ({T1}→{T0})")
 
 
 if __name__ == "__main__":

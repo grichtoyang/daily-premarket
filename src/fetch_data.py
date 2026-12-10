@@ -142,6 +142,9 @@ def _snapshot_chain_source_label(chain: dict | None, snapshot_date: str | None, 
         return MISSING
     prior_date = data.get("snapshot_date") or snapshot_date
     date_label = prior_date or "快照日期未提供"
+    if data.get("previous_chain_source") == "worker_fallback":
+        fb_date = data.get("previous_chain_date") or prior_date
+        return f"TAIFEX Proxy futures-options-chain 備援（{fb_date}→{t0}；快照 chain 缺失）"
     return f"TAIFEX Proxy snapshot bundle ({date_label}→{t0})"
 
 
@@ -1795,6 +1798,18 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
               f"call/put `{_top10_diag.get('call_rows', 0)}/{_top10_diag.get('put_rows', 0)}`")
             if _top10_diag.get("reason"):
                 A(f"- Worker KV 選擇權前十大原因：`{_top10_diag.get('reason')}`")
+    _t1_expected = _snap.get("expected_date")
+    if _t1_expected:
+        _t1_cov = {"collection_status": _snap.get("snapshot_collection_status"),
+                   "coverage": _snap.get("snapshot_coverage")}
+        _t1_status, _t1_complete, _t1_available, _t1_missing = _snapshot_coverage_fields(_t1_cov)
+        A(f"- Worker KV 前日快照（T-1 {_t1_expected}）：日期 `{_snap.get('date') or MISSING}`；collection_status `{_t1_status}`；coverage.complete `{_t1_complete}`")
+        if _t1_available is None or _t1_missing is None:
+            A("- Worker KV 前日快照覆蓋資訊：`unknown`（此快照未包含 coverage metadata；不能據此判定完整或不完整）")
+        else:
+            A(f"- Worker KV 前日快照：available `{', '.join(_t1_available) if _t1_available else '無'}`；missing `{', '.join(_t1_missing) if _t1_missing else '無'}`")
+        if (_snap.get("chain") or {}).get("previous_chain_source") == "worker_fallback":
+            A(f"- 選擇權 OI 前日 Chain 來源：Worker 端點備援（快照 chain 缺失），資料日期 `{(_snap.get('chain') or {}).get('previous_chain_date') or MISSING}`")
     if not _snap.get("chain"):
         _snap_unav.append("options.chain_oi_change")
     if not _snap.get("pos"):
