@@ -1385,6 +1385,14 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     _sdate = (_sb or {}).get("date")
     _sd = (_sb or {}).get("data") or {}
     snapchg = {"date": _sdate, "expected_date": _expected_snapshot_date}
+    if isinstance(_sb, dict):
+        snapchg["snapshot_collection_status"] = _sb.get("collection_status")
+        snapchg["snapshot_coverage"] = _sb.get("coverage")
+    print(f"[INFO] taifex T-1 snapshot expected={_expected_snapshot_date} bundle_date={_sdate} "
+          f"collection_status={snapchg.get('snapshot_collection_status')} "
+          f"chain_rows={len(_sd.get('chain') or [])} "
+          f"walls_present={bool((_sd.get('walls') or {}).get('primary_expiry'))}",
+          file=sys.stderr, flush=True)
     _roll, _roll_old = _chain_rollover(
         _sd.get("chain", []),
         ((_sd.get("walls") or {}).get("primary_expiry") or {}).get("contract_month"),
@@ -1416,6 +1424,8 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
             "不以跨日資料冒充日對日".format(_sdate, _expected_snapshot_date))
     else:
         _previous_chain = _sd.get("chain", [])
+        _prev_chain_source = "snapshot"
+        _prev_chain_fallback_date = None
         if chain_date != t0:
             snapchg["chain"] = None
             snapchg["chain_diagnostic"] = {
@@ -1425,13 +1435,42 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
                 "選擇權 OI 前日變化 unavailable：本日 Chain 實際日期 {}，T0 應為 {}；"
                 "不以遞補舊資料冒充當日資料".format(chain_date or "missing", t0))
         else:
+            if not _previous_chain:
+                # Fallback A: T-1 快照存在但 chain 為空／缺失時，直接打 Worker
+                # futures-options-chain?date=T-1（與本日 chain 同一條 _fetch 路徑）。
+                # 只接受回傳日期確為 T-1 且含有效列的 payload；否則維持 unavailable。
+                _fb = _fetch("futures-options-chain", _t1, timeout=90)
+                _fb_date = _iso8((_fb or {}).get("date")) if isinstance(_fb, dict) else None
+                _fb_rows = _rows(_fb) if _fb is not None else []
+                if _fb is not None and _fb_date == _t1 and _fb_rows:
+                    _previous_chain = _fb_rows
+                    _prev_chain_source = "worker_fallback"
+                    _prev_chain_fallback_date = _t1
+                    notes.append(
+                        f"選擇權 OI 前日比較採 Worker 端點備援：T-1 快照 chain 缺失，"
+                        f"改以 futures-options-chain?date={_t1} 取得前日 chain（資料日期 {_t1}）")
+                    print(f"[INFO] taifex previous-day chain fallback used: snapshot chain empty, "
+                          f"worker futures-options-chain date={_t1} rows={len(_previous_chain)}",
+                          file=sys.stderr, flush=True)
+                else:
+                    notes.append(
+                        f"選擇權 OI 前日比較備援未取得：T-1 快照 chain 缺失，"
+                        f"且 Worker 端點 futures-options-chain?date={_t1} 失敗或日期不符；維持 unavailable")
+                    print(f"[INFO] taifex previous-day chain fallback unavailable: snapshot chain empty, "
+                          f"worker futures-options-chain date={_t1} failed or date mismatch",
+                          file=sys.stderr, flush=True)
             snapchg["chain_diagnostic"] = _options_chain_oi_change_diagnostic(
                 chain, _previous_chain, prim_month)
             snapchg["chain"] = _options_chain_oi_change(chain, _previous_chain, prim_month)
             if snapchg["chain"] is not None:
                 snapchg["chain"].update({
                     "snapshot_date": _sdate, "current_date": t0,
-                    "source": "Cloudflare Worker KV snapshot bundle"})
+                    "source": ("Cloudflare Worker KV snapshot bundle"
+                               if _prev_chain_source == "snapshot"
+                               else f"Worker futures-options-chain fallback ({_t1}; snapshot chain empty)"),
+                    "previous_chain_source": _prev_chain_source,
+                    "previous_chain_date": _prev_chain_fallback_date or _sdate,
+                })
             if snapchg["chain"] is None:
                 _diag = snapchg["chain_diagnostic"]
                 notes.append(

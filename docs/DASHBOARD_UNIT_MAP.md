@@ -228,3 +228,10 @@
 - **同 T0 重跑限制**：首次產出若為落後值，同 T0 重跑會依既有凍結語義沿用首次值；要取得其後的新鮮值需 --force-rewrite。
 - **版本**：`pandas-market-calendars` 由 `>=4.4` 釘為 `==5.7.1`（venv 實測版，CI Python 3.11 相容，Requires-Python >=3.10）。
 
+
+## 2026-12-10 前日 Chain 抓取端備援 Fallback A
+
+- **備援**：前日（T-1）快照存在但 chain 為空／缺失時，改以 Worker `futures-options-chain?date=<T-1>` 直接取得前日 chain（與本日 chain 同一條 `_fetch` 路徑），用於 OI 變化與 Walls 前日比較，並標明實際日期與備援來源；來源標示為「TAIFEX Proxy futures-options-chain 備援（T-1→T0；快照 chain 缺失）」。
+- **fail-closed**：端點失敗、回傳日期不是 T-1、或回傳空 chain 時，一律維持 unavailable，reason 仍為 `primary_expiry_chain_empty`；絕不編造變化。本日 chain 實際日期不是 T0 時不啟用備援（先以 `current_chain_date_mismatch` 拒絕比較）。
+- **監控**：`taifex.build` 以 `[INFO] taifex T-1 snapshot ...` 記錄 T-1 快照的 collection_status、chain 列數與 walls 有無；報告 §18 以相同口徑呈現 T-1 快照的 collection_status／coverage.complete／available／missing；備援啟用時另有註記行。
+- **限制**：備援只救「快照漏存但上游正常」的日子；上游同時逾時（如 2026-11-20 的 `TXO_CHAIN_BOTH_SOURCES_TIMEOUT`）時備援同樣失敗。快照 chain 齊全時不呼叫備援端點。
