@@ -189,24 +189,45 @@ def _quote_chart_meta(sym: str, expected_date: str) -> dict | None:
 
 
 
-def _apply_asia_freshness(rows: list[tuple], expected_date: str | dict | None) -> list[tuple]:
-    """Validate each Asian quote against its own exchange's latest completed session.
+def _apply_asia_freshness(rows: list[tuple], expected_date: str | dict | None,
+                          previous_date: dict | None = None) -> list[tuple]:
+    """Validate each Asian quote against its own exchange's T0-anchored session.
 
     A mapping is keyed by Yahoo symbol. A plain date remains supported for older
     callers/tests. Missing quotes or unavailable exchange calendars fail closed.
+    A quote dated exactly one session before the expected date is kept and
+    labelled lagged (落後 1 日) instead of blanked; a quote dated after the
+    expected date is rejected (T0 look-ahead is never accepted). Without a
+    previous-session mapping, older quotes still fail closed as before.
     """
     if expected_date is None:
         return rows
     for name, q in rows:
         symbol = q.get("symbol")
         expected = expected_date.get(symbol) if isinstance(expected_date, dict) else expected_date
+        previous = (previous_date or {}).get(symbol) if isinstance(previous_date, dict) else previous_date
         actual_date = q.get("date")
         if q.get("price") is not None and expected and actual_date == expected:
+            print(f"[INFO] asia freshness {symbol} date={actual_date} expected={expected} decision=fresh")
+            continue
+        if (q.get("price") is not None and expected and previous
+                and actual_date == previous):
+            reason = (f"{name}資料日期 {actual_date}，較該市場最近已收盤交易日 {expected} 落後 1 日"
+                      "（已保留上一交易日收盤）")
+            q["lagged"] = True
+            q["lag_sessions"] = 1
+            q["lag_reason"] = reason
+            q["source"] = f"{q.get('source') or 'Yahoo Finance'}（落後 1 日，資料日期 {actual_date}）"
+            print(f"[INFO] asia freshness {symbol} date={actual_date} expected={expected} "
+                  f"previous={previous} decision=lagged")
             continue
         if q.get("price") is None:
             reason = f"{name}本次未取得報價；該市場最近已收盤交易日 {expected or '無法驗證'}"
         elif not expected:
             reason = f"{name}無法取得交易所最近已收盤交易日，日期驗證失敗"
+        elif actual_date and expected and actual_date > expected:
+            reason = (f"{name}資料日期 {actual_date} 晚於該市場最近已收盤交易日 {expected}"
+                      "（T0 之後行情，已排除）")
         else:
             reason = f"{name}資料日期 {actual_date or '缺失'} 與該市場最近已收盤交易日 {expected} 不一致"
         q["stale"] = True
@@ -216,6 +237,8 @@ def _apply_asia_freshness(rows: list[tuple], expected_date: str | dict | None) -
         q["pct"] = None
         q["ok"] = False
         q["source"] = f"Yahoo Finance（{reason}，已排除）"
+        print(f"[INFO] asia freshness {symbol} date={actual_date} expected={expected} "
+              f"previous={previous} decision=stale reason={reason}")
     return rows
 
 
@@ -245,8 +268,49 @@ def _expected_exchange_session_date(
     return closed.index[-1].date().isoformat()
 
 
-def _expected_asia_session_dates(now: datetime | None = None) -> dict[str, str | None]:
-    """Resolve latest completed session independently for each Asian exchange."""
+def _expected_exchange_session_on_or_before(calendar_name: str, t0: str) -> str:
+    """Return the last exchange session on or before T0.
+
+    T0 itself when it is a trading day; otherwise the most recent prior
+    trading day (e.g. JPX 2026-11-20 for T0 2026-11-23, a JPX holiday).
+    """
+    import pandas as pd
+    import pandas_market_calendars as mcal
+
+    t0_date = pd.Timestamp(t0).date()
+    calendar = mcal.get_calendar(calendar_name)
+    schedule = calendar.schedule(
+        start_date=(t0_date - timedelta(days=30)).isoformat(),
+        end_date=t0_date.isoformat(),
+    )
+    if schedule.empty:
+        raise RuntimeError(f"{calendar_name} calendar returned no sessions on or before {t0}")
+    return schedule.index[-1].date().isoformat()
+
+
+def _session_before(calendar_name: str, session_date: str) -> str | None:
+    """Return the exchange session immediately before session_date, or None."""
+    import pandas as pd
+    import pandas_market_calendars as mcal
+
+    day = pd.Timestamp(session_date).date()
+    calendar = mcal.get_calendar(calendar_name)
+    schedule = calendar.schedule(
+        start_date=(day - timedelta(days=30)).isoformat(),
+        end_date=day.isoformat(),
+    )
+    if len(schedule.index) < 2:
+        return None
+    return schedule.index[-2].date().isoformat()
+
+
+def _expected_asia_session_dates(now: datetime | None = None, t0: str | None = None) -> dict[str, str | None]:
+    """Resolve latest completed session independently for each Asian exchange.
+
+    With t0, anchor to T0: each exchange's last session on or before T0, so a
+    late run no longer demands data newer than T0. Without t0, keep the legacy
+    wall-clock behaviour (latest fully closed session as of now).
+    """
     exchanges = {
         "^N225": ("JPX", "Asia/Tokyo"),
         "^KS11": ("XKRX", "Asia/Seoul"),
@@ -257,9 +321,35 @@ def _expected_asia_session_dates(now: datetime | None = None) -> dict[str, str |
     result: dict[str, str | None] = {}
     for symbol, (calendar_name, timezone_name) in exchanges.items():
         try:
-            result[symbol] = _expected_exchange_session_date(calendar_name, timezone_name, now)
+            if t0 is not None:
+                result[symbol] = _expected_exchange_session_on_or_before(calendar_name, t0)
+            else:
+                result[symbol] = _expected_exchange_session_date(calendar_name, timezone_name, now)
         except Exception as e:  # noqa: BLE001
             print(f"[WARN] {calendar_name} calendar unavailable for {symbol}: {e}")
+            result[symbol] = None
+    return result
+
+
+def _previous_asia_session_dates(expected: dict[str, str | None]) -> dict[str, str | None]:
+    """Session immediately before each expected date, per exchange calendar."""
+    exchanges = {
+        "^N225": "JPX",
+        "^KS11": "XKRX",
+        "^HSI": "HKEX",
+        "000001.SS": "SSE",
+        "399001.SZ": "SSE",
+    }
+    result: dict[str, str | None] = {}
+    for symbol, calendar_name in exchanges.items():
+        exp = expected.get(symbol)
+        if not exp:
+            result[symbol] = None
+            continue
+        try:
+            result[symbol] = _session_before(calendar_name, exp)
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] {calendar_name} calendar unavailable for previous session of {symbol}: {e}")
             result[symbol] = None
     return result
 
@@ -364,10 +454,17 @@ def _refresh_stale_market_quotes(
 
 
 def get_all(expected_date: str | None = None) -> dict:
-    """{group: [(name, quote)]}; validate only completed sessions for each exchange."""
+    """{group: [(name, quote)]}; validate only completed sessions for each exchange.
+
+    expected_date (T0) anchors the Asian expected sessions: each exchange's
+    last session on or before T0. Without it, the legacy wall-clock anchor is
+    used. ADR freshness stays wall-clock anchored.
+    """
     from concurrent.futures import ThreadPoolExecutor
     now_utc = datetime.now(timezone.utc)
-    expected_asia = _expected_asia_session_dates(now_utc)
+    expected_asia = _expected_asia_session_dates(now_utc, t0=expected_date)
+    previous_asia = _previous_asia_session_dates(expected_asia)
+    print(f"[INFO] asia expected sessions t0={expected_date} expected={expected_asia} previous={previous_asia}")
     try:
         expected_us_session = _expected_us_session_date(now_utc)
     except Exception as e:  # noqa: BLE001
@@ -390,7 +487,7 @@ def get_all(expected_date: str | None = None) -> dict:
 
     _refresh_stale_market_quotes(out, expected_asia, expected_us_session)
     if "亞洲主要指數" in out:
-        out["亞洲主要指數"] = _apply_asia_freshness(out["亞洲主要指數"], expected_asia)
+        out["亞洲主要指數"] = _apply_asia_freshness(out["亞洲主要指數"], expected_asia, previous_asia)
     if "台灣相關ADR" in out:
         out["台灣相關ADR"] = _apply_adr_freshness(out["台灣相關ADR"], expected_us_session)
     return out

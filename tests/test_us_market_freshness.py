@@ -6,7 +6,9 @@ import pandas as pd
 
 from src.sources.us_market import (
     _apply_asia_freshness, _apply_adr_freshness, _expected_us_session_date,
-    _expected_asia_session_dates, _quote_chart_meta, _refresh_stale_market_quotes,
+    _expected_asia_session_dates, _expected_exchange_session_on_or_before,
+    _previous_asia_session_dates, _quote_chart_meta, _refresh_stale_market_quotes,
+    get_all,
 )
 
 
@@ -25,14 +27,40 @@ class AsianMarketFreshnessTests(unittest.TestCase):
             for name, symbol, price, day in dates
         ]
 
-    def test_entire_asia_batch_older_than_t0_is_marked_unavailable(self):
+    def test_one_session_lagged_batch_is_kept_with_lag_label(self):
         rows = self._rows([
             ("日經225", "^N225", 59444.21, "2026-11-19"),
             ("韓國KOSPI", "^KS11", 5137.89, "2026-11-19"),
             ("香港恆生", "^HSI", 22841.62, "2026-11-19"),
         ])
+        expected = {"^N225": "2026-11-20", "^KS11": "2026-11-20", "^HSI": "2026-11-20"}
+        previous = {"^N225": "2026-11-19", "^KS11": "2026-11-19", "^HSI": "2026-11-19"}
 
-        result = _apply_asia_freshness(rows, "2026-11-20")
+        result = _apply_asia_freshness(rows, expected, previous)
+
+        for _, quote in result:
+            self.assertNotIn("stale", quote)
+            self.assertTrue(quote["lagged"])
+            self.assertEqual(quote["lag_sessions"], 1)
+            self.assertTrue(quote["ok"])
+            self.assertIsNotNone(quote["price"])
+            self.assertIsNotNone(quote["change"])
+            self.assertIsNotNone(quote["pct"])
+            self.assertEqual(quote["date"], "2026-11-19")
+            self.assertIn("落後 1 日", quote["source"])
+            self.assertIn("落後 1 日", quote["lag_reason"])
+
+    def test_two_sessions_old_batch_is_still_blanked(self):
+        rows = self._rows([
+            ("日經225", "^N225", 59444.21, "2026-11-18"),
+            ("香港恆生", "^HSI", 22841.62, "2026-11-18"),
+        ])
+
+        result = _apply_asia_freshness(
+            rows,
+            {"^N225": "2026-11-20", "^HSI": "2026-11-20"},
+            {"^N225": "2026-11-19", "^HSI": "2026-11-19"},
+        )
 
         for _, quote in result:
             self.assertTrue(quote["stale"])
@@ -40,9 +68,39 @@ class AsianMarketFreshnessTests(unittest.TestCase):
             self.assertIsNone(quote["price"])
             self.assertIsNone(quote["change"])
             self.assertIsNone(quote["pct"])
-            self.assertEqual(quote["date"], "2026-11-19")
+            self.assertEqual(quote["date"], "2026-11-18")
             self.assertTrue(quote["stale_reason"])
             self.assertIn("不一致", quote["stale_reason"])
+
+    def test_older_quote_without_previous_info_still_fails_closed(self):
+        # Legacy callers (plain date, no previous-session mapping) keep the old
+        # fail-closed behaviour; this is what v9_pro_builder's self-test relies on.
+        rows = self._rows([
+            ("日經225", "^N225", 59444.21, "2026-11-19"),
+        ])
+
+        result = _apply_asia_freshness(rows, "2026-11-20")
+
+        quote = result[0][1]
+        self.assertTrue(quote["stale"])
+        self.assertFalse(quote["ok"])
+        self.assertIsNone(quote["price"])
+        self.assertIn("不一致", quote["stale_reason"])
+
+    def test_quote_dated_after_expected_is_rejected(self):
+        # The 2026-11-26 report carried 2026-11-27 intraday prices for T0 11-26;
+        # a quote newer than the T0-anchored expected date must never be accepted.
+        rows = self._rows([("日經225", "^N225", 57485.82, "2026-11-27")])
+
+        result = _apply_asia_freshness(
+            rows, {"^N225": "2026-11-26"}, {"^N225": "2026-11-25"},
+        )
+
+        quote = result[0][1]
+        self.assertTrue(quote["stale"])
+        self.assertFalse(quote["ok"])
+        self.assertIsNone(quote["price"])
+        self.assertIn("T0 之後", quote["stale_reason"])
 
     def test_batch_with_t0_data_is_not_rejected(self):
         rows = self._rows([
@@ -57,23 +115,28 @@ class AsianMarketFreshnessTests(unittest.TestCase):
             self.assertTrue(quote["ok"])
             self.assertIsNotNone(quote["price"])
 
-    def test_older_single_market_is_rejected_when_another_market_has_t0(self):
+    def test_older_single_market_is_lagged_while_fresh_market_passes(self):
         # Freshness is evaluated per index; another market's T0 quote cannot
-        # make this older quote appear current.
+        # make this older quote appear current. One session behind is kept
+        # with a lag label instead of being blanked.
         rows = self._rows([
             ("日經225", "^N225", 56000.0, "2026-11-20"),
             ("香港恆生", "^HSI", 22841.62, "2026-11-19"),
         ])
 
-        result = _apply_asia_freshness(rows, "2026-11-20")
+        result = _apply_asia_freshness(
+            rows,
+            {"^N225": "2026-11-20", "^HSI": "2026-11-20"},
+            {"^N225": "2026-11-19", "^HSI": "2026-11-19"},
+        )
 
         self.assertFalse(result[0][1].get("stale", False))
+        self.assertNotIn("lagged", result[0][1])
         self.assertEqual(result[0][1]["price"], 56000.0)
-        self.assertTrue(result[1][1]["stale"])
-        self.assertFalse(result[1][1]["ok"])
-        self.assertIsNone(result[1][1]["price"])
-        self.assertIsNone(result[1][1]["change"])
-        self.assertIsNone(result[1][1]["pct"])
+        self.assertTrue(result[1][1].get("lagged"))
+        self.assertTrue(result[1][1]["ok"])
+        self.assertEqual(result[1][1]["price"], 22841.62)
+        self.assertEqual(result[1][1]["date"], "2026-11-19")
 
 
     def test_asia_freshness_uses_exchange_specific_expected_dates(self):
@@ -112,6 +175,57 @@ class AsianMarketFreshnessTests(unittest.TestCase):
             "^HSI": "2026-11-27", "000001.SS": "2026-11-27",
             "399001.SZ": "2026-11-27",
         })
+
+    def test_expected_asia_dates_anchor_to_t0_not_wall_clock(self):
+        # 2026-11-23 is a JPX holiday (Labour Thanksgiving Day); T0 anchoring
+        # must give ^N225 the previous JPX session 2026-11-20, and the result
+        # must not move when the run happens days later.
+        early = _expected_asia_session_dates(
+            datetime(2026, 11, 24, 16, 15, tzinfo=timezone.utc), t0="2026-11-23"
+        )
+        late = _expected_asia_session_dates(
+            datetime(2026, 11, 26, 9, 0, tzinfo=timezone.utc), t0="2026-11-23"
+        )
+        self.assertEqual(early, late)
+        self.assertEqual(early["^N225"], "2026-11-20")
+        self.assertEqual(early["^KS11"], "2026-11-23")
+        self.assertEqual(early["^HSI"], "2026-11-23")
+        self.assertEqual(early["000001.SS"], "2026-11-23")
+        self.assertEqual(early["399001.SZ"], "2026-11-23")
+
+    def test_expected_exchange_session_on_or_before_t0(self):
+        self.assertEqual(_expected_exchange_session_on_or_before("JPX", "2026-11-23"), "2026-11-20")
+        self.assertEqual(_expected_exchange_session_on_or_before("JPX", "2026-11-20"), "2026-11-20")
+        self.assertEqual(_expected_exchange_session_on_or_before("SSE", "2026-11-23"), "2026-11-23")
+
+    def test_previous_asia_session_dates(self):
+        result = _previous_asia_session_dates({
+            "^N225": "2026-11-20", "^KS11": "2026-11-20", "^HSI": "2026-11-20",
+            "000001.SS": "2026-11-20", "399001.SZ": "2026-11-20",
+        })
+        self.assertEqual(result, {
+            "^N225": "2026-11-19", "^KS11": "2026-11-19", "^HSI": "2026-11-19",
+            "000001.SS": "2026-11-19", "399001.SZ": "2026-11-19",
+        })
+
+    def test_get_all_anchors_asia_to_t0(self):
+        seen = {}
+
+        def _fake_quote(symbol, expected_date=None):
+            seen[symbol] = expected_date
+            return {"symbol": symbol, "price": 100.0, "change": 1.0, "pct": 1.0,
+                    "date": expected_date, "retrieved_at": "2026-11-24T00:00:00+00:00",
+                    "exchange_timezone": "Asia/Tokyo", "source": "mock", "ok": True}
+
+        with patch("src.sources.us_market.quote", side_effect=_fake_quote), \
+                patch("src.sources.us_market._expected_us_session_date",
+                      return_value="2026-11-24"):
+            result = get_all(expected_date="2026-11-23")
+        self.assertEqual(seen["^N225"], "2026-11-20")
+        self.assertEqual(seen["^HSI"], "2026-11-23")
+        for _, q in result["亞洲主要指數"]:
+            self.assertNotIn("stale", q)
+            self.assertTrue(q["ok"])
 
 
     def test_quote_prefers_fresher_meta_timestamp_over_stale_daily_bars(self):
