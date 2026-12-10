@@ -1109,7 +1109,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
             ("前十大交易人多空淨 OI", _f2s(_t10["net"]), _t10_src if _t10["net"] is not None else MISSING),
             ("多空淨 OI 變化" + _t10chg_lbl,
              _f2s(_t10chg["chg"]) if _t10chg else MISSING,
-             SRC_SNAP if _t10chg and _t10chg.get("chg") is not None else ("換月基準重建" if _t10chg and _t10chg.get("status") == "rollover_baseline_reset" else MISSING))],
+             SRC_SNAP if _t10chg and _t10chg.get("chg") is not None else ("換月首日，無前日基準" if _t10chg and _t10chg.get("status") == "rollover_baseline_reset" else MISSING))],
            ("項目", "口數", "資料來源")))
     A(f"- 資料日期：{_t10['date'] or MISSING} (TypeOfTraders=0 全部交易人；契約月份 {_t10['month'] or MISSING})")
     A("")
@@ -1208,7 +1208,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
             ("前十大交易人多空淨 OI", _f2s(_t10["net"]), _t10_src if _t10["net"] is not None else MISSING),
             ("前十大交易人多空淨 OI 變化" + _t10chg_lbl,
              _f2s(_t10chg["chg"]) if _t10chg else MISSING,
-             SRC_SNAP if _t10chg and _t10chg.get("chg") is not None else ("換月基準重建" if _t10chg and _t10chg.get("status") == "rollover_baseline_reset" else MISSING))],
+             SRC_SNAP if _t10chg and _t10chg.get("chg") is not None else ("換月首日，無前日基準" if _t10chg and _t10chg.get("status") == "rollover_baseline_reset" else MISSING))],
            ("項目", "口數", "資料來源")))
     A("")
     A("#### 7.4 夜盤劇本分類 (規則對應：夜盤漲跌（漲／跌／持平）× 外資夜盤偏多空（偏多／偏空／中性）)")
@@ -1700,7 +1700,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
             ("買權多空淨 OI", _f2s(_t10c["net"]), _t10c_src if _t10c["net"] is not None else MISSING),
             ("買權多空淨 OI 變化" + _t10c_lbl,
              _f2s(_t10c_chg["chg"]) if _t10c_chg else MISSING,
-             SRC_SNAP if _t10c_chg and _t10c_chg.get("chg") is not None else ("換月基準重建" if _t10c_chg and _t10c_chg.get("status") == "rollover_baseline_reset" else MISSING))],
+             SRC_SNAP if _t10c_chg and _t10c_chg.get("chg") is not None else ("換月首日，無前日基準" if _t10c_chg and _t10c_chg.get("status") == "rollover_baseline_reset" else MISSING))],
            ("項目", "口數", "資料來源")))
     A("")
     A(_tbl([("賣權多方 OI", _fi(_t10p["buy"]), _t10p_src if _t10p["buy"] is not None else MISSING),
@@ -1708,7 +1708,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
             ("賣權多空淨 OI", _f2s(_t10p["net"]), _t10p_src if _t10p["net"] is not None else MISSING),
             ("賣權多空淨 OI 變化" + _t10p_lbl,
              _f2s(_t10p_chg["chg"]) if _t10p_chg else MISSING,
-             SRC_SNAP if _t10p_chg and _t10p_chg.get("chg") is not None else ("換月基準重建" if _t10p_chg and _t10p_chg.get("status") == "rollover_baseline_reset" else MISSING))],
+             SRC_SNAP if _t10p_chg and _t10p_chg.get("chg") is not None else ("換月首日，無前日基準" if _t10p_chg and _t10p_chg.get("status") == "rollover_baseline_reset" else MISSING))],
            ("項目", "口數", "資料來源")))
     A(f"- 資料日期：買權 {_t10c['date'] or MISSING}／賣權 {_t10p['date'] or MISSING} "
       f"(TypeOfTraders=0 全部交易人；契約月份 {_t10c['month'] or MISSING})")
@@ -1722,7 +1722,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
             return (zh, _f2s(chg["chg"]),
                     f"{chg['prev_date']}→{chg['cur_date']}", SRC_SNAP)
         if chg and chg.get("status") == "rollover_baseline_reset":
-            return (zh, MISSING, "—", "換月基準重建")
+            return (zh, MISSING, "—", "換月首日，無前日基準")
         return (zh, MISSING, "—", "歷史快照／比較資料不可用")
     A(_tbl([_t10r(_t10chg, "期貨前十大"),
             _t10r(_t10c_chg, "買權前十大"),

@@ -1562,7 +1562,7 @@ def snap_top10_change(month: str, t0: str, cur_net, cur_date: str | None = None,
                       dataset: str = "top10fut", callput: str | None = None) -> dict | None:
     """前十大淨變化 (Worker T0 快照；Top10 內容日期 T-1)。dataset: top10fut (期貨) / top10opt (選擇權，需 callput)。
     上游 OpenAPI 落後約一日 (最新 = T-1)，取指定契約月份最新內容日期；
-    若快照只有其他契約月份，回傳換月基準重建狀態；不跨月份、不將缺值補零。
+    若快照只有其他契約月份，回傳換月首日無前日基準狀態；不跨月份、不將缺值補零。
     快照不存在、指定買賣方資料不存在或數值不完整時回傳 None。
     同月份有效比較回傳 {chg, status=available, prev_date, cur_date, snap_date}；
     前快照只有其他契約月份時回傳 status=rollover_baseline_reset，不跨月相減；
