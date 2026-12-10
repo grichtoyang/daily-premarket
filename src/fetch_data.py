@@ -297,6 +297,29 @@ def _night_scenario(nchg, fgn):
     return _play, _cond, _feat
 
 
+def _wide_range_flip_label(diag, flip) -> str:
+    """Render a wide-range Flip outcome.
+
+    A zero-crossing search that finds no crossing is a result, not missing
+    data: the value is honestly "no crossing in the scanned range", never a
+    fabricated Flip level. The formal Flip column stays unavailable, because
+    no crossing inside the scanned range says nothing about prices outside it.
+    """
+    value = (flip or {}).get("estimated_underlying")
+    if value is not None:
+        return _f2(value)
+    diag = diag or {}
+    if diag.get("zero_crossings") == 0:
+        min_gex = diag.get("min_net_gex_1pct")
+        max_gex = diag.get("max_net_gex_1pct")
+        if min_gex is not None and float(min_gex) >= 0:
+            return "無交叉（區間內 Net GEX 恆正）"
+        if max_gex is not None and float(max_gex) <= 0:
+            return "無交叉（區間內 Net GEX 恆負）"
+        return "無交叉"
+    return MISSING
+
+
 def _sbl_publication_line(market: str, metadata: dict | None) -> str:
     """Render scheduled update and observed query time separately.
 
@@ -1545,7 +1568,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         A(f"- 起點／終點 Net GEX：{_f2(_wide_flip_diag.get('start_net_gex_1pct'))}／{_f2(_wide_flip_diag.get('end_net_gex_1pct'))}")
         A(f"- 搜尋區間最低／最高 Net GEX：{_f2(_wide_flip_diag.get('min_net_gex_1pct'))}／{_f2(_wide_flip_diag.get('max_net_gex_1pct'))}")
         A(f"- 正負號交叉次數：{_wide_flip_diag.get('zero_crossings', MISSING)}")
-        A(f"- 擴大區間診斷 Flip：{_f2((_gm.get('wide_range_flip') or {}).get('estimated_underlying'))}")
+        A(f"- 擴大區間診斷 Flip：{_wide_range_flip_label(_wide_flip_diag, _gm.get('wide_range_flip'))}")
     _gex_wide_flip_diag = _gm.get("gex_wide_range_flip_diagnostics") or {}
     if _gex_wide_flip_diag and _gm.get("wide_range_flip_diagnostics_source") != "options-gamma-levels":
         A("")
@@ -1555,7 +1578,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         A(f"- 起點／終點 Net GEX：{_f2(_gex_wide_flip_diag.get('start_net_gex_1pct'))}／{_f2(_gex_wide_flip_diag.get('end_net_gex_1pct'))}")
         A(f"- 搜尋區間最低／最高 Net GEX：{_f2(_gex_wide_flip_diag.get('min_net_gex_1pct'))}／{_f2(_gex_wide_flip_diag.get('max_net_gex_1pct'))}")
         A(f"- 正負號交叉次數：{_gex_wide_flip_diag.get('zero_crossings', MISSING)}")
-        A(f"- 擴大區間 GEX Flip：{_f2((_gm.get('gex_wide_range_flip') or {}).get('estimated_underlying'))}")
+        A(f"- 擴大區間 GEX Flip：{_wide_range_flip_label(_gex_wide_flip_diag, _gm.get('gex_wide_range_flip'))}")
     A("")
     A("### 14A．GEX 整體曝險與履約價分布")
     A("")
