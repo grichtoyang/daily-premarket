@@ -5,6 +5,8 @@ daily CSVs: Yahoo had no 2026-12-10 close for ^N225/^KS11, Stooq did, and
 Stooq's 12/07-12/09 completed-session closes match Yahoo exactly. The HTTP
 fetch is always mocked; unit tests never hit the live network.
 """
+import contextlib
+import io
 import unittest
 from unittest.mock import Mock, patch
 
@@ -43,11 +45,22 @@ NKX_CSV_NO_EXPECTED = """Date,Open,High,Low,Close,Volume
 """
 
 
-def _csv_response(text):
+def _csv_response(text, content_type="text/csv"):
     response = Mock()
     response.raise_for_status.return_value = None
+    response.status_code = 200
+    response.headers = {"Content-Type": content_type}
+    response.content = text.encode("utf-8")
     response.text = text
     return response
+
+
+# A non-CSV body Stooq might return to a blocked client (run #229 shape:
+# 2xx, no exception, no usable row, and nothing was logged).
+HTML_BODY = (
+    "<html><head><title>Access denied</title></head>"
+    "<body>Please enable JavaScript to continue</body></html>"
+)
 
 
 def _yahoo_quote(symbol, price, date):
@@ -84,6 +97,48 @@ class StooqFallbackTests(unittest.TestCase):
         self.assertAlmostEqual(result["pct"], (5351.09 - 5260.88) / 5260.88 * 100, places=4)
         self.assertIn("Stooq", result["source"])
         self.assertTrue(result["ok"])
+
+    def test_stooq_request_uses_browser_user_agent(self):
+        # Run #229: the runner's custom "daily-premarket/1.0" User-Agent got
+        # a 2xx response with no usable CSV row. Stooq must now be asked
+        # with a desktop-browser User-Agent; the shared HEADERS (Yahoo) and
+        # the Accept header are untouched.
+        with patch("requests.get", return_value=_csv_response(NKX_CSV)) as get:
+            self.assertIsNotNone(_quote_stooq("^N225", "2026-12-10"))
+        headers = get.call_args.kwargs["headers"]
+        self.assertIn("Mozilla/5.0", headers["User-Agent"])
+        self.assertNotIn("daily-premarket/1.0", headers["User-Agent"])
+        self.assertEqual(headers["Accept"], "text/csv")
+
+    def test_html_body_returns_none_and_logs_diagnostics(self):
+        # A 2xx non-CSV body must return None and log what Stooq actually
+        # returned (status, content type, body length, snippet) so the next
+        # failure is diagnosable instead of a silent no_quote.
+        response = _csv_response(HTML_BODY, content_type="text/html; charset=utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            with patch("requests.get", return_value=response):
+                self.assertIsNone(_quote_stooq("^N225", "2026-12-10"))
+        log = out.getvalue()
+        self.assertIn("[WARN] stooq fallback unusable ^N225", log)
+        self.assertIn("expected=2026-12-10", log)
+        self.assertIn("status=200", log)
+        self.assertIn("text/html; charset=utf-8", log)
+        self.assertIn("Access denied", log)
+        self.assertIn("body_len=", log)
+
+    def test_empty_or_missing_row_logs_diagnostics(self):
+        # Empty CSV, header-only CSV, and a CSV without the expected-date
+        # row all return None, and each logs the unusable-response line.
+        for text in ("", "Date,Open,High,Low,Close,Volume\n", NKX_CSV_NO_EXPECTED):
+            with self.subTest(text=text[:40]):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    with patch("requests.get", return_value=_csv_response(text)):
+                        self.assertIsNone(_quote_stooq("^N225", "2026-12-10"))
+                log = out.getvalue()
+                self.assertIn("[WARN] stooq fallback unusable ^N225", log)
+                self.assertIn("expected=2026-12-10", log)
+                self.assertIn("status=200", log)
+                self.assertIn("body_len=", log)
 
     def test_stale_yahoo_quote_is_replaced_by_fresh_stooq_quote(self):
         # The 2026-12-11 run #228 shape: Yahoo returned the 12/11 intraday

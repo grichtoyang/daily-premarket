@@ -195,6 +195,15 @@ def _quote_chart_meta(sym: str, expected_date: str) -> dict | None:
 # has no Stooq symbol and is deliberately absent: it is never attempted.
 _STOOQ_SYMBOLS = {"^N225": "^NKX", "^KS11": "^KOSPI", "^HSI": "^HSI", "000001.SS": "^SHC"}
 _STOOQ_SOURCE_LABEL = "Stooq 備援（日線 CSV）"
+# Stooq serves the plain CSV to a real browser. The shared HEADERS carry a
+# custom "daily-premarket/1.0" User-Agent, and in run #229 the runner got a
+# 2xx response with no usable CSV row for that UA; send a desktop-browser
+# User-Agent for Stooq only (Yahoo requests keep the shared HEADERS).
+_STOOQ_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+_STOOQ_HEADERS = {"User-Agent": _STOOQ_USER_AGENT, "Accept": "text/csv"}
 
 
 def _stooq_close(row: dict) -> float | None:
@@ -207,6 +216,37 @@ def _stooq_close(row: dict) -> float | None:
         return None
 
 
+def _log_stooq_unusable(symbol: str, expected_date: str, response, reason: str) -> None:
+    """Log what Stooq returned when its CSV cannot be used.
+
+    Run #229 got a 2xx response with no usable row and nothing was logged,
+    so the failure was undiagnosable. Record the HTTP status, Content-Type,
+    body length in bytes and a short snippet (newlines flattened, at most
+    300 chars) so the next failure shows exactly what Stooq returned.
+    """
+    try:
+        status = response.status_code
+    except Exception:  # noqa: BLE001
+        status = "?"
+    try:
+        content_type = response.headers.get("Content-Type")
+    except Exception:  # noqa: BLE001
+        content_type = None
+    try:
+        raw = response.content
+        body_len = len(raw)
+        text = raw.decode("utf-8", "replace") if isinstance(raw, (bytes, bytearray)) else str(raw)
+    except Exception:  # noqa: BLE001
+        text = getattr(response, "text", "") or ""
+        body_len = len(str(text).encode("utf-8", "replace"))
+    snippet = " ".join(str(text).split())[:300]
+    print(
+        f"[WARN] stooq fallback unusable {symbol} expected={expected_date} "
+        f"reason={reason} status={status} content_type={content_type} "
+        f"body_len={body_len} snippet={snippet!r}"
+    )
+
+
 def _quote_stooq(symbol: str, expected_date: str) -> dict | None:
     """Fetch the expected-date close from Stooq's free daily CSV.
 
@@ -217,7 +257,10 @@ def _quote_stooq(symbol: str, expected_date: str) -> dict | None:
     the session is still open. Change/pct come from the CSV row immediately
     before the expected-date row. Returns None when the expected-date row is
     absent, the fetch fails, or the CSV is unparseable: the quote is then
-    unavailable; a Stooq previous-session row is never substituted.
+    unavailable; a Stooq previous-session row is never substituted. The
+    request uses a desktop-browser User-Agent (see _STOOQ_HEADERS); when the
+    response cannot be used, the status, content type and a body snippet are
+    logged so the failure is diagnosable.
     """
     stooq_symbol = _STOOQ_SYMBOLS.get(symbol)
     if not stooq_symbol:
@@ -225,7 +268,7 @@ def _quote_stooq(symbol: str, expected_date: str) -> dict | None:
     try:
         r = requests.get(
             f"https://stooq.com/q/d/l/?s={stooq_symbol}&i=d",
-            headers={**HEADERS, "Accept": "text/csv"}, timeout=20,
+            headers=_STOOQ_HEADERS, timeout=20,
         )
         r.raise_for_status()
         rows = list(csv.DictReader(io.StringIO(r.text)))
@@ -234,11 +277,16 @@ def _quote_stooq(symbol: str, expected_date: str) -> dict | None:
             if (row.get("Date") or "").strip() == expected_date:
                 target_idx = idx
                 break
-        if target_idx is None or target_idx == 0:
+        if target_idx is None:
+            _log_stooq_unusable(symbol, expected_date, r, "expected-date row not found")
+            return None
+        if target_idx == 0:
+            _log_stooq_unusable(symbol, expected_date, r, "expected-date row is first row (no previous close)")
             return None
         close = _stooq_close(rows[target_idx])
         prev_close = _stooq_close(rows[target_idx - 1])
         if close is None or prev_close in (None, 0):
+            _log_stooq_unusable(symbol, expected_date, r, "close or previous close missing")
             return None
         change = close - prev_close
         return {

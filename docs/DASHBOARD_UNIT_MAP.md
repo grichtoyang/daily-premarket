@@ -249,6 +249,7 @@
 - **fail-closed**：Yahoo 與 Stooq 都無預期日收盤時維持 unavailable；絕不用上一交易日收盤頂替；Stooq 抓取失敗、CSV 空白或無法解析時亦同。`_validate_market_quote_completeness` 不放寬。
 - **順序**：Yahoo chart API → Yahoo chart-meta 備援 → Stooq 備援 → unavailable。
 - **驗證**：2026-12-11 實測，Stooq 有 Yahoo 缺的 12/10 收盤（^NKX 59814.04、^KOSPI 5351.09），12/07–12/09 已完成交易日收盤與 Yahoo 完全一致。
+- **請求標頭與診斷 log（2026-12-11 補）**：run #229 在 Actions 跑起來時 Stooq 回 2xx、無例外、但內容無預期日列，且舊程式未記錄回應內容，原因無法診斷。改為：Stooq 請求送桌面瀏覽器 User-Agent（共用的 `daily-premarket/1.0` 只用於 Yahoo，不動）；回應無法使用時（無預期日列、CSV 空白、收盤缺值）印一行 `[WARN] stooq fallback unusable …`，含 HTTP 狀態、Content-Type、body 位元組長度與前 300 字內容片段（換行壓平）。URL、代號對照、按日期選列、絕不沿用過時數據等規則不變。
 
 ## 2026-12-10 同 T0 沿用年齡門檻（正確優先於零缺失）
 
