@@ -6,8 +6,7 @@
 from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-import csv
-import io
+import re
 import requests
 from src.utils import HEADERS
 
@@ -191,38 +190,124 @@ def _quote_chart_meta(sym: str, expected_date: str) -> dict | None:
 
 
 
-# Stooq carries four of the five Asia indices; 399001.SZ (Shenzhen Component)
-# has no Stooq symbol and is deliberately absent: it is never attempted.
-_STOOQ_SYMBOLS = {"^N225": "^NKX", "^KS11": "^KOSPI", "^HSI": "^HSI", "000001.SS": "^SHC"}
-_STOOQ_SOURCE_LABEL = "Stooq 備援（日線 CSV）"
-# Stooq serves the plain CSV to a real browser. The shared HEADERS carry a
-# custom "daily-premarket/1.0" User-Agent, and in run #229 the runner got a
-# 2xx response with no usable CSV row for that UA; send a desktop-browser
-# User-Agent for Stooq only (Yahoo requests keep the shared HEADERS).
-_STOOQ_USER_AGENT = (
+# StockQ (m.stockq.org) carries all five Asia indices; it replaced Stooq,
+# which is unusable from GitHub Actions (run #230: Stooq returns a
+# JavaScript bot-verification page to non-browser clients even with a
+# browser User-Agent). StockQ's mobile detail pages need no key, no login,
+# and showed no bot check to the browser or to plain requests (verified
+# 2026-12-11). Each page has a history table (Date YYYY/MM/DD, Price,
+# Change%, ~20 rows, newest first); the numbers are obfuscated inline in
+# the HTML and must be decoded with the site's own routine (see
+# _stockq_decode_value). The newest row is intraday: always select the row
+# whose date equals the expected date, never the latest row.
+_STOCKQ_SYMBOLS = {"^N225": "NKY", "^KS11": "KOSPI", "^HSI": "HSI", "000001.SS": "SHCOMP", "399001.SZ": "SICOM"}
+_STOCKQ_SOURCE_LABEL = "StockQ 備援（指數明細頁）"
+# Desktop-browser User-Agent, as for the other non-Yahoo requests; the
+# shared HEADERS carry a custom "daily-premarket/1.0" User-Agent.
+_STOCKQ_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 )
-_STOOQ_HEADERS = {"User-Agent": _STOOQ_USER_AGENT, "Accept": "text/csv"}
+_STOCKQ_HEADERS = {"User-Agent": _STOCKQ_USER_AGENT, "Accept": "text/html"}
 
 
-def _stooq_close(row: dict) -> float | None:
-    raw = (row.get("Close") or "").strip()
-    if not raw:
+def _stockq_decode_value(pieces, seed):
+    """Decode one obfuscated StockQ number.
+
+    Replicates the inline decoder shipped in the detail pages (the site's
+    own m_market_obfuscate.js): five string pieces plus an integer seed;
+    a Lehmer PRNG (z = z * 48271 % 2147483647) shuffles the order [0, 1, 2]
+    and picks two fake pieces to drop; the three real pieces are joined in
+    shuffled order. Python floats are IEEE doubles like JavaScript's, and
+    int() truncates toward zero exactly like Math.floor for positives, so
+    the decoding matches the browser exactly. Returns the displayed
+    string, or None when the payload is malformed.
+    """
+    try:
+        parts = list(pieces)
+        if len(parts) != 5:
+            return None
+        z = int(seed)
+        def _random():
+            nonlocal z
+            z = z * 48271 % 2147483647
+            return z / 2147483647
+        _random()
+        _random()
+        order = [0, 1, 2]
+        for i in (2, 1):
+            j = int(_random() * (i + 1))
+            order[i], order[j] = order[j], order[i]
+        _random()
+        fake1 = int(_random() * 4)
+        _random()
+        fake2 = int(_random() * 5)
+        parts.pop(fake2)
+        parts.pop(fake1)
+        value = ["", "", ""]
+        for k in range(3):
+            value[order[k]] = parts[k]
+        return "".join(value)
+    except (ValueError, TypeError, IndexError):
+        return None
+
+
+_STOCKQ_DECODER_RE = re.compile(
+    r"var a=\[([^\]]+)\],z=(\d+);.*?getElementById\('(sqprice_[^']+)'\)",
+    re.S,
+)
+_STOCKQ_ROW_RE = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S | re.I)
+_STOCKQ_DATE_RE = re.compile(r"(20\d\d)/(\d\d)/(\d\d)")
+_STOCKQ_ID_RE = re.compile(r'id="(sqprice_[^"]+)"')
+
+
+def _stockq_float(text):
+    if text is None:
         return None
     try:
-        return float(raw)
+        return float(str(text).replace(",", "").strip())
     except ValueError:
         return None
 
 
-def _log_stooq_unusable(symbol: str, expected_date: str, response, reason: str) -> None:
-    """Log what Stooq returned when its CSV cannot be used.
+def _stockq_parse_history(html_text):
+    """Parse a StockQ index detail page into [(date, close, change_pct)].
 
-    Run #229 got a 2xx response with no usable row and nothing was logged,
-    so the failure was undiagnosable. Record the HTTP status, Content-Type,
+    Dates are the history table's YYYY/MM/DD cells, newest first. Each
+    Price/Change% cell holds an empty <span id="sqprice_..."> filled by an
+    inline decoder script in the same cell; the script's pieces+seed are
+    decoded here. Rows whose values cannot be decoded are kept with None
+    so the caller rejects them instead of silently shifting dates.
+    """
+    decoded = {}
+    for match in _STOCKQ_DECODER_RE.finditer(html_text):
+        pieces = re.findall(r"'([^']*)'", match.group(1))
+        value = _stockq_decode_value(pieces, int(match.group(2)))
+        if value is not None:
+            decoded[match.group(3)] = value
+    rows = []
+    for row_match in _STOCKQ_ROW_RE.finditer(html_text):
+        row_html = row_match.group(1)
+        date_match = _STOCKQ_DATE_RE.search(row_html)
+        if not date_match:
+            continue
+        date_iso = f"{date_match.group(1)}-{date_match.group(2)}-{date_match.group(3)}"
+        ids = _STOCKQ_ID_RE.findall(row_html)
+        if not ids:
+            continue
+        close = _stockq_float(decoded.get(ids[0]))
+        pct = _stockq_float(decoded.get(ids[1])) if len(ids) > 1 else None
+        rows.append((date_iso, close, pct))
+    return rows
+
+
+def _log_stockq_unusable(symbol: str, expected_date: str, response, reason: str) -> None:
+    """Log what StockQ returned when its page cannot be used.
+
+    The Stooq lesson (run #229): a 2xx response with no usable row and
+    nothing logged is undiagnosable. Record the HTTP status, Content-Type,
     body length in bytes and a short snippet (newlines flattened, at most
-    300 chars) so the next failure shows exactly what Stooq returned.
+    300 chars) so the next failure shows exactly what StockQ returned.
     """
     try:
         status = response.status_code
@@ -241,77 +326,81 @@ def _log_stooq_unusable(symbol: str, expected_date: str, response, reason: str) 
         body_len = len(str(text).encode("utf-8", "replace"))
     snippet = " ".join(str(text).split())[:300]
     print(
-        f"[WARN] stooq fallback unusable {symbol} expected={expected_date} "
+        f"[WARN] stockq fallback unusable {symbol} expected={expected_date} "
         f"reason={reason} status={status} content_type={content_type} "
         f"body_len={body_len} snippet={snippet!r}"
     )
 
 
-def _quote_stooq(symbol: str, expected_date: str) -> dict | None:
-    """Fetch the expected-date close from Stooq's free daily CSV.
+def _quote_stockq(symbol: str, expected_date: str) -> dict | None:
+    """Fetch the expected-date close from a StockQ index detail page.
 
-    Yahoo stays primary; Stooq only fills the gap when Yahoo has no close
-    for the expected date (e.g. Yahoo's 2026-12-10 ^N225/^KS11 bars were
-    null). The row is selected by exact Date match; the latest row is never
-    used, because Stooq's latest row can be an intraday partial bar while
-    the session is still open. Change/pct come from the CSV row immediately
-    before the expected-date row. Returns None when the expected-date row is
-    absent, the fetch fails, or the CSV is unparseable: the quote is then
-    unavailable; a Stooq previous-session row is never substituted. The
-    request uses a desktop-browser User-Agent (see _STOOQ_HEADERS); when the
-    response cannot be used, the status, content type and a body snippet are
-    logged so the failure is diagnosable.
+    Yahoo stays primary; StockQ only fills the gap when Yahoo has no close
+    for the expected date (e.g. Yahoo's 2026-12-10 ^N225/^KS11/^HSI bars
+    were null). The row is selected by exact Date match; the newest row is
+    never used, because it is an intraday partial bar while the session is
+    still open. Change/pct come from the previous row in the table, which
+    is the immediately older session because the table is newest-first.
+    Returns None when the expected-date row is absent, the fetch fails, or
+    the page is unparseable: the quote is then unavailable; a StockQ
+    previous-session row is never substituted. The request uses a
+    desktop-browser User-Agent (see _STOCKQ_HEADERS); when the response
+    cannot be used, the status, content type and a body snippet are logged
+    so the failure is diagnosable.
     """
-    stooq_symbol = _STOOQ_SYMBOLS.get(symbol)
-    if not stooq_symbol:
+    code = _STOCKQ_SYMBOLS.get(symbol)
+    if not code:
         return None
     try:
         r = requests.get(
-            f"https://stooq.com/q/d/l/?s={stooq_symbol}&i=d",
-            headers=_STOOQ_HEADERS, timeout=20,
+            f"https://m.stockq.org/index/{code}.php",
+            headers=_STOCKQ_HEADERS, timeout=20,
         )
         r.raise_for_status()
-        rows = list(csv.DictReader(io.StringIO(r.text)))
+        rows = _stockq_parse_history(r.text)
         target_idx = None
-        for idx, row in enumerate(rows):
-            if (row.get("Date") or "").strip() == expected_date:
+        for idx, (date_iso, _close, _pct) in enumerate(rows):
+            if date_iso == expected_date:
                 target_idx = idx
                 break
         if target_idx is None:
-            _log_stooq_unusable(symbol, expected_date, r, "expected-date row not found")
+            _log_stockq_unusable(symbol, expected_date, r, "expected-date row not found")
             return None
-        if target_idx == 0:
-            _log_stooq_unusable(symbol, expected_date, r, "expected-date row is first row (no previous close)")
+        # The table is newest-first, so the previous session sits right
+        # after the target row; the target must not be the last row.
+        prev_idx = target_idx + 1
+        if prev_idx >= len(rows):
+            _log_stockq_unusable(symbol, expected_date, r, "expected-date row is last row (no previous close)")
             return None
-        close = _stooq_close(rows[target_idx])
-        prev_close = _stooq_close(rows[target_idx - 1])
+        close = rows[target_idx][1]
+        prev_close = rows[prev_idx][1]
         if close is None or prev_close in (None, 0):
-            _log_stooq_unusable(symbol, expected_date, r, "close or previous close missing")
+            _log_stockq_unusable(symbol, expected_date, r, "close or previous close missing")
             return None
         change = close - prev_close
         return {
             "symbol": symbol, "price": close, "change": change,
             "pct": change / prev_close * 100, "date": expected_date,
             "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "source": _STOOQ_SOURCE_LABEL, "ok": True,
+            "source": _STOCKQ_SOURCE_LABEL, "ok": True,
         }
     except Exception as e:  # noqa: BLE001
-        print(f"[WARN] stooq fallback {symbol} failed: {e}")
+        print(f"[WARN] stockq fallback {symbol} failed: {e}")
         return None
 
 
-def _refresh_stooq_fallback(market_data: dict, expected_asia: dict[str, str | None]) -> None:
-    """Try Stooq daily CSV for Asia quotes Yahoo could not make fresh.
+def _refresh_stockq_fallback(market_data: dict, expected_asia: dict[str, str | None]) -> None:
+    """Try StockQ detail pages for Asia quotes Yahoo could not make fresh.
 
     Runs after the Yahoo chart-meta fallback and before _apply_asia_freshness,
-    so a Stooq expected-date close is used as fresh data; when neither source
+    so a StockQ expected-date close is used as fresh data; when neither source
     has the expected-date close the quote stays unavailable (no lagged
-    retention). Symbols without a Stooq mapping (399001.SZ) are never attempted.
+    retention). All five Asia indices are covered.
     """
     pending: dict[str, str] = {}
     for _, q in market_data.get("亞洲主要指數", []):
         symbol = q.get("symbol")
-        expected = expected_asia.get(symbol) if symbol in _STOOQ_SYMBOLS else None
+        expected = expected_asia.get(symbol) if symbol in _STOCKQ_SYMBOLS else None
         if expected and (
             q.get("price") is None
             or q.get("date") != expected
@@ -325,9 +414,9 @@ def _refresh_stooq_fallback(market_data: dict, expected_asia: dict[str, str | No
     from concurrent.futures import ThreadPoolExecutor
 
     started = datetime.now(timezone.utc)
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with ThreadPoolExecutor(max_workers=5) as executor:
         fetched = list(executor.map(
-            lambda item: _quote_stooq(item[0], item[1]), pending.items()
+            lambda item: _quote_stockq(item[0], item[1]), pending.items()
         ))
     fallback = dict(zip(pending.keys(), fetched))
     accepted = 0
@@ -346,18 +435,18 @@ def _refresh_stooq_fallback(market_data: dict, expected_asia: dict[str, str | No
         ):
             q.update(candidate)
             q["fallback_used"] = True
-            q["stooq_fallback"] = True
+            q["stockq_fallback"] = True
             accepted += 1
-            print(f"[INFO] stooq fallback accepted {symbol} date={expected}")
+            print(f"[INFO] stockq fallback accepted {symbol} date={expected}")
         else:
             actual = candidate.get("date") if candidate else "no_quote"
             print(
-                f"[WARN] stooq fallback not accepted {symbol} "
+                f"[WARN] stockq fallback not accepted {symbol} "
                 f"expected={expected} actual={actual}"
             )
     elapsed = (datetime.now(timezone.utc) - started).total_seconds()
     print(
-        f"[TIMING] source=us_market.stooq_fallback elapsed={elapsed:.2f}s "
+        f"[TIMING] source=us_market.stockq_fallback elapsed={elapsed:.2f}s "
         f"requested={len(pending)} accepted={accepted}"
     )
 
@@ -653,7 +742,7 @@ def get_all(expected_date: str | None = None) -> dict:
             out[group] = list(ex.map(_fetch_item, items))
 
     _refresh_stale_market_quotes(out, expected_asia, expected_us_session)
-    _refresh_stooq_fallback(out, expected_asia)
+    _refresh_stockq_fallback(out, expected_asia)
     if "亞洲主要指數" in out:
         out["亞洲主要指數"] = _apply_asia_freshness(out["亞洲主要指數"], expected_asia, previous_asia)
     if "台灣相關ADR" in out:

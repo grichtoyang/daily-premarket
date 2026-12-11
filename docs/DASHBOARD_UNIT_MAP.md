@@ -238,18 +238,20 @@
 - **監控**：`taifex.build` 以 `[INFO] taifex T-1 snapshot ...` 記錄 T-1 快照的 collection_status、chain 列數與 walls 有無；報告 §18 以相同口徑呈現 T-1 快照的 collection_status／coverage.complete／available／missing；備援啟用時另有註記行。
 - **限制**：備援只救「快照漏存但上游正常」的日子；上游同時逾時（如 2026-11-20 的 `TXO_CHAIN_BOTH_SOURCES_TIMEOUT`）時備援同樣失敗。快照 chain 齊全時不呼叫備援端點。
 
-## 2026-12-11 亞洲指數：寧可缺失、不沿用過時數據；Stooq 備援
+## 2026-12-11 亞洲指數：寧可缺失、不沿用過時數據；StockQ 備援
 
 - **規則**：寧可缺失數據也不要沿用過時的數據。過時的定義：某值比權威來源已發布的最新值還舊，才是過時；若某值經確認是該來源已發布的最新值，即使日期不是 T0，也可以用，但必須標明資料日期。
 - **Top10 T-1 不算過時**：TAIFEX 官方 Top10 資料本身約晚一日公布，T-1 就是該來源已發布的最新值，所以可以用；age-gate 的 Top10 T-1 允許保留不動。
 - **亞洲指數上一交易日收盤算過時**：該交易日的收盤價交易所當天就公布了，我們的來源沒拿到是 fetch 缺口，不是公布延遲；所以上一交易日收盤比已發布的最新值舊，算過時，不能用。只有預期日期（各交易所 T0 當日或之前最近已收盤交易日）的收盤價能保留。
 - **落後降級撤銷**：`_apply_asia_freshness` 的 lagged 分支已移除；`_asia_stale_note` 的落後句子已移除。stale 句子「亞洲主要指數資料日期落後 T0 …」原文保留（`merge_same_t0` 保護邏輯依賴此句，見 `src/fetch_data.py`）。
-- **Stooq 備援**：Yahoo 仍為主來源；亞洲指數 Yahoo 報價非預期日期新鮮時（Yahoo chart-meta 備援亦無預期日收盤），改以 Stooq 免費日線 CSV（免 key，`https://stooq.com/q/d/l/?s=<代號>&i=d`）補預期日收盤。代號對照：^N225→^NKX、^KS11→^KOSPI、^HSI→^HSI、000001.SS→^SHC；399001.SZ（深證成分）Stooq 無此指數，永不嘗試。
-- **日期選擇**：只取 Date 恰等於預期日的列，絕不取最新列（Stooq 最新列可能是盤中快照）；漲跌值／漲跌幅以前一列收盤計算；來源標示「Stooq 備援（日線 CSV）」；備援啟用時印 `[INFO] stooq fallback accepted …`。
-- **fail-closed**：Yahoo 與 Stooq 都無預期日收盤時維持 unavailable；絕不用上一交易日收盤頂替；Stooq 抓取失敗、CSV 空白或無法解析時亦同。`_validate_market_quote_completeness` 不放寬。
-- **順序**：Yahoo chart API → Yahoo chart-meta 備援 → Stooq 備援 → unavailable。
-- **驗證**：2026-12-11 實測，Stooq 有 Yahoo 缺的 12/10 收盤（^NKX 59814.04、^KOSPI 5351.09），12/07–12/09 已完成交易日收盤與 Yahoo 完全一致。
-- **請求標頭與診斷 log（2026-12-11 補）**：run #229 在 Actions 跑起來時 Stooq 回 2xx、無例外、但內容無預期日列，且舊程式未記錄回應內容，原因無法診斷。改為：Stooq 請求送桌面瀏覽器 User-Agent（共用的 `daily-premarket/1.0` 只用於 Yahoo，不動）；回應無法使用時（無預期日列、CSV 空白、收盤缺值）印一行 `[WARN] stooq fallback unusable …`，含 HTTP 狀態、Content-Type、body 位元組長度與前 300 字內容片段（換行壓平）。URL、代號對照、按日期選列、絕不沿用過時數據等規則不變。
+- **StockQ 備援**：Yahoo 仍為主來源；亞洲指數 Yahoo 報價非預期日期新鮮時（Yahoo chart-meta 備援亦無預期日收盤），改以 StockQ 手機版指數明細頁（免 key，`https://m.stockq.org/index/<代號>.php`）補預期日收盤。代號對照：^N225→NKY、^KS11→KOSPI、^HSI→HSI、000001.SS→SHCOMP、399001.SZ→SICOM；五檔皆有備援。
+- **日期選擇**：只取歷史表 Date 恰等於預期日的列，絕不取最新列（最新列是盤中快照）；漲跌值／漲跌幅以前一列（較舊一交易日）收盤計算；來源標示「StockQ 備援（指數明細頁）」；備援啟用時印 `[INFO] stockq fallback accepted …`。
+- **數字經過混淆**：Price／Change% 以 inline script 的 5 片段＋seed 寫入頁面，程式以站方自己的 Lehmer PRNG 解碼邏輯還原（見 `_stockq_decode_value`）；這是抓取而非官方 API，版面或混淆方式一改就可能失效。
+- **fail-closed**：Yahoo 與 StockQ 都無預期日收盤時維持 unavailable；絕不用上一交易日收盤頂替；StockQ 抓取失敗、頁面空白或無法解析時亦同。`_validate_market_quote_completeness` 不放寬。
+- **順序**：Yahoo chart API → Yahoo chart-meta 備援 → StockQ 備援 → unavailable。
+- **驗證**：2026-12-11 實測，StockQ 有 Yahoo 缺的 12/10 收盤（NKY 59814.04、KOSPI 5351.09、HSI 22424.43、SHCOMP 3652.71、SICOM 10795.10），12/07–12/09 已完成交易日收盤與 Yahoo 完全一致。
+- **請求標頭與診斷 log**：StockQ 請求送桌面瀏覽器 User-Agent（共用的 `daily-premarket/1.0` 只用於 Yahoo，不動）；回應無法使用時（無預期日列、頁面空白、收盤缺值）印一行 `[WARN] stockq fallback unusable …`，含 HTTP 狀態、Content-Type、body 位元組長度與前 300 字內容片段（換行壓平）。URL、代號對照、按日期選列、絕不沿用過時數據等規則不變。
+- **Stooq 已移除**：run #230 證明 Stooq 即使送瀏覽器 User-Agent，仍回 JavaScript 驗證頁（HTTP 200，body_len 796），在 Actions 跑不起來；程式與測試已移除 Stooq 備援，改以 StockQ 備援。
 
 ## 2026-12-10 同 T0 沿用年齡門檻（正確優先於零缺失）
 
