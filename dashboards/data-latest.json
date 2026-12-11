@@ -8,7 +8,7 @@
     "timezone": "Asia/Taipei",
     "template": "pure-react + window.DASHBOARD_DATA",
     "no_sample_data": true,
-    "factors": "17F; active=15/17",
+    "factors": "17F; active=17/17",
     "db_mode": "db",
     "db_rows": 46,
     "output_path_rule": "dashboards/ 唯一",
@@ -2728,15 +2728,52 @@
       38243.98046875,
       38323.19921875,
       38738.2890625
-    ]
+    ],
+    "volumes": [
+      4001100.0,
+      3232000.0,
+      4346200.0,
+      4641300.0,
+      4239400.0,
+      5813000.0,
+      3890100.0,
+      4766000.0,
+      4012900.0,
+      5242800.0,
+      4605600.0,
+      4285200.0,
+      4545600.0,
+      4771900.0,
+      4766300.0,
+      4978400.0,
+      5382100.0,
+      3009800.0,
+      4999900.0,
+      3998400.0,
+      3383700.0,
+      5056900.0,
+      4794500.0,
+      4774200.0,
+      3821700.0,
+      3674700.0,
+      3063600.0,
+      2763400.0,
+      2677200.0,
+      2870900.0
+    ],
+    "volume_ratio": 0.6787
   },
   "analysis": {
-    "bias": 31,
-    "bias_score": 31,
+    "bias": 33,
+    "bias_score": 33,
     "factors": [
       [
+        "現貨趨勢",
+        1
+      ],
+      [
         "外資現貨",
-        -1
+        -2
       ],
       [
         "外資期貨",
@@ -2748,11 +2785,15 @@
       ],
       [
         "美股費半",
-        -5
+        -4
       ],
       [
         "PCR",
         -3
+      ],
+      [
+        "GEX",
+        1
       ],
       [
         "Put Wall",
@@ -2772,54 +2813,54 @@
       ],
       [
         "MACD",
-        1
+        -1
       ]
     ],
     "weights": {
-      "spot_trend": 7.76699,
-      "foreign_spot": 14.563107,
-      "foreign_fut": 7.76699,
-      "trust": 4.854369,
-      "basis": 6.796117,
-      "night": 7.76699,
-      "us_sox": 19.417476,
-      "pcr": 6.796117,
-      "gex": 0.0,
-      "put_wall": 2.912621,
-      "adr": 2.912621,
-      "yield": 4.854369,
-      "volume": 0.0,
-      "ma_bias": 2.912621,
-      "vix_factor": 4.854369,
-      "rsi": 2.912621,
-      "macd": 2.912622
+      "spot_trend": 7.33945,
+      "foreign_spot": 13.761468,
+      "foreign_fut": 7.33945,
+      "trust": 4.587156,
+      "basis": 6.422018,
+      "night": 7.33945,
+      "us_sox": 14.678899,
+      "pcr": 6.422018,
+      "gex": 6.422018,
+      "put_wall": 2.752294,
+      "adr": 2.752294,
+      "yield": 4.587156,
+      "volume": 2.752294,
+      "ma_bias": 2.752294,
+      "vix_factor": 4.587156,
+      "rsi": 2.752294,
+      "macd": 2.752291
     },
     "factor_details": [
       {
         "key": "spot_trend",
         "name": "現貨趨勢",
         "raw_value": 0.64,
-        "score": 0.0,
+        "score": 0.384,
         "status": "active",
-        "reason": "依加權指數日漲跌幅分級",
+        "reason": "依加權指數日漲跌幅連續分級（無 ±1% 死區）",
         "source": "DATA_REPORT.spot.pct",
         "base_weight": 13,
         "adaptive_weight": 8,
-        "effective_weight": 7.76699,
-        "contribution": 0.0
+        "effective_weight": 7.33945,
+        "contribution": 1.4092
       },
       {
         "key": "foreign_spot",
         "name": "外資現貨",
         "raw_value": -83.0,
-        "score": -0.2,
+        "score": -0.299,
         "status": "active",
-        "reason": "依外資現貨買賣超金額分級",
+        "reason": "依外資現貨買賣超金額連續分級",
         "source": "DATA_REPORT.inst.foreign",
         "base_weight": 12,
         "adaptive_weight": 15,
-        "effective_weight": 14.563107,
-        "contribution": -1.4563
+        "effective_weight": 13.761468,
+        "contribution": -2.0573
       },
       {
         "key": "foreign_fut",
@@ -2831,8 +2872,8 @@
         "source": "DATA_REPORT.futures.foreign_oi",
         "base_weight": 8,
         "adaptive_weight": 8,
-        "effective_weight": 7.76699,
-        "contribution": -3.8835
+        "effective_weight": 7.33945,
+        "contribution": -3.6697
       },
       {
         "key": "trust",
@@ -2844,7 +2885,7 @@
         "source": "DATA_REPORT.inst.trust",
         "base_weight": 5,
         "adaptive_weight": 5,
-        "effective_weight": 4.854369,
+        "effective_weight": 4.587156,
         "contribution": 0.0
       },
       {
@@ -2857,7 +2898,7 @@
         "source": "DATA_REPORT.tx.day.basis",
         "base_weight": 7,
         "adaptive_weight": 7,
-        "effective_weight": 6.796117,
+        "effective_weight": 6.422018,
         "contribution": 0.0
       },
       {
@@ -2870,8 +2911,8 @@
         "source": "DATA_REPORT.tx.night.pct",
         "base_weight": 8,
         "adaptive_weight": 8,
-        "effective_weight": 7.76699,
-        "contribution": -3.8835
+        "effective_weight": 7.33945,
+        "contribution": -3.6697
       },
       {
         "key": "us_sox",
@@ -2882,9 +2923,9 @@
         "reason": "依費半日漲跌幅分級",
         "source": "DATA_REPORT.usPct_full.SOX",
         "base_weight": 12,
-        "adaptive_weight": 20,
-        "effective_weight": 19.417476,
-        "contribution": -4.8544
+        "adaptive_weight": 16,
+        "effective_weight": 14.678899,
+        "contribution": -3.6697
       },
       {
         "key": "pcr",
@@ -2896,21 +2937,21 @@
         "source": "DATA_REPORT.options.pcr",
         "base_weight": 7,
         "adaptive_weight": 7,
-        "effective_weight": 6.796117,
-        "contribution": -2.7184
+        "effective_weight": 6.422018,
+        "contribution": -2.5688
       },
       {
         "key": "gex",
         "name": "GEX",
         "raw_value": 4454267000.59781,
-        "score": null,
-        "status": "disabled",
-        "reason": "GEX 正負代表模型曝險方向，不等同市場多空方向；未建立方向化規則前不納入 Bias",
-        "source": "DATA_REPORT.options.netGex1pct",
+        "score": 0.3305,
+        "status": "active",
+        "reason": "淨 GEX/總 GEX=0.41；正值造市商偏多 gamma（下跌有支撐）、負值偏空 gamma；以單邊程度線性計分、上限 ±0.8",
+        "source": "DATA_REPORT.options.netGex1pct/grossGex1pct",
         "base_weight": 7,
         "adaptive_weight": 7,
-        "effective_weight": 0.0,
-        "contribution": 0.0
+        "effective_weight": 6.422018,
+        "contribution": 1.0612
       },
       {
         "key": "put_wall",
@@ -2922,8 +2963,8 @@
         "source": "DATA_REPORT.spot.close + DATA_REPORT.options.putWall",
         "base_weight": 3,
         "adaptive_weight": 3,
-        "effective_weight": 2.912621,
-        "contribution": 0.7282
+        "effective_weight": 2.752294,
+        "contribution": 0.6881
       },
       {
         "key": "adr",
@@ -2935,8 +2976,8 @@
         "source": "DATA_REPORT.adrPct_full.TSM",
         "base_weight": 3,
         "adaptive_weight": 3,
-        "effective_weight": 2.912621,
-        "contribution": -0.7282
+        "effective_weight": 2.752294,
+        "contribution": -0.6881
       },
       {
         "key": "yield",
@@ -2948,20 +2989,20 @@
         "source": "DATA_REPORT.yieldPct_full.10Y",
         "base_weight": 5,
         "adaptive_weight": 5,
-        "effective_weight": 4.854369,
+        "effective_weight": 4.587156,
         "contribution": 0.0
       },
       {
         "key": "volume",
         "name": "量能",
-        "raw_value": null,
-        "score": null,
-        "status": "disabled",
-        "reason": "需有成交量相對均量比；只有單日成交額時不臆測量能強弱",
-        "source": "DATA_REPORT.volume_ratio",
+        "raw_value": 0.6787,
+        "score": 0.0,
+        "status": "active",
+        "reason": "T0 成交量相對前 20 日均量；≥1.2 倍且與漲跌同向才確認方向，低量不作方向推定",
+        "source": "Yahoo/FinMind 加權指數成交量（T0 量／前 20 日均量）",
         "base_weight": 3,
         "adaptive_weight": 3,
-        "effective_weight": 0.0,
+        "effective_weight": 2.752294,
         "contribution": 0.0
       },
       {
@@ -2974,8 +3015,8 @@
         "source": "Yahoo/FinMind/SQLite closes SMA20",
         "base_weight": 3,
         "adaptive_weight": 3,
-        "effective_weight": 2.912621,
-        "contribution": -0.7282
+        "effective_weight": 2.752294,
+        "contribution": -0.6881
       },
       {
         "key": "vix_factor",
@@ -2987,8 +3028,8 @@
         "source": "DATA_REPORT.usPct_full.VIX.close",
         "base_weight": 2,
         "adaptive_weight": 5,
-        "effective_weight": 4.854369,
-        "contribution": -2.4272
+        "effective_weight": 4.587156,
+        "contribution": -2.2936
       },
       {
         "key": "rsi",
@@ -3000,28 +3041,28 @@
         "source": "Yahoo/FinMind/SQLite RSI14",
         "base_weight": 3,
         "adaptive_weight": 3,
-        "effective_weight": 2.912621,
+        "effective_weight": 2.752294,
         "contribution": 0.0
       },
       {
         "key": "macd",
         "name": "MACD",
         "raw_value": 114.21,
-        "score": 0.5,
+        "score": -0.5,
         "status": "active",
-        "reason": "依 MACD histogram 正負及強度分級",
-        "source": "Yahoo/FinMind/SQLite MACD histogram",
+        "reason": "MACD 水位 -1051（佔收盤 -2.70%）為主、hist 114 為動能修正；hist 與水位反向時分數減半、不翻轉",
+        "source": "Yahoo/FinMind/SQLite MACD（水位＋histogram）",
         "base_weight": 3,
         "adaptive_weight": 3,
-        "effective_weight": 2.912622,
-        "contribution": 0.7282
+        "effective_weight": 2.752291,
+        "contribution": -0.6881
       }
     ],
     "factor_quality": {
-      "active_count": 15,
+      "active_count": 17,
       "total_factors": 17,
-      "count_coverage_pct": 88.2,
-      "base_weight_coverage_pct": 90.4,
+      "count_coverage_pct": 100.0,
+      "base_weight_coverage_pct": 100.0,
       "base_weight_total": 104,
       "base_weight_unit": "relative_points",
       "weight_normalization": "active_factors_rescaled_to_100_percent",
@@ -3030,18 +3071,14 @@
       "bias_reliable": true,
       "score_status": "calculated",
       "optimizer": "sqlite",
-      "missing_factors": [
-        "volume"
-      ],
-      "disabled_factors": [
-        "gex"
-      ],
-      "inactive_count": 2
+      "missing_factors": [],
+      "disabled_factors": [],
+      "inactive_count": 0
     },
     "regime": "偏空",
-    "factor_str": "外資現貨-1 外資期貨-4 夜盤-4 美股費半-5 PCR-3 Put Wall+1",
-    "look": "加權38,880 +0.64% 外資-83.0億 外資現貨-1 外資期貨-4 夜盤-4 美股費半-5 PCR-3 Put Wall+1 VIX26.2",
-    "compass": "31分偏空，Put Wall 37000.0；缺少價位時不推定防線",
+    "factor_str": "現貨趨勢+1 外資現貨-2 外資期貨-4 夜盤-4 美股費半-4 PCR-3",
+    "look": "加權38,880 +0.64% 外資-83.0億 現貨趨勢+1 外資現貨-2 外資期貨-4 夜盤-4 美股費半-4 PCR-3 VIX26.2",
+    "compass": "33分偏空，Put Wall 37000.0；缺少價位時不推定防線",
     "target": "Put Wall 37000.0；依有效價位及價格確認風險",
     "cards": {
       "DATA_REPORT 一致性檢查": {
@@ -3050,12 +3087,16 @@
         "target": "警告只標示資料衝突，不自動修改原始數據；請回查 DATA_REPORT 來源"
       },
       "Bias 盤前偏向": {
-        "bias": 31,
+        "bias": 33,
         "regime": "偏空",
         "factors": [
           [
+            "現貨趨勢",
+            1
+          ],
+          [
             "外資現貨",
-            -1
+            -2
           ],
           [
             "外資期貨",
@@ -3067,11 +3108,15 @@
           ],
           [
             "美股費半",
-            -5
+            -4
           ],
           [
             "PCR",
             -3
+          ],
+          [
+            "GEX",
+            1
           ],
           [
             "Put Wall",
@@ -3091,22 +3136,22 @@
           ],
           [
             "MACD",
-            1
+            -1
           ]
         ],
-        "factor_str": "外資現貨-1 外資期貨-4 夜盤-4 美股費半-5 PCR-3 Put Wall+1",
-        "look": "加權38,880 +0.64% 外資-83.0億 外資現貨-1 外資期貨-4 夜盤-4 美股費半-5 PCR-3 Put Wall+1 VIX26.2",
-        "compass": "31分偏空，Put Wall 37000.0；缺少價位時不推定防線",
+        "factor_str": "現貨趨勢+1 外資現貨-2 外資期貨-4 夜盤-4 美股費半-4 PCR-3",
+        "look": "加權38,880 +0.64% 外資-83.0億 現貨趨勢+1 外資現貨-2 外資期貨-4 夜盤-4 美股費半-4 PCR-3 VIX26.2",
+        "compass": "33分偏空，Put Wall 37000.0；缺少價位時不推定防線",
         "target": "Put Wall 37000.0；依有效價位及價格確認風險"
       },
       "KPI 8宮格": {
-        "look": "KPI 8宮格：加權38,880.12點；漲跌幅0.64%；外資-83.00億元；Bias31分；盤整／訊號混合；歷史相似30天，隔日平均1.3%；隔日上漲比例33%、下跌比例67%",
-        "compass": "31分盤整／訊號混合；17F有效15/17；正向2、負向8、中性5、缺值1、有值停用1；有效權重100.0%；信心high；費半有效權重19.42%；歷史相似30天，隔日平均1.3%；隔日上漲比例33%、下跌比例67%",
-        "target": "依Bias31分操作，盤整／訊號混合策略，37000.0為關鍵，歷史相似30天，隔日平均1.3%；隔日上漲比例33%、下跌比例67%"
+        "look": "KPI 8宮格：加權38,880.12點；漲跌幅0.64%；外資-83.00億元；Bias33分；盤整／訊號混合；歷史相似30天，隔日平均2.4%；隔日上漲比例33%、下跌比例67%",
+        "compass": "33分盤整／訊號混合；17F有效17/17；正向3、負向9、中性5、缺值0、有值停用0；有效權重100.0%；信心high；費半有效權重14.68%；歷史相似30天，隔日平均2.4%；隔日上漲比例33%、下跌比例67%",
+        "target": "依Bias33分操作，盤整／訊號混合策略，37000.0為關鍵，歷史相似30天，隔日平均2.4%；隔日上漲比例33%、下跌比例67%"
       },
       "大盤全景": {
         "look": "加權38880.12點 +0.64% 漲跌853上145下，RSI 42.09 MACD +114.2100",
-        "compass": "Bias31分，853上145下分歧",
+        "compass": "Bias33分，853上145下分歧",
         "target": "觀察 Put Wall 37000.00 支撐"
       },
       "台指期 日夜": {
@@ -3135,37 +3180,41 @@
         "target": "依有效 Put Wall 37000.0 與 Flip 37559.28 觀察，缺值時不設定價位目標"
       },
       "盤前核心判斷": {
-        "look": "有效因子 15/17；正向 2 項、負向 8 項；Bias 31 分／盤整／訊號混合；外資現貨-1 外資期貨-4 夜盤-4 美股費半-5 PCR-3 Put Wall+1",
+        "look": "有效因子 17/17；正向 3 項、負向 9 項；Bias 33 分／盤整／訊號混合；現貨趨勢+1 外資現貨-2 外資期貨-4 夜盤-4 美股費半-4 PCR-3",
         "compass": "依當日有效因子與資料覆蓋判斷：未同時符合上述單日漲跌幅、外資現貨與 OI PCR 條件",
         "target": "依 盤整／訊號混合 與有效關鍵價位執行；未確認前不預設方向"
       },
       "三劇本": {
-        "look": "情境分析：Bias 31分、盤整／訊號混合；未建立經回測校準的機率模型，不提供悲觀／中性／樂觀機率",
+        "look": "情境分析：Bias 33分、盤整／訊號混合；未建立經回測校準的機率模型，不提供悲觀／中性／樂觀機率",
         "compass": "情境路徑僅作條件推演，不代表統計機率",
         "target": "觀察有效關鍵價位 37000.0；未確認突破／跌破前不啟動劇本"
       },
       "多空條件檢查表": {
-        "look": "17F有效15/17；正向2項、負向8項、缺失2項；資料覆蓋90.4%",
+        "look": "17F有效17/17；正向3項、負向9項、缺失0項；資料覆蓋100.0%",
         "compass": "有效因子權重已正規化；信心等級 high；不以缺失因子推定方向",
-        "target": "Bias 31；資料可信度 high；依有效因子與價格條件決策"
+        "target": "Bias 33；資料可信度 high；依有效因子與價格條件決策"
       },
       "開盤前必核": {
-        "look": "KPI 8宮格：加權38,880.12點；漲跌幅0.64%；外資-83.00億元；Bias31分；盤整／訊號混合；歷史相似30天，隔日平均1.3%；隔日上漲比例33%、下跌比例67%",
-        "compass": "31分盤整／訊號混合；17F有效15/17；正向2、負向8、中性5、缺值1、有值停用1；有效權重100.0%；信心high；費半有效權重19.42%；歷史相似30天，隔日平均1.3%；隔日上漲比例33%、下跌比例67%",
-        "target": "依Bias31分操作，盤整／訊號混合策略，37000.0為關鍵，歷史相似30天，隔日平均1.3%；隔日上漲比例33%、下跌比例67%"
+        "look": "KPI 8宮格：加權38,880.12點；漲跌幅0.64%；外資-83.00億元；Bias33分；盤整／訊號混合；歷史相似30天，隔日平均2.4%；隔日上漲比例33%、下跌比例67%",
+        "compass": "33分盤整／訊號混合；17F有效17/17；正向3、負向9、中性5、缺值0、有值停用0；有效權重100.0%；信心high；費半有效權重14.68%；歷史相似30天，隔日平均2.4%；隔日上漲比例33%、下跌比例67%",
+        "target": "依Bias33分操作，盤整／訊號混合策略，37000.0為關鍵，歷史相似30天，隔日平均2.4%；隔日上漲比例33%、下跌比例67%"
       },
       "AI 5面向": {
-        "look": "KPI 8宮格：加權38,880.12點；漲跌幅0.64%；外資-83.00億元；Bias31分；盤整／訊號混合；歷史相似30天，隔日平均1.3%；隔日上漲比例33%、下跌比例67%",
-        "compass": "31分盤整／訊號混合；17F有效15/17；正向2、負向8、中性5、缺值1、有值停用1；有效權重100.0%；信心high；費半有效權重19.42%；歷史相似30天，隔日平均1.3%；隔日上漲比例33%、下跌比例67%",
-        "target": "依Bias31分操作，盤整／訊號混合策略，37000.0為關鍵，歷史相似30天，隔日平均1.3%；隔日上漲比例33%、下跌比例67%"
+        "look": "KPI 8宮格：加權38,880.12點；漲跌幅0.64%；外資-83.00億元；Bias33分；盤整／訊號混合；歷史相似30天，隔日平均2.4%；隔日上漲比例33%、下跌比例67%",
+        "compass": "33分盤整／訊號混合；17F有效17/17；正向3、負向9、中性5、缺值0、有值停用0；有效權重100.0%；信心high；費半有效權重14.68%；歷史相似30天，隔日平均2.4%；隔日上漲比例33%、下跌比例67%",
+        "target": "依Bias33分操作，盤整／訊號混合策略，37000.0為關鍵，歷史相似30天，隔日平均2.4%；隔日上漲比例33%、下跌比例67%"
       },
       "AI結論": {
-        "bias": 31,
+        "bias": 33,
         "regime": "偏空",
         "factors": [
           [
+            "現貨趨勢",
+            1
+          ],
+          [
             "外資現貨",
-            -1
+            -2
           ],
           [
             "外資期貨",
@@ -3177,11 +3226,15 @@
           ],
           [
             "美股費半",
-            -5
+            -4
           ],
           [
             "PCR",
             -3
+          ],
+          [
+            "GEX",
+            1
           ],
           [
             "Put Wall",
@@ -3201,21 +3254,25 @@
           ],
           [
             "MACD",
-            1
+            -1
           ]
         ],
-        "factor_str": "外資現貨-1 外資期貨-4 夜盤-4 美股費半-5 PCR-3 Put Wall+1",
-        "look": "加權38,880 +0.64% 外資-83.0億 外資現貨-1 外資期貨-4 夜盤-4 美股費半-5 PCR-3 Put Wall+1 VIX26.2",
-        "compass": "31分偏空，Put Wall 37000.0；缺少價位時不推定防線",
+        "factor_str": "現貨趨勢+1 外資現貨-2 外資期貨-4 夜盤-4 美股費半-4 PCR-3",
+        "look": "加權38,880 +0.64% 外資-83.0億 現貨趨勢+1 外資現貨-2 外資期貨-4 夜盤-4 美股費半-4 PCR-3 VIX26.2",
+        "compass": "33分偏空，Put Wall 37000.0；缺少價位時不推定防線",
         "target": "Put Wall 37000.0；依有效價位及價格確認風險"
       },
       "交易計畫": {
-        "bias": 31,
+        "bias": 33,
         "regime": "偏空",
         "factors": [
           [
+            "現貨趨勢",
+            1
+          ],
+          [
             "外資現貨",
-            -1
+            -2
           ],
           [
             "外資期貨",
@@ -3227,11 +3284,15 @@
           ],
           [
             "美股費半",
-            -5
+            -4
           ],
           [
             "PCR",
             -3
+          ],
+          [
+            "GEX",
+            1
           ],
           [
             "Put Wall",
@@ -3251,16 +3312,16 @@
           ],
           [
             "MACD",
-            1
+            -1
           ]
         ],
-        "factor_str": "外資現貨-1 外資期貨-4 夜盤-4 美股費半-5 PCR-3 Put Wall+1",
-        "look": "加權38,880 +0.64% 外資-83.0億 外資現貨-1 外資期貨-4 夜盤-4 美股費半-5 PCR-3 Put Wall+1 VIX26.2",
-        "compass": "31分偏空，Put Wall 37000.0；缺少價位時不推定防線",
+        "factor_str": "現貨趨勢+1 外資現貨-2 外資期貨-4 夜盤-4 美股費半-4 PCR-3",
+        "look": "加權38,880 +0.64% 外資-83.0億 現貨趨勢+1 外資現貨-2 外資期貨-4 夜盤-4 美股費半-4 PCR-3 VIX26.2",
+        "compass": "33分偏空，Put Wall 37000.0；缺少價位時不推定防線",
         "target": "Put Wall 37000.0；依有效價位及價格確認風險"
       },
       "行事曆": {
-        "look": "重大新聞12則，首則｜退休宅挑選攻略｜",
+        "look": "重大新聞12則，首則台股崩跌逾2000點 16檔千金股臉綠台達電跌破千元",
         "compass": "12則新聞，聚焦Yahoo 台股；發布時間：2026-1",
         "target": "關注法人籌碼與新聞共振"
       },
@@ -3306,7 +3367,7 @@
       },
       "資金流向": {
         "look": "加權38880.12點 +0.64% 漲跌853上145下，RSI 42.09 MACD +114.2100",
-        "compass": "Bias31分，853上145下分歧",
+        "compass": "Bias33分，853上145下分歧",
         "target": "觀察 Put Wall 37000.00 支撐"
       },
       "PCR 極低": {
@@ -3415,7 +3476,7 @@
         "target": "不以缺值或單日變動推定通膨方向"
       },
       "重大經濟數據": {
-        "look": "重大新聞12則，首則｜退休宅挑選攻略｜",
+        "look": "重大新聞12則，首則台股崩跌逾2000點 16檔千金股臉綠台達電跌破千元",
         "compass": "12則新聞，聚焦Yahoo 台股；發布時間：2026-1",
         "target": "關注法人籌碼與新聞共振"
       }
@@ -3630,27 +3691,27 @@
       }
     ],
     "historical": {
-      "avg_next_pct": 1.3268231517641667,
+      "avg_next_pct": 2.416318964018915,
       "positive_rate": 0.3333333333333333,
       "negative_rate": 0.6666666666666666,
       "top_days": [
         [
-          93.3845,
+          94.6405,
+          "2026-11-23",
+          33,
+          8.992909627840351
+        ],
+        [
+          94.3845,
           "2026-10-16",
           33,
           -0.6138235317841219
         ],
         [
-          93.1405,
-          "2026-11-23",
-          28,
-          8.992909627840351
-        ],
-        [
-          91.7922,
-          "2026-11-18",
-          36,
-          -4.398616640763729
+          92.4468,
+          "2026-10-19",
+          35,
+          -1.1301292039994837
         ]
       ],
       "count": 30
@@ -3665,88 +3726,100 @@
   },
   "news": [
     {
-      "t": "｜退休宅挑選攻略｜",
-      "s": "Yahoo 台股；發布時間：2026-12-09T07:21:08Z；台北時間：2026-12-09 15:21",
-      "d": "當孩子長大搬出家裡，是不是就是換屋的時機？退休宅又要怎麼換比較好呢？當步入退休階段或家中人口減少，面對老舊爬梯公寓與過大閒置空間，「以大換小」換至電梯大樓成為提升晚年生活品質的重要決策。本文就為你整理評估換退休宅的4大關鍵重點，幫助你可以正",
-      "time": "2026-12-09T07:21:08Z；台北時間：2026-12-09 15:21",
-      "link": "https://tw.stock.yahoo.com/news/%E9%80%80%E4%BC%91%E5%AE%85%E6%80%8E%E9%BA%BC%E9%81%B8%EF%BC%9F-4-%E5%A4%A7%E8%A9%95%E4%BC%B0%E6%A2%9D%E4%BB%B6%E3%80%81%E5%9D%AA%E6%95%B8%E6%8C%91%E9%81%B8%E8%88%87%E4%BB%A5%E5%A4%A7%E6%8F%9B%E5%B0%8F%E7%AF%80%E7%A8%85%E5%85%A8%E6%94%BB%E7%95%A5%EF%BC%81-072108625.html"
+      "t": "台股崩跌逾2000點 16檔千金股臉綠台達電跌破千元",
+      "s": "Yahoo 台股；發布時間：2026-12-11T01:59:55Z；台北時間：2026-12-11 09:59",
+      "d": "AI融資危機浮現，美股四大指數全面重挫，台股今（11）日開盤大跌1,121.27點，加權指數報37,758.85點，盤中跌勢加劇，一度崩跌逾2,000點至36,795.7點，失守3萬7千點大關。電子權值股成為殺盤重心，台積電（2330）、聯",
+      "time": "2026-12-11T01:59:55Z；台北時間：2026-12-11 09:59",
+      "link": "https://tw.stock.yahoo.com/news/%E5%8F%B0%E8%82%A1%E5%B4%A9%E9%80%BE2000%E9%BB%9E%EF%BC%81%E8%82%A1%E7%8E%8B%E4%BF%A1%E9%A9%8A%E8%82%A1%E5%90%8E%E5%89%B5%E6%84%8F16%E6%AA%94%E5%8D%83%E9%87%91%E8%82%A1%E8%B7%8C%E5%81%9C-%E5%8F%B0%E9%81%94%E9%9B%BB%E9%87%8D%E6%8C%AB%E9%80%BE9%E6%91%94%E5%87%BA%E5%8D%83%E5%85%83%E4%BF%B1%E6%A8%82%E9%83%A8-015955835.html",
+      "rel": 6
     },
     {
       "t": "聯發科11月營收單月新高 開盤卻大跌逾6%",
       "s": "Yahoo 台股；發布時間：2026-12-11T01:06:00Z；台北時間：2026-12-11 09:06",
       "d": "【記者蕭文康／台北報導】聯發科（2454）公布11月合併營收715.05億元，月增29.95%、年增52.48%，創下單月歷史新高；累計今年前11月合併營收達5959.22億元，年增9.4%則創同期新高。法人預估，聯發科12月營收僅需達83",
       "time": "2026-12-11T01:06:00Z；台北時間：2026-12-11 09:06",
-      "link": "https://tw.stock.yahoo.com/news/%E8%81%AF%E7%99%BC%E7%A7%9111%E6%9C%88%E7%87%9F%E6%94%B6%E6%9C%88%E5%A2%9E%E9%80%BE52-%E5%89%B5%E5%96%AE%E6%9C%88%E6%96%B0%E9%AB%98-%E4%BB%8A%E9%96%8B%E7%9B%A4%E5%8D%BB%E5%A4%A7%E8%B7%8C%E9%80%BE6-010600552.html"
+      "link": "https://tw.stock.yahoo.com/news/%E8%81%AF%E7%99%BC%E7%A7%9111%E6%9C%88%E7%87%9F%E6%94%B6%E6%9C%88%E5%A2%9E%E9%80%BE52-%E5%89%B5%E5%96%AE%E6%9C%88%E6%96%B0%E9%AB%98-%E4%BB%8A%E9%96%8B%E7%9B%A4%E5%8D%BB%E5%A4%A7%E8%B7%8C%E9%80%BE6-010600552.html",
+      "rel": 6
     },
     {
       "t": "0050價近兩周最低 散戶半小時零股狂掃逾1400萬股",
       "s": "Yahoo 台股；發布時間：2026-12-11T01:50:49Z；台北時間：2026-12-11 09:50",
       "d": "台積電摔百元，國民ETF「0050」也跟著跳水！0050今（11）日早盤重挫逾5%下探86.45元，一舉創下11月26日以來新低。但散戶完全沒在怕，反而越跌越買，開盤2分鐘整張成交量就衝破2.1萬張，盤中零股更在不到半小時內狂爆逾1,400",
       "time": "2026-12-11T01:50:49Z；台北時間：2026-12-11 09:50",
-      "link": "https://tw.stock.yahoo.com/news/0050%E7%9B%A4%E4%B8%AD%E8%B7%8C%E9%80%BE5%EF%BC%85%E3%80%81%E8%BF%91%E5%85%A9%E5%91%A8%E6%9C%80%E4%BD%8E%EF%BC%81%E6%95%A3%E6%88%B6%E6%B2%92%E5%9C%A8%E6%80%95-%E5%8D%8A%E5%B0%8F%E6%99%82%E9%9B%B6%E8%82%A1%E7%8B%82%E6%8E%83%E9%80%BE1400%E8%90%AC%E8%82%A1-015049993.html"
-    },
-    {
-      "t": "台股崩跌逾2000點 16檔千金股臉綠台達電跌破千元",
-      "s": "Yahoo 台股；發布時間：2026-12-11T01:59:55Z；台北時間：2026-12-11 09:59",
-      "d": "AI融資危機浮現，美股四大指數全面重挫，台股今（11）日開盤大跌1,121.27點，加權指數報37,758.85點，盤中跌勢加劇，一度崩跌逾2,000點至36,795.7點，失守3萬7千點大關。電子權值股成為殺盤重心，台積電（2330）、聯",
-      "time": "2026-12-11T01:59:55Z；台北時間：2026-12-11 09:59",
-      "link": "https://tw.stock.yahoo.com/news/%E5%8F%B0%E8%82%A1%E5%B4%A9%E9%80%BE2000%E9%BB%9E%EF%BC%81%E8%82%A1%E7%8E%8B%E4%BF%A1%E9%A9%8A%E8%82%A1%E5%90%8E%E5%89%B5%E6%84%8F16%E6%AA%94%E5%8D%83%E9%87%91%E8%82%A1%E8%B7%8C%E5%81%9C-%E5%8F%B0%E9%81%94%E9%9B%BB%E9%87%8D%E6%8C%AB%E9%80%BE9%E6%91%94%E5%87%BA%E5%8D%83%E5%85%83%E4%BF%B1%E6%A8%82%E9%83%A8-015955835.html"
+      "link": "https://tw.stock.yahoo.com/news/0050%E7%9B%A4%E4%B8%AD%E8%B7%8C%E9%80%BE5%EF%BC%85%E3%80%81%E8%BF%91%E5%85%A9%E5%91%A8%E6%9C%80%E4%BD%8E%EF%BC%81%E6%95%A3%E6%88%B6%E6%B2%92%E5%9C%A8%E6%80%95-%E5%8D%8A%E5%B0%8F%E6%99%82%E9%9B%B6%E8%82%A1%E7%8B%82%E6%8E%83%E9%80%BE1400%E8%90%AC%E8%82%A1-015049993.html",
+      "rel": 5
     },
     {
       "t": "黃仁勳再赴閉門聽證會 眾議員批不適任CEO",
       "s": "Yahoo 台股；發布時間：2026-12-10T23:00:41Z；台北時間：2026-12-11 07:00",
       "d": "[NOWNEWS今日新聞]Nvidia（輝達）執行長黃仁勳再度面臨美國國會強烈質疑，他當地時間週四出席美國眾議院情報委員會的閉門機密聽證會，針對與疑似中國間諜的中國女商人黃樂（AliceHuang）的...",
       "time": "2026-12-10T23:00:41Z；台北時間：2026-12-11 07:00",
-      "link": "https://tw.stock.yahoo.com/news/%E8%B5%B4%E6%83%85%E5%A0%B1%E5%A7%94%E5%93%A1%E6%9C%83%E8%81%BD%E8%AD%89-%E9%BB%83%E4%BB%81%E5%8B%B3%E6%8C%A8%E6%89%B9%E4%B8%8D%E9%81%A9%E4%BB%BBceo-221926551.html"
+      "link": "https://tw.stock.yahoo.com/news/%E8%B5%B4%E6%83%85%E5%A0%B1%E5%A7%94%E5%93%A1%E6%9C%83%E8%81%BD%E8%AD%89-%E9%BB%83%E4%BB%81%E5%8B%B3%E6%8C%A8%E6%89%B9%E4%B8%8D%E9%81%A9%E4%BB%BBceo-221926551.html",
+      "rel": 3
     },
     {
       "t": "電子五哥11月業績全出爐 和碩月減幅度最大",
       "s": "Yahoo 台股；發布時間：2026-12-10T09:34:36Z；台北時間：2026-12-10 17:34",
       "d": "電子五哥11月營收全數出爐，五家公司均較去年同期成長，月增表現則呈現三增二減。緯創（3231）以5,608.67億元居冠，單月營收首度突破5,000億元，連續四個月超車廣達（2382）；和碩（4938）則因資訊產品組合改變、消費性電子與通訊",
       "time": "2026-12-10T09:34:36Z；台北時間：2026-12-10 17:34",
-      "link": "https://tw.stock.yahoo.com/news/%E9%9B%BB%E5%AD%90%E4%BA%94%E5%93%A511%E6%9C%88%E7%87%9F%E6%94%B6%E4%B8%80%E8%A1%A8%E7%9C%8B%EF%BC%81%E5%92%8C%E7%A2%A9%E5%87%BA%E8%B2%A8%E9%AB%98%E5%B3%B0%E5%B7%B2%E9%81%8E%E6%9C%88%E6%B8%9B%E8%BF%913%E6%88%90%E5%B9%85%E5%BA%A6%E6%9C%80%E5%A4%A7-093436656.html"
+      "link": "https://tw.stock.yahoo.com/news/%E9%9B%BB%E5%AD%90%E4%BA%94%E5%93%A511%E6%9C%88%E7%87%9F%E6%94%B6%E4%B8%80%E8%A1%A8%E7%9C%8B%EF%BC%81%E5%92%8C%E7%A2%A9%E5%87%BA%E8%B2%A8%E9%AB%98%E5%B3%B0%E5%B7%B2%E9%81%8E%E6%9C%88%E6%B8%9B%E8%BF%913%E6%88%90%E5%B9%85%E5%BA%A6%E6%9C%80%E5%A4%A7-093436656.html",
+      "rel": 3
     },
     {
       "t": "Federal Reserve issues FOMC statement",
       "s": "Federal Reserve；發布時間：Wed, 9 Dec 2026 19:00:00 GMT；台北時間：2026-12-10 03:00",
       "d": "Federal Reserve issues FOMC statement",
       "time": "",
-      "link": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm"
+      "link": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
+      "rel": 2
     },
     {
       "t": "Federal Reserve Board and Federal Open Market Committee release economic projections from the December 8-9 FOMC meeting",
       "s": "Federal Reserve；發布時間：Wed, 9 Dec 2026 19:00:00 GMT；台北時間：2026-12-10 03:00",
       "d": "Federal Reserve Board and Federal Open Market Committee release economic projections from the December 8-9 FOMC meeting",
       "time": "",
-      "link": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209b.htm"
+      "link": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209b.htm",
+      "rel": 2
     },
     {
       "t": "Federal Reserve Board announces approval of application by First Bancorp",
       "s": "Federal Reserve；發布時間：Fri, 4 Dec 2026 21:30:00 GMT；台北時間：2026-12-05 05:30",
       "d": "Federal Reserve Board announces approval of application by First Bancorp",
       "time": "",
-      "link": "https://www.federalreserve.gov/newsevents/pressreleases/orders20261204a.htm"
+      "link": "https://www.federalreserve.gov/newsevents/pressreleases/orders20261204a.htm",
+      "rel": 1
     },
     {
       "t": "Here's the inflation breakdown for November 2026 — in one chart",
       "s": "CNBC；發布時間：Thu, 10 Dec 2026 19:05:08 GMT；台北時間：2026-12-11 03:05",
       "d": "The consumer price index declined in November on the back of lower gasoline prices. However, inflation rose for certain staples like food and electric",
       "time": "",
-      "link": "https://www.cnbc.com/2026/12/10/cpi-inflation-november-2026-in-one-chart.html"
+      "link": "https://www.cnbc.com/2026/12/10/cpi-inflation-november-2026-in-one-chart.html",
+      "rel": 1
     },
     {
       "t": "Trump says Fed Chairman Warsh ‘doesn’t want to take on the board’",
       "s": "CNBC；發布時間：Thu, 10 Dec 2026 17:06:47 GMT；台北時間：2026-12-11 01:06",
       "d": "Trump's latest comments on the Fed's interest rate decision show him standing by Chairman Kevin Warsh, even as he hints at new shades of discontent.",
       "time": "",
-      "link": "https://www.cnbc.com/2026/12/10/trump-warsh-fed-board-interest-rates.html"
+      "link": "https://www.cnbc.com/2026/12/10/trump-warsh-fed-board-interest-rates.html",
+      "rel": 1
     },
     {
       "t": "Unemployment cyberattacks disrupt state benefits websites. What jobless workers should know",
       "s": "CNBC；發布時間：Thu, 10 Dec 2026 19:35:59 GMT；台北時間：2026-12-11 03:35",
       "d": "Cyberattacks have disrupted state unemployment sites. Here’s how to file a claim, protect your benefits and keep your data safe during the outage, exp",
       "time": "",
-      "link": "https://www.cnbc.com/2026/12/10/unemployment-cyberattacks-state-sites.html"
+      "link": "https://www.cnbc.com/2026/12/10/unemployment-cyberattacks-state-sites.html",
+      "rel": 1
+    },
+    {
+      "t": "｜退休宅挑選攻略｜",
+      "s": "Yahoo 台股；發布時間：2026-12-09T07:21:08Z；台北時間：2026-12-09 15:21",
+      "d": "當孩子長大搬出家裡，是不是就是換屋的時機？退休宅又要怎麼換比較好呢？當步入退休階段或家中人口減少，面對老舊爬梯公寓與過大閒置空間，「以大換小」換至電梯大樓成為提升晚年生活品質的重要決策。本文就為你整理評估換退休宅的4大關鍵重點，幫助你可以正",
+      "time": "2026-12-09T07:21:08Z；台北時間：2026-12-09 15:21",
+      "link": "https://tw.stock.yahoo.com/news/%E9%80%80%E4%BC%91%E5%AE%85%E6%80%8E%E9%BA%BC%E9%81%B8%EF%BC%9F-4-%E5%A4%A7%E8%A9%95%E4%BC%B0%E6%A2%9D%E4%BB%B6%E3%80%81%E5%9D%AA%E6%95%B8%E6%8C%91%E9%81%B8%E8%88%87%E4%BB%A5%E5%A4%A7%E6%8F%9B%E5%B0%8F%E7%AF%80%E7%A8%85%E5%85%A8%E6%94%BB%E7%95%A5%EF%BC%81-072108625.html",
+      "rel": -9
     }
   ],
   "data_source": "DATA_REPORT 2026-12-10 + technical_history=yahoo (T0 filtered) + historical_learning=SQLite db"
