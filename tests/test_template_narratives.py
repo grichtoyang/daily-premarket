@@ -1,5 +1,6 @@
 """Static guard + runtime branch tests for the P0 hardcoded narratives
-fixed 2026-12-11 (analysis-layer review step 1).
+fixed 2026-12-11 (analysis-layer review step 1) and the night-basis
+sentence fixed in step 2 (same hardcoded-direction class).
 
 The narrative sentences live in templates/v9-pro-react-template.html as JS
 template literals evaluated in the browser, so the runtime tests extract the
@@ -68,6 +69,7 @@ class TemplateNarrativeTests(unittest.TestCase):
             "與台股當日重挫形成風險背景",
             "現貨外資賣超、外資期貨淨 OI 為負且日夜淨交易皆為負",
             "不將區域指數跌幅直接套用到台股",
+            "夜盤收盤較日盤高；負值則較低",
         )
         present = [value for value in forbidden if value in self.html]
         self.assertEqual(present, [], f"Hardcoded narrative remains: {present}")
@@ -273,6 +275,43 @@ if(out.compass.includes("已跌破")) throw Error("above pivot options compass m
 if(!out.target.includes("先有效跌破 P 樞紐 39,073 點")) throw Error("above pivot options target keeps future trigger: "+out.target);
 """
         self._run(flipped)
+
+    def test_night_basis_sentence_follows_cross_session_sign(self):
+        # Step 2 Fix A: the basis card said "本例 -1,235 點：夜盤收盤較日盤高"
+        # unconditionally (20261210 nightDelta = night close 37,695 - day
+        # close 38,930 = -1,235). The 高/低 must follow the sign of the
+        # cross-session change.
+        frag = extract(
+            self.html,
+            "chartNote:`① 日盤基差",
+            "夜盤收高也不保證次日日盤開高。`",
+        )
+        # The fragment is the chartNote value; strip the leading
+        # "chartNote:" to get the bare template literal.
+        literal = frag[len("chartNote:"):]
+        # Stubs matching the template's futures-section formatters. NOTE: the
+        # template's `num` here is a single-value converter, NOT the
+        # row-based `num` in NODE_STUBS, so this test builds its own stubs.
+        stubs = (
+            "const g=v=>v==null?\"unavailable\":Number(v).toLocaleString(\"en-US\",{minimumFractionDigits:0,maximumFractionDigits:2});\n"
+            "const B=(v,d)=>v==null?\"unavailable\":Number(v).toFixed(d==null?0:d);\n"
+            "const num=value=>{if(value==null||value===\"\")return null;const parsed=typeof value===\"number\"?value:Number(String(value).replace(/,/g,\"\").trim());return Number.isFinite(parsed)?parsed:null;};\n"
+        )
+        base = stubs + "const n={day:{basis:-42.50,prem:-0.11}},futuresNarrative={nightDelta:-1235};\n"
+        script = base + "const note=" + literal + ";\n" + """
+if(!note.includes("本例 -1,235 點：夜盤收盤較日盤低")) throw Error("20261210 (nightDelta -1235) must say 較日盤低: "+note);
+if(note.includes("較日盤高")) throw Error("20261210 negative nightDelta must not say 較日盤高: "+note);
+"""
+        self._run(script)
+        flipped = base.replace("nightDelta:-1235", "nightDelta:800") + "const note=" + literal + ";\n" + """
+if(!note.includes("本例 +800 點：夜盤收盤較日盤高")) throw Error("positive nightDelta must say 較日盤高: "+note);
+if(note.includes("較日盤低")) throw Error("positive nightDelta must not say 較日盤低: "+note);
+"""
+        self._run(flipped)
+        missing = base.replace("nightDelta:-1235", "nightDelta:null") + "const note=" + literal + ";\n" + """
+if(note.includes("較日盤高")||note.includes("較日盤低")) throw Error("missing nightDelta must not assert a direction: "+note);
+"""
+        self._run(missing)
 
 
 if __name__ == "__main__":

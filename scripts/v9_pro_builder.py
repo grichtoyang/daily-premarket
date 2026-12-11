@@ -1258,6 +1258,19 @@ def parse_data_report(report_path):
     }
 
 # ===== V9 17因子 分析器 =====
+def _is_10y_yield_label(label):
+    """Match the US 10Y yield row across report label spellings.
+
+    The report label is '美國 10 年期殖利率' (space between 10 and 年期),
+    so a plain '10年' substring check never matches; 'US 10Y' and
+    '美國 10Y 殖利率' must also match. Whitespace is stripped before
+    matching. '美國 2 年期殖利率' / '20 年期' / '30 年期' must NOT match:
+    after stripping, '10年' occurs only in the 10-year row.
+    """
+    compact = re.sub(r'\s+', '', str(label or ''))
+    return '10Y' in compact.upper() or '10年' in compact
+
+
 class V9Analyzer:
     def __init__(self, parsed, tech):
         self.parsed=parsed; self.tech=tech; self.signals={}; self.bias_score=50; self.bias_factors=[]; self.weights={}; self._parse_signals()
@@ -1289,7 +1302,7 @@ class V9Analyzer:
         adr_rows=p.get('adrPct_full',[]) or []
         self.signals['adr_change']=next((x.get('v') for x in adr_rows if 'TSM' in str(x.get('l','')).upper() or '台積電' in str(x.get('l',''))),None)
         yield_rows=p.get('yieldPct_full',[]) or []
-        self.signals['yield_10y_change']=next((x.get('v') for x in yield_rows if '10Y' in str(x.get('l','')).upper() or '10年' in str(x.get('l',''))),None)
+        self.signals['yield_10y_change']=next((x.get('v') for x in yield_rows if _is_10y_yield_label(x.get('l'))),None)
         tech=self.tech or {}
         self.signals['rsi']=tech.get('rsi'); self.signals['macd']=tech.get('macd')
         self.signals['macd_hist']=tech.get('macd_hist'); self.signals['k']=tech.get('k')
@@ -2276,11 +2289,127 @@ def run_17f_self_tests():
         assert "期貨流量偏多" not in missing['主力三市透視']['compass']
         assert "期貨流量偏空" not in missing['主力三市透視']['compass']
         assert "期貨流量未見方向" in missing['主力三市透視']['compass']
-        print("[17F SELF-TEST] PASS: full, sparse, empty-data, normalization, optimizer-before-score, T0-sqlite-date, v9-only-schema, invalid-schema-rejection, data-report-consistency, data-ui-05-correlation")
+        # Step 2 Fix B: the US 10Y yield lookup must match the real report
+        # label '美國 10 年期殖利率' (space between 10 and 年期) as well as
+        # 'US 10Y'; other tenors must not match.
+        assert _is_10y_yield_label('美國 10 年期殖利率') is True
+        assert _is_10y_yield_label('美國 10Y 殖利率') is True
+        assert _is_10y_yield_label('US 10Y') is True
+        assert _is_10y_yield_label('美國 2 年期殖利率') is False
+        assert _is_10y_yield_label('美國 20 年期殖利率') is False
+        assert _is_10y_yield_label('美國 30 年期殖利率') is False
+        assert _is_10y_yield_label(None) is False
+        # Real 20261210 label shape: the yield factor must be ACTIVE (it was
+        # disabled by the label mismatch). -0.01pp is below the ±0.05pp
+        # threshold, so score 0.0 and contribution 0.0 — live, but no Bias
+        # move from yield today.
+        yield_parsed = _three_market_parsed(-83.0, -2540.0, 385.0)
+        yield_analyzer = V9Analyzer(_copy.deepcopy(yield_parsed), _tech3)
+        yield_analyzer.calculate_bias()
+        yield_factor = next(f for f in yield_analyzer.factor_details if f['key'] == 'yield')
+        assert yield_factor['status'] == 'active'
+        assert yield_factor['raw_value'] == -0.01
+        assert yield_factor['score'] == 0.0
+        # A report with only the 2Y row leaves the yield factor disabled.
+        no10y_parsed = _three_market_parsed(-83.0, -2540.0, 385.0)
+        no10y_parsed['yieldPct_full'] = [{'l': '美國 2 年期殖利率', 'v': 0.0}]
+        no10y_analyzer = V9Analyzer(_copy.deepcopy(no10y_parsed), _tech3)
+        no10y_analyzer.calculate_bias()
+        assert next(f for f in no10y_analyzer.factor_details if f['key'] == 'yield')['status'] == 'disabled'
+        # A large 10Y move scores: +0.06pp -> -0.5 (risk), -0.06pp -> +0.5.
+        up_parsed = _three_market_parsed(-83.0, -2540.0, 385.0)
+        up_parsed['yieldPct_full'] = [{'l': '美國 10 年期殖利率', 'v': 0.06}]
+        up_analyzer = V9Analyzer(_copy.deepcopy(up_parsed), _tech3)
+        up_analyzer.calculate_bias()
+        assert next(f for f in up_analyzer.factor_details if f['key'] == 'yield')['score'] == -0.5
+        down_parsed = _three_market_parsed(-83.0, -2540.0, 385.0)
+        down_parsed['yieldPct_full'] = [{'l': '美國 10 年期殖利率', 'v': -0.06}]
+        down_analyzer = V9Analyzer(_copy.deepcopy(down_parsed), _tech3)
+        down_analyzer.calculate_bias()
+        assert next(f for f in down_analyzer.factor_details if f['key'] == 'yield')['score'] == 0.5
+        # Step 2 Fix C: seeding must label next-day returns from consecutive
+        # report closes, so historical similarity (needs >=3 labeled rows)
+        # is live instead of filled=1.
+        with tempfile.TemporaryDirectory() as tmp:
+            label_db = str(pathlib.Path(tmp) / "label-test.db")
+            label_conn = init_db(label_db)
+            assert label_conn is not None
+            for day, close in (("2026-10-26", 100.0), ("2026-10-27", 102.0),
+                               ("2026-10-28", 101.0), ("2026-10-29", 105.0)):
+                label_conn.execute(
+                    "INSERT INTO v9_pro_history (date,spot_close) VALUES (?,?)", (day, close))
+            label_conn.commit(); label_conn.close()
+            labeled = label_seeded_next_day_returns(
+                {"2026-10-26": 100.0, "2026-10-27": 102.0,
+                 "2026-10-28": 101.0, "2026-10-29": 105.0}, label_db)
+            assert labeled == 3
+            label_conn = sqlite3.connect(label_db)
+            label_rows = label_conn.execute(
+                "SELECT date,next_day_pct FROM v9_pro_history ORDER BY date").fetchall()
+            label_conn.close()
+            assert abs(label_rows[0][1] - 2.0) < 1e-6
+            assert abs(label_rows[1][1] - (101.0 - 102.0) / 102.0 * 100) < 1e-6
+            assert abs(label_rows[2][1] - (105.0 - 101.0) / 101.0 * 100) < 1e-6
+            assert label_rows[3][1] is None
+        # Guard: seeding the real report set (small lookback, tech fetch
+        # stubbed for offline determinism) yields filled >= 3, so the
+        # similarity path is live.
+        with tempfile.TemporaryDirectory() as tmp:
+            guard_db = str(pathlib.Path(tmp) / "guard-test.db")
+            _orig_fetch = fetch_technical_indicators_with_fallback
+            try:
+                globals()['fetch_technical_indicators_with_fallback'] = lambda t0: {
+                    'rsi': 50.0, 'macd': 0.0, 'macd_hist': 0.0, 'k': 50.0, 'd': 50.0,
+                    'closes': [100.0 + i for i in range(25)], 'valid': True}
+                seed_correlation_history_for_dashboard(
+                    '20261210', db_path=guard_db, lookback=4)
+            finally:
+                globals()['fetch_technical_indicators_with_fallback'] = _orig_fetch
+            guard_status = get_db_status(guard_db)
+            assert guard_status['rows'] == 4 and guard_status['filled'] >= 3, guard_status
+        print("[17F SELF-TEST] PASS: full, sparse, empty-data, normalization, optimizer-before-score, T0-sqlite-date, v9-only-schema, invalid-schema-rejection, data-report-consistency, data-ui-05-correlation, yield-label, seeded-next-day-returns")
         return 0
     except Exception:
         traceback.print_exc()
         return 1
+
+def label_seeded_next_day_returns(closes_by_date, db_path="dashboards/v9_pro_history.db"):
+    """Label next_day_pct for seeded rows from consecutive report closes.
+
+    closes_by_date: {ISO date: spot close} for the reports just seeded.
+    Each row except the latest gets (close[next] - close[row]) / close[row]
+    * 100, where 'next' is the next available report in the set. The latest
+    row has no next report yet and stays NULL until a later build labels it
+    via update_next_day_pct. A gap in the report set means the label spans
+    to the next available report's close — the same definition
+    update_next_day_pct already uses (latest prior row vs current close).
+    Returns the number of rows labeled.
+    """
+    dates = sorted(closes_by_date)
+    if len(dates) < 2:
+        return 0
+    conn = init_db(db_path)
+    if not conn:
+        return 0
+    labeled = 0
+    try:
+        for current, nxt in zip(dates, dates[1:]):
+            try:
+                prev_close = float(closes_by_date[current])
+                next_close = float(closes_by_date[nxt])
+            except (TypeError, ValueError):
+                continue
+            if not (math.isfinite(prev_close) and math.isfinite(next_close)) or prev_close <= 0:
+                continue
+            next_pct = (next_close - prev_close) / prev_close * 100
+            conn.execute("UPDATE v9_pro_history SET next_day_pct=? WHERE date=?", (next_pct, current))
+            labeled += 1
+        conn.commit()
+    finally:
+        conn.close()
+    print(f"[CORRELATION SEED] Labeled next-day returns for {labeled} rows (of {len(dates)} seeded)")
+    return labeled
+
 
 def seed_correlation_history_for_dashboard(as_of_date, report_dir="data_reports", db_path="dashboards/v9_pro_history.db", lookback=60):
     """Seed the build-local V9 history DB from committed dated DATA_REPORTs before dashboard generation."""
@@ -2299,11 +2428,13 @@ def seed_correlation_history_for_dashboard(as_of_date, report_dir="data_reports"
     selected=selected[-max(1,min(60,int(lookback))):]
     if not selected:
         raise FileNotFoundError(f"No dated DATA_REPORTs found in {report_dir} up to {cutoff}")
+    closes_by_date = {}
     for report_date,path in selected:
         parsed=parse_data_report(path)
         actual=_t0_iso_date(parsed.get("meta",{}).get("t0_date"))
         if actual!=report_date:
             raise ValueError(f"DATA_REPORT date mismatch: {path} declares {actual}")
+        closes_by_date[report_date]=parsed['spot']['close']
         tech=fetch_technical_indicators_with_fallback(parsed["meta"]["t0_date"])
         analyzer=V9Analyzer(parsed,tech)
         bias,_,_=analyzer.calculate_bias()
@@ -2327,6 +2458,11 @@ def seed_correlation_history_for_dashboard(as_of_date, report_dir="data_reports"
         if not save_today_to_db(bias,analyzer.signals,tech,report_date.replace("-",""),db_path):
             raise RuntimeError(f"Could not seed correlation history from {path}")
         print(f"[CORRELATION SEED] {report_date}: saved/verified")
+    # Seed rows are inserted with next_day_pct NULL; label them from the
+    # consecutive report closes now, or filled stays 1 (only the main build's
+    # update_next_day_pct labels a single latest prior row) and historical
+    # similarity (needs >=3 labeled rows) never activates.
+    label_seeded_next_day_returns(closes_by_date, db_path)
     corr=calculate_historical_correlation(db_path,min_samples=30,lookback=lookback,as_of_date=cutoff)
     print(f"[CORRELATION SEED] Dashboard history: {corr['desc']}")
     return corr
