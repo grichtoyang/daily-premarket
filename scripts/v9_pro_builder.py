@@ -82,11 +82,12 @@ def fetch_yahoo_twii_30d(t0_date=None):
         closes = indicators.get('close', [])
         highs = indicators.get('high', [])
         lows = indicators.get('low', [])
+        volumes = indicators.get('volume', []) or []
         valid = []
         for i in range(len(closes)):
             if closes[i] is not None:
                 ts=timestamps[i] if i < len(timestamps) else None
-                record={'close': float(closes[i]), 'high': float(highs[i]) if highs[i] is not None else None, 'low': float(lows[i]) if lows[i] is not None else None, 'ts': ts}
+                record={'close': float(closes[i]), 'high': float(highs[i]) if highs[i] is not None else None, 'low': float(lows[i]) if lows[i] is not None else None, 'volume': float(volumes[i]) if i < len(volumes) and volumes[i] is not None else None, 'ts': ts}
                 trade_date=_history_record_date(record)
                 if trade_date:
                     record['date']=trade_date
@@ -122,7 +123,7 @@ def fetch_finmind_twii_14d(t0_date=None):
         valid = []
         for d in data:
             try:
-                valid.append({'date': str(d.get('date',''))[:10], 'close': float(d['close']), 'high': float(d['max']) if d.get('max') not in (None,'') else None, 'low': float(d['min']) if d.get('min') not in (None,'') else None, 'ts': None})
+                valid.append({'date': str(d.get('date',''))[:10], 'close': float(d['close']), 'high': float(d['max']) if d.get('max') not in (None,'') else None, 'low': float(d['min']) if d.get('min') not in (None,'') else None, 'volume': float(d['Trading_Volume']) if d.get('Trading_Volume') not in (None,'') else None, 'ts': None})
             except (TypeError, ValueError, KeyError):
                 continue
         valid=_filter_history_to_t0(valid,t0_date)[-30:]
@@ -209,6 +210,27 @@ def calc_kd(highs,lows,closes,period=9):
         return round(k,2), round(d,2)
     except: return None,None
 
+def _calc_volume_ratio(volumes):
+    """T0 volume vs the mean of the prior 20 sessions (None when unverifiable).
+
+    Needs >=15 sessions with a positive T0 volume and >=14 positive prior
+    sessions. A zero/None T0 volume (e.g. a Yahoo glitch bar) is missing data,
+    never a ratio of 0.
+    """
+    if not volumes or len(volumes) < 15:
+        return None
+    today = volumes[-1]
+    if today is None or today <= 0:
+        return None
+    prior = [v for v in (volumes[-21:-1] if len(volumes) >= 21 else volumes[:-1]) if v is not None and v > 0]
+    if len(prior) < 14:
+        return None
+    baseline = sum(prior) / len(prior)
+    if baseline <= 0:
+        return None
+    return round(today / baseline, 4)
+
+
 def fetch_technical_indicators_with_fallback(t0_date=None):
     print("[V9-17F] Fetching technical indicators 3-layer fallback...")
     data=None; source="none"
@@ -222,15 +244,18 @@ def fetch_technical_indicators_with_fallback(t0_date=None):
             if data: source="db"
     if not data:
         print("[V9-17F] All 3 layers failed, RSI/MACD weight 0% -> 15 factors")
-        return {'rsi':None,'macd':None,'macd_signal':None,'macd_hist':None,'k':None,'d':None,'source':'none','closes':[],'dates':[],'latest_date':None,'valid':False}
+        return {'rsi':None,'macd':None,'macd_signal':None,'macd_hist':None,'k':None,'d':None,'source':'none','closes':[],'dates':[],'latest_date':None,'valid':False,'volumes':[],'volume_ratio':None}
     closes=[d['close'] for d in data]; highs=[d.get('high') for d in data]; lows=[d.get('low') for d in data]
+    volumes=[d.get('volume') for d in data]
+    # Volume ratio: T0 session volume vs the mean of the prior 20 sessions.
+    volume_ratio=_calc_volume_ratio(volumes)
     rsi=calc_rsi(closes,14); macd,macd_signal,macd_hist=calc_macd(closes)
     ohlc_valid=all(h is not None and l is not None for h,l in zip(highs,lows))
     k,d=calc_kd(highs,lows,closes,9) if ohlc_valid else (None,None)
     print(f"[V9-17F] Tech RSI={rsi} MACD={macd}/{macd_signal} hist={macd_hist} K={k} D={d} source={source}")
     dates=[_history_record_date(item) for item in data]
     latest_date=dates[-1] if dates else None
-    return {'rsi':rsi,'macd':macd,'macd_signal':macd_signal,'macd_hist':macd_hist,'k':k,'d':d,'source':source,'closes':closes,'highs':highs,'lows':lows,'dates':dates,'latest_date':latest_date,'valid':any(v is not None for v in (rsi,macd,macd_hist,k,d)),'validity':{'rsi':rsi is not None,'macd':macd is not None and macd_signal is not None and macd_hist is not None,'kd':k is not None and d is not None},'raw':data}
+    return {'rsi':rsi,'macd':macd,'macd_signal':macd_signal,'macd_hist':macd_hist,'k':k,'d':d,'source':source,'closes':closes,'highs':highs,'lows':lows,'dates':dates,'latest_date':latest_date,'valid':any(v is not None for v in (rsi,macd,macd_hist,k,d)),'validity':{'rsi':rsi is not None,'macd':macd is not None and macd_signal is not None and macd_hist is not None,'kd':k is not None and d is not None},'raw':data,'volumes':volumes,'volume_ratio':volume_ratio}
 
 # ===== SQLite真DB + 歷史相似度 + 無DB回退 =====
 def _ensure_history_table(conn, table_name):
@@ -1254,7 +1279,7 @@ def parse_data_report(report_path):
         'tx': {'day': {'o': fut_day_o, 'h': fut_day_h, 'l': fut_day_l, 'c': fut_day_c, 'diff': fut_day_diff, 'pct': fut_day_pct, 'vol': fut_day_vol, 'basis': basis, 'prem': basis_pct}, 'night': {'o': fut_night_o, 'h': fut_night_h, 'l': fut_night_l, 'c': fut_night_c, 'diff': fut_night_diff, 'pct': fut_night_pct, 'vol': fut_night_vol, 'change': night_change}},
         'futures': {'foreign_oi': foreign_fut_oi, 'trust_oi': trust_fut_oi, 'dealer_oi': dealer_fut_oi, 'institutional_oi_total': institutional_oi_total, 'top10': top10_oi, 'top10_change_note': futures_rollover_note, 'foreign_day': foreign_day_net, 'foreign_night': foreign_night_net},
         'options': {'callVol': call_vol, 'callOi': call_oi, 'putVol': put_vol, 'putOi': put_oi, 'pcr': pcr, 'callWall': call_wall, 'putWall': put_wall, 'gammaWall': gamma_wall, 'flip': gamma_flip, 'flipDate': gamma_flip_date if not gamma_flip_is_stale else None, 'flipSource': gamma_flip_source if not gamma_flip_is_stale else None, 'flipStatus': 'stale_proxy' if gamma_flip_is_stale else ('current_day' if gamma_flip is not None and gamma_flip_date==t0_date else 'missing'), 'referenceFlip': gamma_flip_reference, 'referenceFlipDate': gamma_flip_reference_date, 'referenceFlipSource': gamma_flip_reference_source, 'extendedFlip': extended_flip, 'maxPain': max_pain, 'netGex1pct': gex_payload.get('net_gex_1pct'), 'grossGex1pct': gex_payload.get('gross_gex_1pct'), 'gexLevels': gex_levels, 'gexDate': gex_payload.get('date'), 'gexStatus': gex_status, 'callOiDist': call_oi_table, 'putOiDist': put_oi_table, 'instOpt': opt_inst_table, 'instOptForce': opt_inst_force_table, 'instOptForceAnalysis': build_option_force_analysis(opt_inst_force_table, opt_inst_table), 'top10Call': opt_top10_call, 'top10Put': opt_top10_put, 'top10ChangeNote': options_rollover_note},
-        'news': news_events,
+        'news': rank_news_events(news_events),
     }
 
 # ===== V9 17因子 分析器 =====
@@ -1271,6 +1296,116 @@ def _is_10y_yield_label(label):
     return '10Y' in compact.upper() or '10年' in compact
 
 
+def _interp_score(value, anchors):
+    """Piecewise-linear score through (x, score) anchors, clamped outside.
+
+    Replaces cliff-edged band tables (a -83 and a -10 scoring identically)
+    with a continuous grade: the score moves smoothly between anchors and
+    never exceeds the end anchors. `anchors` must be sorted by x.
+    """
+    if value is None or not anchors:
+        return None
+    if value <= anchors[0][0]:
+        return float(anchors[0][1])
+    if value >= anchors[-1][0]:
+        return float(anchors[-1][1])
+    for (x0, s0), (x1, s1) in zip(anchors, anchors[1:]):
+        if x0 <= value <= x1:
+            if x1 == x0:
+                return float(s1)
+            return float(s0 + (s1 - s0) * (value - x0) / (x1 - x0))
+    return float(anchors[-1][1])
+
+
+# News relevance keywords (step 4): the DATA_REPORT news feed is in feed
+# order, so the first item can be a lifestyle piece. Ranking is by keyword
+# relevance first, recency second. Market terms score +1 each (capped at 6);
+# lifestyle/real-estate terms score -3 each. The list is intentionally
+# Taiwan-market first (台股/台積電/半導體/營收/期貨/外資/崩跌…), then
+# macro/policy (FOMC/利率/通膨/CPI/關稅…).
+NEWS_MARKET_KEYWORDS = (
+    '台股', '加權指數', '櫃買', '台積電', '聯發科', '半導體', '晶片', '輝達',
+    '黃仁勳', 'NVIDIA', '美股', '費半', '道瓊', '納斯達克', '標普',
+    '期貨', '台指期', '外資', '法人', '投信', '自營商', '三大法人',
+    '營收', '財報', '業績', '千金股', '權值股', '電子五哥', 'ETF', '0050',
+    '崩跌', '重挫', '大跌', '大漲', '漲停', '跌停', '跌破', '開盤', '收盤', '失守',
+    '新高', '新低', '央行', '聯準會', 'FOMC', '升息', '降息', '利率', '通膨',
+    'CPI', 'PCE', '非農', '就業', '失業', 'GDP', '關稅', '殖利率', '美元',
+    '匯率', 'AI', '人工智慧', '記憶體', '台達電', 'Fed', 'inflation',
+    'unemployment',
+)
+NEWS_LIFESTYLE_KEYWORDS = (
+    '退休宅', '換屋', '房市', '旅遊', '美食', '健康', '養生', '穿搭', '星座',
+    '寵物', '影劇', '娛樂', '棒球', '食譜', '保養', '攻略',
+)
+
+
+# Short English keywords need word boundaries: a bare 'AI' substring would
+# match 'said'/'available' in English headlines. 'Fed' uses a leading
+# boundary only so it also matches 'Federal'.
+NEWS_KEYWORD_PATTERNS = {
+    'AI': r'\bai\b',
+    'Fed': r'\bfed',
+    'CPI': r'\bcpi\b',
+    'PCE': r'\bpce\b',
+    'GDP': r'\bgdp\b',
+    'ETF': r'\betf\b',
+}
+
+
+def _keyword_hit(text, kw):
+    pat = NEWS_KEYWORD_PATTERNS.get(kw)
+    if pat:
+        return re.search(pat, text, re.IGNORECASE) is not None
+    return kw.lower() in text
+
+
+def news_relevance_score(item):
+    """Relevance score for one news item (title + summary, case-insensitive)."""
+    text = (str(item.get('t') or '') + ' ' + str(item.get('d') or '')).lower()
+    market = sum(1 for kw in NEWS_MARKET_KEYWORDS if _keyword_hit(text, kw))
+    lifestyle = sum(1 for kw in NEWS_LIFESTYLE_KEYWORDS if _keyword_hit(text, kw))
+    return min(6, market) - 3 * lifestyle
+
+
+def _news_timestamp(item):
+    """Best-effort ISO timestamp of a news item, or None when undated."""
+    raw = str(item.get('time') or item.get('s') or '')
+    m = re.search(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?', raw)
+    if m:
+        try:
+            return datetime.fromisoformat(m.group(0).replace('Z', '+00:00'))
+        except ValueError:
+            return None
+    m = re.search(r'發布時間：([^；|]+)', raw)
+    if m:
+        try:
+            return datetime.fromisoformat(m.group(1).strip().replace('Z', '+00:00'))
+        except ValueError:
+            return None
+    return None
+
+
+def rank_news_events(news_events):
+    """Order news by relevance (desc), then recency (desc); stable for ties.
+
+    Each item also gains a 'rel' field with its relevance score so the
+    ranking is auditable in the emitted data JSON. The original feed order
+    is preserved only as the final tiebreak (Python's sort is stable).
+    """
+    ranked = []
+    for idx, item in enumerate(news_events or []):
+        ts = _news_timestamp(item)
+        ranked.append((idx, {**item, 'rel': news_relevance_score(item)}, ts))
+    ranked.sort(key=lambda e: (
+        -e[1]['rel'],
+        0 if e[2] is not None else 1,
+        -(e[2].timestamp() if e[2] is not None else 0.0),
+        e[0],
+    ))
+    return [item for _, item, _ in ranked]
+
+
 class V9Analyzer:
     def __init__(self, parsed, tech):
         self.parsed=parsed; self.tech=tech; self.signals={}; self.bias_score=50; self.bias_factors=[]; self.weights={}; self._parse_signals()
@@ -1281,7 +1416,12 @@ class V9Analyzer:
         self.signals['spot_close']=spot.get('close'); self.signals['spot_pct']=spot.get('pct')
         self.signals['spot_up']=spot.get('up'); self.signals['spot_down']=spot.get('down')
         self.signals['spot_vol']=spot.get('vol')
-        self.signals['volume_ratio']=spot.get('volume_ratio',p.get('volume_ratio'))
+        # Volume ratio: prefer the tech-layer ratio (T0 volume vs the prior
+        # 20-session mean from Yahoo/FinMind history); fall back to a ratio
+        # already present in the report, if any. The DB history layer has no
+        # volume, so the factor stays disabled on DB-fallback days.
+        tech_ratio=self.tech.get('volume_ratio') if isinstance(self.tech,dict) else None
+        self.signals['volume_ratio']=tech_ratio if tech_ratio is not None else spot.get('volume_ratio',p.get('volume_ratio'))
         self.signals['foreign']=inst.get('foreign'); self.signals['trust']=inst.get('trust')
         self.signals['dealer']=inst.get('dealer'); self.signals['all']=inst.get('all')
         day=tx.get('day',{}); night=tx.get('night',{})
@@ -1293,6 +1433,7 @@ class V9Analyzer:
         self.signals['gamma_wall']=options.get('gammaWall'); self.signals['flip']=options.get('flip')
         self.signals['max_pain']=options.get('maxPain'); self.signals['pcr']=options.get('pcr')
         self.signals['gex']=options.get('netGex1pct')
+        self.signals['gex_gross']=options.get('grossGex1pct')
         us_rows=p.get('usPct_full',[]) or []
         self.signals['us_dict']={x.get('l'):x.get('v') for x in us_rows if isinstance(x,dict)}
         self.signals['sox']=next((x.get('v') for x in us_rows if 'SOX' in str(x.get('l','')).upper()),None)
@@ -1330,9 +1471,15 @@ class V9Analyzer:
                     'reason':reason or '有效資料','source':source})
         self.factor_details=[]
         v=num(s.get('spot_pct'))
-        add('spot_trend','現貨趨勢',v,(-1.0 if v<=-3 else -0.8 if v<=-2 else -0.6 if v<=-1 else -0.25 if v<0 else 0.6 if v>=1 else 0.0) if v is not None else None,'DATA_REPORT.spot.pct','依加權指數日漲跌幅分級')
+        # Step 4: continuous grade instead of a ±1% dead zone. Anchors keep the
+        # old band edges (-3/-2/-1/+1) but a +0.64% day now scores +0.38
+        # instead of 0.0; small moves score proportionally, not zero.
+        add('spot_trend','現貨趨勢',v,_interp_score(v,[(-3.0,-1.0),(-2.0,-0.8),(-1.0,-0.6),(0.0,0.0),(1.0,0.6)]) if v is not None else None,'DATA_REPORT.spot.pct','依加權指數日漲跌幅連續分級（無 ±1% 死區）')
         v=num(s.get('foreign'))
-        add('foreign_spot','外資現貨',v,(-1.0 if v<=-800 else -0.8 if v<=-500 else -0.5 if v<=-200 else -0.2 if v<0 else 0.6 if v>=200 else 0.0) if v is not None else None,'DATA_REPORT.inst.foreign','依外資現貨買賣超金額分級')
+        # Step 4: continuous grade instead of one band for 0 to -200億.
+        # -83億 now scores -0.30 (was -0.2, same as -10億); -10億 -> -0.04,
+        # -190億 -> -0.49. Positive side keeps the +0.6 cap.
+        add('foreign_spot','外資現貨',v,_interp_score(v,[(-800.0,-1.0),(-500.0,-0.8),(-350.0,-0.7),(-200.0,-0.5),(-100.0,-0.35),(-50.0,-0.2),(0.0,0.0),(50.0,0.2),(100.0,0.35),(200.0,0.6)]) if v is not None else None,'DATA_REPORT.inst.foreign','依外資現貨買賣超金額連續分級')
         v=num(s.get('foreign_futures'))
         add('foreign_fut','外資期貨',v,(-1.0 if v<=-80000 else -0.6 if v<=-50000 else -0.25 if v<0 else 0.5 if v>=50000 else 0.0) if v is not None else None,'DATA_REPORT.futures.foreign_oi','依外資期貨淨未平倉口數分級')
         v=num(s.get('trust'))
@@ -1345,8 +1492,22 @@ class V9Analyzer:
         add('us_sox','美股費半',v,(-1.0 if v<=-5 else -0.5 if v<=-2 else -0.2 if v<0 else 0.6 if v>=2 else 0.0) if v is not None else None,'DATA_REPORT.usPct_full.SOX','依費半日漲跌幅分級')
         v=num(s.get('pcr'))
         add('pcr','PCR',v,(-0.8 if v<0.6 else -0.4 if v<0.8 else 0.0) if v is not None else None,'DATA_REPORT.options.pcr','沿用現行低 PCR 風險規則；其他區間不推定方向')
-        v=num(s.get('gex'))
-        add('gex','GEX',v,None,'DATA_REPORT.options.netGex1pct','GEX 正負代表模型曝險方向，不等同市場多空方向；未建立方向化規則前不納入 Bias')
+        v=num(s.get('gex')); gross=num(s.get('gex_gross'))
+        # Step 4: GEX directional rule. Positive net GEX means dealers are long
+        # gamma (buy dips / sell rallies -> support, mildly bullish); negative
+        # net GEX means dealers are short gamma (sell into weakness -> bearish).
+        # The score is linear in how one-sided the gamma is (net/gross, in
+        # [-1, 1]) times 0.8, so a model estimate can never dominate the Bias.
+        # gross is required: without it the ratio has no scale and the factor
+        # stays disabled (GEX 正負代表模型曝險方向，不等同市場多空方向).
+        if v is None or gross is None or gross <= 0:
+            gex_score=None
+            gex_reason='GEX 方向化需 net/gross 比率；gross 缺值時不納入 Bias（GEX 正負代表模型曝險方向，不等同市場多空方向）'
+        else:
+            ratio=max(-1.0,min(1.0,v/gross))
+            gex_score=round(0.8*ratio,4)
+            gex_reason=f"淨 GEX/總 GEX={ratio:.2f}；正值造市商偏多 gamma（下跌有支撐）、負值偏空 gamma；以單邊程度線性計分、上限 ±0.8"
+        add('gex','GEX',v,gex_score,'DATA_REPORT.options.netGex1pct/grossGex1pct',gex_reason)
         close=num(s.get('spot_close')); wall=num(s.get('put_wall'))
         wall_score=(0.5 if close>wall else -0.5 if close<wall else 0.0) if close is not None and wall is not None and wall>0 else None
         add('put_wall','Put Wall',wall,wall_score,'DATA_REPORT.spot.close + DATA_REPORT.options.putWall','現價位於有效 Put Wall 上方／下方；僅作位置方向訊號')
@@ -1356,15 +1517,36 @@ class V9Analyzer:
         add('yield','美債10Y殖利率變化',v,(-0.5 if v>=0.05 else 0.5 if v<=-0.05 else 0.0) if v is not None else None,'DATA_REPORT.yieldPct_full.10Y','殖利率日變化以百分點表示；上升偏風險、下降偏緩和')
         v=num(s.get('volume_ratio')); pct=num(s.get('spot_pct'))
         volume_score=(0.5 if v>=1.2 and pct>0 else -0.5 if v>=1.2 and pct<0 else 0.0) if v is not None and pct is not None else None
-        add('volume','量能',v,volume_score,'DATA_REPORT.volume_ratio','需有成交量相對均量比；只有單日成交額時不臆測量能強弱')
+        add('volume','量能',v,volume_score,'Yahoo/FinMind 加權指數成交量（T0 量／前 20 日均量）','T0 成交量相對前 20 日均量；≥1.2 倍且與漲跌同向才確認方向，低量不作方向推定')
         v=num(s.get('ma_bias_pct'))
         add('ma_bias','均線乖離',v,(0.5 if v>0 else -0.5 if v<0 else 0.0) if v is not None else None,'Yahoo/FinMind/SQLite closes SMA20','至少20筆有效收盤價，現價高於／低於SMA20')
         v=num(s.get('vix'))
         add('vix_factor','VIX',v,(-1.0 if v>25 else -0.5 if v>20 else 0.4 if v<15 else 0.0) if v is not None else None,'DATA_REPORT.usPct_full.VIX.close','依 VIX 收盤水準分級')
         v=num(s.get('rsi'))
         add('rsi','RSI',v,(-0.5 if v<20 else -0.3 if v<30 else 0.3 if v>80 else 0.0) if v is not None else None,'Yahoo/FinMind/SQLite RSI14','RSI14 超買超賣分級；缺值不以中性代替')
-        v=num(s.get('macd_hist'))
-        add('macd','MACD',v,(-1.0 if v<-50 else -0.5 if v<0 else 0.5 if v>0 else 0.0) if v is not None else None,'Yahoo/FinMind/SQLite MACD histogram','依 MACD histogram 正負及強度分級')
+        v=num(s.get('macd_hist')); macd_level=num(s.get('macd')); close=num(s.get('spot_close'))
+        # Step 4: score the MACD LEVEL (normalised by spot close), not the
+        # histogram alone. A rising histogram on a deeply negative MACD is
+        # decelerating decline, not positive momentum: when the histogram
+        # opposes the level, the level score is halved, never flipped.
+        # When the level is unavailable, fall back to the legacy histogram
+        # rule so older fixtures keep working.
+        if macd_level is not None and close:
+            macd_pct=macd_level/close*100.0
+            level_score=_interp_score(macd_pct,[(-2.0,-1.0),(-1.0,-0.6),(-0.5,-0.3),(0.0,0.0),(0.5,0.3),(1.0,0.6),(2.0,1.0)])
+            if v is None:
+                macd_score=level_score
+            elif level_score == 0.0:
+                macd_score=0.3 if v>0 else (-0.3 if v<0 else 0.0)
+            elif (v>0) == (level_score>0):
+                macd_score=level_score
+            else:
+                macd_score=round(level_score*0.5,4)
+            macd_reason=f"MACD 水位 {macd_level:.0f}（佔收盤 {macd_pct:.2f}%）為主" + (f"、hist {v:.0f} 為動能修正；hist 與水位反向時分數減半、不翻轉" if v is not None else "；hist 缺值，僅以水位計分")
+        else:
+            macd_score=(-1.0 if v<-50 else -0.5 if v<0 else 0.5 if v>0 else 0.0) if v is not None else None
+            macd_reason='MACD 水位缺值，暫以 histogram 正負及強度分級'
+        add('macd','MACD',v,macd_score,'Yahoo/FinMind/SQLite MACD（水位＋histogram）',macd_reason)
         return self.factor_details
 
     def calculate_weights(self, real_win_rates=None):
@@ -1386,6 +1568,14 @@ class V9Analyzer:
         if basis is not None:
             if basis>100: adaptive['basis']=2
             elif basis<-50: adaptive['basis']+=3
+        # Step 4: regime adjustments must not let one factor dominate the
+        # Bias. Cap any single adaptive weight at 16 points (base max 13 + 3
+        # buffer): the VIX>25 tier used to push us_sox 12->20 (19.4%
+        # effective, ~25% of the 20261210 Bias move); it now stops at 16
+        # (14.7% effective on 20261210). The VIX<15 tier's spot_trend 13->18
+        # is capped the same way. Applied here, before the win-rate
+        # optimizer, so evidence-based ±2 adjustments can still apply on top.
+        adaptive={k:min(v,16) for k,v in adaptive.items()}
         for factor,rate in (real_win_rates or {}).items():
             if factor in adaptive and isinstance(rate,(int,float)):
                 if rate>=0.65: adaptive[factor]=min(adaptive[factor]+2,25)
@@ -1969,7 +2159,7 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
             'instOptForce': parsed['options']['instOptForce'], 'instOptForceAnalysis': parsed['options']['instOptForceAnalysis'], 'top10Call': parsed['options']['top10Call'], 'top10Put': parsed['options']['top10Put'], 'top10ChangeNote': parsed['options'].get('top10ChangeNote')
         },
         'markets': markets, 'marketPct': marketPct,
-        'technical': {'rsi': tech.get('rsi'), 'macd': tech.get('macd'), 'macd_signal': tech.get('macd_signal'), 'macd_hist': tech.get('macd_hist'), 'k': tech.get('k'), 'd': tech.get('d'), 'source': tech.get('source'), 'valid': tech.get('valid'), 'latest_date': tech.get('latest_date'), 'dates': tech.get('dates',[])[-30:], 'closes': tech.get('closes',[])[-30:], 'highs': tech.get('highs',[])[-30:], 'lows': tech.get('lows',[])[-30:]},
+        'technical': {'rsi': tech.get('rsi'), 'macd': tech.get('macd'), 'macd_signal': tech.get('macd_signal'), 'macd_hist': tech.get('macd_hist'), 'k': tech.get('k'), 'd': tech.get('d'), 'source': tech.get('source'), 'valid': tech.get('valid'), 'latest_date': tech.get('latest_date'), 'dates': tech.get('dates',[])[-30:], 'closes': tech.get('closes',[])[-30:], 'highs': tech.get('highs',[])[-30:], 'lows': tech.get('lows',[])[-30:], 'volumes': tech.get('volumes',[])[-30:], 'volume_ratio': tech.get('volume_ratio')},
         'analysis': {
             'bias': bias, 'bias_score': bias, 'factors': factors, 'weights': weights,
             'factor_details': analyzer.factor_details, 'factor_quality': analyzer.factor_quality,

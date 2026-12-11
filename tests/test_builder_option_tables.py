@@ -71,21 +71,25 @@ class BuilderOptionTableTests(unittest.TestCase):
         self.assertFalse(margin["is_t0"])
 
 
-    def test_news_parser_keeps_first_event_and_original_links(self):
+    def test_news_parser_ranks_by_relevance_and_keeps_original_links(self):
+        # Step 4: the parsed news list is ranked by relevance (desc), then
+        # recency — the first item is the most relevant, not feed-order 事件1.
+        # All 12 events and their original links/timestamps must survive.
         report = ROOT / "data_reports" / "DATA_REPORT_20261030.md"
         source = report.read_text(encoding="utf-8")
         first_title_line = next(line for line in source.splitlines() if line.startswith("- 事件1："))
-        first_source_line = next(
-            line for line in source.splitlines()
-            if line.startswith("  - 來源：") and "發布時間：" in line
-        )
         expected_title = first_title_line.split("：", 1)[1].strip()
-        expected_time = first_source_line.split("發布時間：", 1)[1].split("；", 1)[0]
         parsed = parse_data_report(report)
         self.assertEqual(len(parsed["news"]), 12)
-        self.assertEqual(parsed["news"][0]["t"], expected_title)
+        titles = [item["t"] for item in parsed["news"]]
+        self.assertIn(expected_title, titles)
+        rels = [item["rel"] for item in parsed["news"]]
+        self.assertEqual(rels, sorted(rels, reverse=True))
+        self.assertGreaterEqual(parsed["news"][0]["rel"], 0)
         self.assertTrue(parsed["news"][0]["link"].startswith("https://"))
-        self.assertTrue(parsed["news"][0]["time"].startswith(expected_time[:10]))
+        for item in parsed["news"]:
+            self.assertTrue(item["link"].startswith("https://"))
+            self.assertIn("time", item)
 
     def test_t0_filter_excludes_future_yahoo_and_dated_history(self):
         taipei = timezone(timedelta(hours=8))

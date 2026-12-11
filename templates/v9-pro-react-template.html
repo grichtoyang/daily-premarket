@@ -468,7 +468,7 @@ function p2({data:e}){
   const newsBeforeT0=allNews.filter(item=>{const timestamp=newsTimestamp(item);return Number.isFinite(cutoff)&&Number.isFinite(timestamp)&&timestamp<=cutoff;});
   const newsAfterT0=allNews.filter(item=>{const timestamp=newsTimestamp(item);return Number.isFinite(cutoff)&&Number.isFinite(timestamp)&&timestamp>cutoff;});
   const newsUndated=allNews.filter(item=>!Number.isFinite(newsTimestamp(item)));
-  const marketRelevant=item=>/(FOMC|政策利率|利率決議|升息|降息|通膨|CPI|PCE|非農|就業數據|GDP|國債殖利率|關稅|出口管制|制裁|戰爭|重大監管|晶片管制|能源供應)/i.test(String(item.t||"")+" "+String(item.d||""));
+  const marketRelevant=item=>/(FOMC|政策利率|利率決議|升息|降息|通膨|CPI|PCE|非農|就業數據|GDP|國債殖利率|關稅|出口管制|制裁|戰爭|重大監管|晶片管制|能源供應|台股|加權指數|台積電|聯發科|半導體|輝達|黃仁勳|美股|費半|期貨|外資|法人|營收|財報|業績|千金股|權值股|ETF|0050|崩跌|重挫|大跌|大漲|漲停|跌停|跌破|失守|新高|新低|殖利率|美元|匯率|\bAI\b|人工智慧|記憶體|台達電|開盤|收盤)/i.test(String(item.t||"")+" "+String(item.d||""));
   const relevantPreT0=newsBeforeT0.filter(marketRelevant);
   const preT0Titles=newsBeforeT0.map(item=>item.t).filter(Boolean);
   const latestNews=allNews.reduce((latest,item)=>{const timestamp=newsTimestamp(item);return Number.isFinite(timestamp)&&(!latest||timestamp>latest.timestamp)?{timestamp,title:item.t}:latest;},null);
