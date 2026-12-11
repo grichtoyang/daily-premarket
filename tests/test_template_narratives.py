@@ -1,6 +1,8 @@
 """Static guard + runtime branch tests for the P0 hardcoded narratives
-fixed 2026-12-11 (analysis-layer review step 1) and the night-basis
-sentence fixed in step 2 (same hardcoded-direction class).
+fixed 2026-12-11 (analysis-layer review step 1), the night-basis
+sentence fixed in step 2 (same hardcoded-direction class), and the
+historical-similarity UI block added to complete step 2 Fix C — the
+builder computed the payload but the template never rendered it.
 
 The narrative sentences live in templates/v9-pro-react-template.html as JS
 template literals evaluated in the browser, so the runtime tests extract the
@@ -312,6 +314,85 @@ if(note.includes("較日盤低")) throw Error("positive nightDelta must not say 
 if(note.includes("較日盤高")||note.includes("較日盤低")) throw Error("missing nightDelta must not assert a direction: "+note);
 """
         self._run(missing)
+
+    def test_historical_similarity_block_renders_20261210_days(self):
+        # Step 2 completion: the builder computed the historical payload
+        # (filled 45/46) but the template never rendered it — no
+        # "historical"/"top_days" reference existed at all. The new
+        # "歷史相似日" card in the overview tab must render the three most
+        # similar days and the summary stats. top_days tuples are
+        # (similarity, date, that day's Bias, next-day return %).
+        frag = extract(
+            self.html,
+            'p(Fl,{tw:true,title:"歷史相似日"',
+            '不以缺值推定方向。"}})',
+        )
+        stubs = (
+            NODE_STUBS
+            + "function Fl(){}\n"
+            + "const p=(t,pr,...rest)=>({t:typeof t===\"function\"?(t.name||\"fn\"):t,pr,rest});\n"
+        )
+        hist_20261210 = (
+            "const hist={count:30,avg_next_pct:1.3268231517641667,"
+            "positive_rate:0.3333333333333333,negative_rate:0.6666666666666666,"
+            "top_days:[[93.3845,\"2026-10-16\",33,-0.6138235317841219],"
+            "[93.1405,\"2026-11-23\",28,8.992909627840351],"
+            "[91.7922,\"2026-11-18\",36,-4.398616640763729]]};\n"
+            "const dbst={exists:true,rows:46,filled:45};\n"
+        )
+        script = stubs + hist_20261210 + "const el=" + frag + ";\n" + """
+const flat=JSON.stringify(el);
+if(el.pr.title!=="歷史相似日") throw Error("card title must be 歷史相似日: "+el.pr.title);
+if(!el.pr.subtitle.includes("樣本 30 天")) throw Error("subtitle must show 樣本 30 天: "+el.pr.subtitle);
+if(!el.pr.subtitle.includes("隔日平均 +1.3%")) throw Error("subtitle must show 隔日平均 +1.3%: "+el.pr.subtitle);
+for(const want of ["2026-10-16","2026-11-23","2026-11-18","93.4","93.1","91.8","-0.61%","+8.99%","-4.40%","隔日漲跌"]) if(!flat.includes(want)) throw Error("table must render "+want+": "+flat.slice(0,600));
+if(!el.pr.analysis.look.includes("歷史相似 30 天")) throw Error("look must show 歷史相似 30 天: "+el.pr.analysis.look);
+if(!el.pr.analysis.look.includes("2026-10-16、2026-11-23、2026-11-18")) throw Error("look must list the three similar days: "+el.pr.analysis.look);
+if(!el.pr.analysis.look.includes("隔日上漲 33%、下跌 67%")) throw Error("look must show the up/down split: "+el.pr.analysis.look);
+if(!el.pr.analysis.compass.includes("僅作背景參考，不能直接推定明日方向")) throw Error("compass must carry the small-sample caveat: "+el.pr.analysis.compass);
+if(!el.pr.analysis.target.includes("不單憑歷史相似日交易")) throw Error("target must warn against trading on similarity alone: "+el.pr.analysis.target);
+"""
+        self._run(script)
+
+    def test_historical_similarity_block_honest_when_insufficient(self):
+        # Same card, no usable payload: it must show the honest 未啟用
+        # message (never an empty table or stale-looking numbers).
+        frag = extract(
+            self.html,
+            'p(Fl,{tw:true,title:"歷史相似日"',
+            '不以缺值推定方向。"}})',
+        )
+        stubs = (
+            NODE_STUBS
+            + "function Fl(){}\n"
+            + "const p=(t,pr,...rest)=>({t:typeof t===\"function\"?(t.name||\"fn\"):t,pr,rest});\n"
+        )
+        few = stubs + "const hist=null;\nconst dbst={exists:true,rows:46,filled:2};\n"
+        script = few + "const el=" + frag + ";\n" + """
+if(el.pr.table!==null) throw Error("insufficient data must render no table");
+if(el.pr.subtitle!=="未啟用") throw Error("subtitle must say 未啟用: "+el.pr.subtitle);
+if(!el.pr.analysis.look.includes("有效歷史樣本 2/3")) throw Error("look must state the filled count: "+el.pr.analysis.look);
+if(!el.pr.analysis.look.includes("歷史相似分析未啟用")) throw Error("look must say 歷史相似分析未啟用: "+el.pr.analysis.look);
+if(!el.pr.analysis.compass.includes("目前沒有可參考的相似日")) throw Error("compass must say no similar days: "+el.pr.analysis.compass);
+if(JSON.stringify(el).includes("2026-10-16")) throw Error("empty case must not render stale dates");
+"""
+        self._run(script)
+        nodb = stubs + "const hist=null;\nconst dbst={exists:false,rows:0,filled:0};\n"
+        script = nodb + "const el=" + frag + ";\n" + """
+if(el.pr.table!==null) throw Error("no-db case must render no table");
+if(!el.pr.analysis.look.includes("歷史資料庫不可用")) throw Error("look must say the DB is unavailable: "+el.pr.analysis.look);
+"""
+        self._run(script)
+
+    def test_historical_similarity_block_present_in_template(self):
+        # Static guard: the card and its table must exist in the template.
+        for fragment in (
+            'title:"歷史相似日"',
+            "hist.top_days.map",
+            "隔日漲跌",
+            "歷史相似分析未啟用",
+        ):
+            self.assertIn(fragment, self.html)
 
 
 if __name__ == "__main__":
