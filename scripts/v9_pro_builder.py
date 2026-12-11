@@ -1687,8 +1687,10 @@ def build_41_cards(analyzer, parsed, historical, db_status):
     bias_card=analyzer.gen_bias_card(); spot_card=analyzer.analyze_spot(); us_card=analyzer.analyze_us_markets(); news_card=analyzer.analyze_news()
 
     basis_text=display(s.get('tx_basis')); night_pct_text=display(s.get('tx_night_pct')); night_low_text=display(s.get('tx_night_low'))
-    futures_look=f"台指基差{basis_text}點；夜盤{night_pct_text}%；夜低{night_low_text}點；外資期貨淨 OI {display(foreign_fut,0)}口"
-    futures_compass=f"夜盤漲跌幅 {night_pct_text}%；基差 {basis_text}點；{regime_label}"
+    # 夜盤漲跌幅的基準是「相對前結算」（與夜盤漲跌點數同一口徑），與「相對日盤收盤
+    # 的變化」是不同數字；標明基準，避免總覽與期貨分頁的數字看似矛盾。
+    futures_look=f"台指基差{basis_text}點；夜盤{night_pct_text}%（相對前結算）；夜低{night_low_text}點；外資期貨淨 OI {display(foreign_fut,0)}口"
+    futures_compass=f"夜盤漲跌幅 {night_pct_text}%（相對前結算）；基差 {basis_text}點；{regime_label}"
     futures_target=f"夜盤低點 {night_low_text}點（觀察價位，非保證支撐）"
 
     options_look=f"PCR {pcr_text}；GEX 依有效來源資料；Put Wall {put_wall_text}"
@@ -1701,6 +1703,49 @@ def build_41_cards(analyzer, parsed, historical, db_status):
 
     top10_look=f"前十大多空淨 OI {display(top10,0)}口；外資日盤淨交易 {display(foreign_day,0)}口；OI 為存量、日盤淨交易為流量，不直接相減"
     top10_compass=f"前十大淨 OI {direction(top10)}；外資日盤淨交易 {direction(foreign_day)}；分開觀察存量與流量"; top10_target="追蹤前十大多空淨 OI 及其變化；淨 OI 不等同價格支撐／壓力"
+
+    # 主力三市透視：結論與警示句皆依實際三市場方向條件產生。2026-12-10 曾寫死
+    # 「期貨流量偏多／單日淨買超」，與當日外資期貨日盤 -2,540 口、選擇權日盤
+    # +385 口相反，且與同一句前半的「期貨日盤淨交易偏空」自相矛盾。
+    if three_market_text == "三市場方向分歧":
+        three_market_conclusion = "三市場方向分歧（跨市場訊號分歧），暫不構成單邊方向共識"
+        three_market_follow = "若三市場仍互相背離，維持分歧判讀，等待下一交易日數據確認；"
+    elif three_market_text in ("三市場一致偏多", "三市場一致偏空"):
+        three_market_conclusion = f"{three_market_text}，構成單邊方向共識"
+        three_market_follow = "若三市場轉為背離，改以分歧判讀，等待下一交易日數據確認；"
+    else:
+        three_market_conclusion = "三市場資料不完整，不能判定一致性"
+        three_market_follow = "三市場資料不完整時不預設方向，等待下一交易日數據確認；"
+    if foreign_day is not None and foreign_day > 0:
+        three_market_caution = "期貨流量偏多，不能把期貨單一買盤解讀為全面翻多。"
+        futures_flow_chase = "不因期貨單日淨買超追多。"
+        futures_bull_confirm = "期貨日盤淨買超延續"
+        futures_bear_confirm = "期貨流量轉負"
+    elif foreign_day is not None and foreign_day < 0:
+        three_market_caution = "期貨流量偏空，不能把期貨單一賣盤解讀為全面翻空。"
+        futures_flow_chase = "不因期貨單日淨賣超恐慌追空。"
+        futures_bull_confirm = "期貨日盤轉為淨買超"
+        futures_bear_confirm = "期貨流量持續偏空"
+    else:
+        three_market_caution = "期貨流量未見方向，不以單一市場流量推定全面方向。"
+        futures_flow_chase = "不因期貨單日流量追單。"
+        futures_bull_confirm = "期貨日盤轉為淨買超"
+        futures_bear_confirm = "期貨流量偏空"
+    if option_foreign_day is not None and option_foreign_day > 0:
+        option_bull_confirm = "選擇權外資日盤流量持續偏多"
+        option_bear_confirm = "選擇權轉為賣壓"
+    elif option_foreign_day is not None and option_foreign_day < 0:
+        option_bull_confirm = "選擇權外資日盤流量轉正"
+        option_bear_confirm = "選擇權賣壓延續"
+    else:
+        option_bull_confirm = "選擇權外資日盤流量轉正"
+        option_bear_confirm = "選擇權賣壓延續"
+    if foreign is not None and foreign > 0:
+        spot_bull_confirm = "外資現貨買超延續"
+        spot_bear_confirm = "現貨轉為賣超"
+    else:
+        spot_bull_confirm = "外資現貨賣超明顯收斂或轉買"
+        spot_bear_confirm = "現貨賣超延續"
 
     # 42個可見區塊映射 (依Skill定義)
     cards={
@@ -1729,16 +1774,16 @@ def build_41_cards(analyzer, parsed, historical, db_status):
         '主力三市透視': {
             "look": three_market_look,
             "compass": (
-                f"結論：三市場方向分歧（跨市場訊號分歧），暫不構成單邊方向共識。現貨外資{direction(foreign)}"
+                f"結論：{three_market_conclusion}。現貨外資{direction(foreign)}"
                 f"（{signed_text(foreign,'億元',1)}），期貨日盤淨交易{direction(foreign_day)}"
                 f"（{signed_text(foreign_day,'口')}），選擇權外資日盤{direction(option_foreign_day)}"
-                f"（{signed_text(option_foreign_day,'口')}）；期貨流量偏多但現貨與選擇權偏空，不能把期貨單一買盤解讀為全面翻多。"
+                f"（{signed_text(option_foreign_day,'口')}）；{three_market_caution}"
                 f"{futures_oi_status}"
             ),
             "target": (
-                "操作：目前以觀望／降低追價為主，不因期貨單日淨買超追多。偏多確認條件：外資現貨賣超明顯收斂或轉買，"
-                "且選擇權外資日盤流量轉正、期貨日盤淨買超延續；偏空確認條件：現貨賣超延續，且期貨流量轉負或選擇權賣壓延續。"
-                "若三市場仍互相背離，維持分歧判讀，等待下一交易日數據確認；期貨 OI 可疑時不得作為確認條件。"
+                f"操作：目前以觀望／降低追價為主，{futures_flow_chase}偏多確認條件：{spot_bull_confirm}，"
+                f"且{option_bull_confirm}、{futures_bull_confirm}；偏空確認條件：{spot_bear_confirm}，且{futures_bear_confirm}或{option_bear_confirm}。"
+                f"{three_market_follow}期貨 OI 可疑時不得作為確認條件。"
             )
         },
         '三市一致性': {
@@ -2165,6 +2210,72 @@ def run_17f_self_tests():
             assert pairwise["sample_counts"][0][3] == 5
             assert pairwise["matrix"][0][3] == 1.0
             assert calculate_historical_correlation(corr_db,lookback=500)["sample_counts"][0][1] <= 60
+        # P0 hardcoded narratives (2026-12-11): 主力三市透視 compass/target and the
+        # 夜盤基準 label must follow the actual three-market signs, not fixed
+        # strings. build_41_cards needs the full parsed shape; vary only the
+        # three market flows and assert the sentences flip with them.
+        import copy as _copy
+        def _three_market_parsed(foreign, foreign_day, option_foreign_day):
+            return {
+                'meta': {'data_quality_warnings': []},
+                'spot': {'close': 38880.12, 'pct': 0.64, 'up': 853, 'down': 145,
+                         'vol': 6063.7, 'open': 39108.59, 'high': 39600.83, 'low': 38738.29},
+                'inst': {'foreign': foreign, 'trust': 18.4, 'dealer': -4.6, 'all': -69.1},
+                'tx': {'day': {'o': 39638.0, 'h': 39736.0, 'l': 38668.0, 'c': 38930.0,
+                               'diff': 306.0, 'pct': 0.79, 'vol': 61374.0, 'basis': 49.88, 'prem': 0.13},
+                       'night': {'o': 39017.0, 'h': 39433.0, 'l': 37650.0, 'c': 37695.0,
+                                 'diff': -1273.0, 'pct': -3.27, 'vol': 55421.0, 'change': -1235.0}},
+                'options': {'putWall': 37000.0, 'callWall': 42000.0, 'gammaWall': 38100.0,
+                            'flip': 37559.28, 'maxPain': 38150.0, 'pcr': 0.39,
+                            'netGex1pct': 4454267000.6, 'grossGex1pct': 10782214178.7,
+                            'callOi': 72031.0, 'putOi': 28331.0, 'callVol': 145209.0, 'putVol': 122896.0,
+                            'instOpt': [['外資', '', '', option_foreign_day, '', '', -3303],
+                                        ['投信', '', '', -3014, '', '', 0],
+                                        ['自營商', '', '', 1799, '', '', -2910]]},
+                'futures': {'foreign_oi': -100001.0, 'trust_oi': 99181.0, 'dealer_oi': -2287.0,
+                            'institutional_oi_total': -3107.0, 'top10': 16146.0,
+                            'foreign_day': foreign_day, 'foreign_night': 1606.0},
+                'usPct_full': [{'l': 'SOX', 'v': -4.69}, {'l': 'VIX', 'v': 26.53, 'close': 26.23}],
+                'adrPct_full': [{'l': '台積電 ADR', 'v': -5.03}],
+                'yieldPct_full': [{'l': '美國 10 年期殖利率', 'v': -0.01}],
+                'fxPct_full': [], 'commPct_full': [], 'asiaPct_full': [], 'futPct_full': [],
+                'news': [{'t': '測試新聞標題', 's': '來源摘要文字測試用'}],
+            }
+        _tech3 = {'rsi': 42.09, 'macd': -1051.45, 'macd_signal': -1165.67,
+                  'macd_hist': 114.21, 'k': 28.15, 'd': 44.55,
+                  'closes': [100.0 + i for i in range(25)], 'valid': True}
+        def _three_market_cards(foreign, foreign_day, option_foreign_day):
+            p3 = _three_market_parsed(foreign, foreign_day, option_foreign_day)
+            an3 = V9Analyzer(_copy.deepcopy(p3), _tech3)
+            an3.calculate_bias()
+            return build_41_cards(an3, _copy.deepcopy(p3), None,
+                                  {'exists': True, 'rows': 46, 'filled': 1, 'mode': 'db'})
+        # 20261210 shape: spot -83, futures day -2,540, options day +385 (分歧).
+        neg = _three_market_cards(-83.0, -2540.0, 385.0)
+        assert "期貨流量偏空" in neg['主力三市透視']['compass']
+        assert "期貨流量偏多" not in neg['主力三市透視']['compass']
+        assert "不因期貨單日淨賣超恐慌追空" in neg['主力三市透視']['target']
+        assert "淨買超追多" not in neg['主力三市透視']['target']
+        assert "三市場方向分歧" in neg['主力三市透視']['compass']
+        assert "夜盤-3.27%（相對前結算）" in neg['台指期 日夜']['look']
+        assert "夜盤漲跌幅 -3.27%（相對前結算）" in neg['台指期 日夜']['compass']
+        # All-positive shape: spot +50, futures day +3,000, options day +500 (一致偏多).
+        pos = _three_market_cards(50.0, 3000.0, 500.0)
+        assert "期貨流量偏多" in pos['主力三市透視']['compass']
+        assert "期貨流量偏空" not in pos['主力三市透視']['compass']
+        assert "不因期貨單日淨買超追多" in pos['主力三市透視']['target']
+        assert "淨賣超恐慌追空" not in pos['主力三市透視']['target']
+        assert "三市場一致偏多" in pos['主力三市透視']['compass']
+        # All-negative shape: spot -50, futures day -3,000, options day -500 (一致偏空).
+        allneg = _three_market_cards(-50.0, -3000.0, -500.0)
+        assert "三市場一致偏空" in allneg['主力三市透視']['compass']
+        assert "期貨流量偏空" in allneg['主力三市透視']['compass']
+        assert "不因期貨單日淨賣超恐慌追空" in allneg['主力三市透視']['target']
+        # Missing futures flow: no direction may be asserted.
+        missing = _three_market_cards(-83.0, None, 385.0)
+        assert "期貨流量偏多" not in missing['主力三市透視']['compass']
+        assert "期貨流量偏空" not in missing['主力三市透視']['compass']
+        assert "期貨流量未見方向" in missing['主力三市透視']['compass']
         print("[17F SELF-TEST] PASS: full, sparse, empty-data, normalization, optimizer-before-score, T0-sqlite-date, v9-only-schema, invalid-schema-rejection, data-report-consistency, data-ui-05-correlation")
         return 0
     except Exception:

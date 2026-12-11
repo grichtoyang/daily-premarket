@@ -1,0 +1,279 @@
+"""Static guard + runtime branch tests for the P0 hardcoded narratives
+fixed 2026-12-11 (analysis-layer review step 1).
+
+The narrative sentences live in templates/v9-pro-react-template.html as JS
+template literals evaluated in the browser, so the runtime tests extract the
+exact literals from the template and evaluate them in Node with the
+2026-12-10 fixtures (spot 38,880 < pivot 39,073, SOX -4.69%, VIX +26.53%,
+foreign futures day -2,540 / night +1,606, KOSPI +1.71%) and with flipped
+signs, asserting the rendered sentence follows the data.
+"""
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TEMPLATE = ROOT / "templates" / "v9-pro-react-template.html"
+
+
+def run_node_script(node, script):
+    """Run generated JavaScript from a UTF-8 file, avoiding Windows -e command-line limits."""
+    with tempfile.TemporaryDirectory() as tmp:
+        script_path = Path(tmp) / "runtime_test.js"
+        script_path.write_text(script, encoding="utf-8")
+        return subprocess.run(
+            [node, str(script_path)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+
+# Stubs mirroring the template's formatters closely enough for the
+# narrative assertions (thousands separators, signed percentages).
+NODE_STUBS = """
+const g=v=>v==null?"unavailable":Number(v).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:2});
+const B=(v,d)=>v==null?"unavailable":Number(v).toFixed(d==null?0:d);
+const num=(row,key)=>{key=key||"v"; if(!row||row[key]==null||row[key]==="")return null; const v=Number(row[key]); return Number.isFinite(v)?v:null;};
+const fmt=(value,d)=>{d=d==null?2:d; return value==null?"缺值":Number(value).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});};
+const signed=(value,d)=>value==null?"缺值":(value>0?"+":"")+fmt(value,d);
+const breadth=rows=>{const valid=(rows||[]).filter(row=>num(row)!==null&&num(row,"close")!==null); const up=valid.filter(row=>num(row)>0).length; const down=valid.filter(row=>num(row)<0).length; const flat=valid.length-up-down; return {total:valid.length,up,down,flat,text:valid.length?valid.length+"項有效：上漲"+up+"、下跌"+down+"、持平"+flat:"T0可用漲跌資料不足"};};
+"""
+
+
+def extract(html, start_marker, end_marker):
+    """Return the template source from start_marker through end_marker (inclusive)."""
+    start = html.index(start_marker)
+    end = html.index(end_marker, start) + len(end_marker)
+    return html[start:end]
+
+
+class TemplateNarrativeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = TEMPLATE.read_text(encoding="utf-8")
+
+    def test_hardcoded_directional_claims_are_gone(self):
+        # These exact contiguous strings were the hardcoded claims. They must
+        # no longer appear as unconditional text; the directional words now
+        # only occur inside conditional branches (asserted in the runtime
+        # tests below and in test_hardcoded_claims_survive_only_as_branches).
+        forbidden = (
+            "美股科技偏強（SOX",
+            "VIX 雖回落，水準仍為",
+            "亞洲主要指數同步大跌",
+            "與台股當日重挫形成風險背景",
+            "現貨外資賣超、外資期貨淨 OI 為負且日夜淨交易皆為負",
+            "不將區域指數跌幅直接套用到台股",
+        )
+        present = [value for value in forbidden if value in self.html]
+        self.assertEqual(present, [], f"Hardcoded narrative remains: {present}")
+
+    def test_hardcoded_claims_survive_only_as_branches(self):
+        # The directional words still exist, but only as conditional branches.
+        for fragment in (
+            "已跌破 P 樞紐",
+            "偏空觸發已成立",
+            "日夜淨交易皆為正",
+            "領漲：",
+            "不因 ADR 或 SOX 單日跌幅恐慌追空",
+        ):
+            self.assertIn(fragment, self.html)
+
+    def test_night_session_bases_are_labelled(self):
+        self.assertIn("（相對前結算）", self.html)
+        self.assertIn('["漲跌（相對前結算）"', self.html)
+        # The cross-session base keeps its distinct label in the futures table.
+        self.assertIn("夜盤相對日盤收盤", self.html)
+
+    def _node(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node.js is required for narrative runtime tests")
+        return node
+
+    def _run(self, script):
+        result = run_node_script(self._node(), script)
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+
+    def test_bias_card_pivot_sentence_follows_close_vs_pivot(self):
+        frag = extract(
+            self.html,
+            "a=`現價 ${g(sp.close)} 點",
+            "不是進場訊號。`",
+        )
+        base = NODE_STUBS + "const sp={close:38880.12},pvt=39073,sup=38738.29,res=39600.83,wall=37000;\n"
+        script = base + frag + """
+if(!a.includes("已跌破 P 樞紐 39,073 點")) throw Error("20261210 (below pivot) must say 已跌破: "+a);
+if(!a.includes("偏空觸發已成立")) throw Error("20261210 trigger must be past-tense: "+a);
+if(a.includes("在 P 樞紐")||a.includes("尚未確認失守")) throw Error("20261210 must not claim above-pivot: "+a);
+"""
+        self._run(script)
+        flipped = base.replace("close:38880.12", "close:39500") + frag + """
+if(!a.includes("仍在 P 樞紐 39,073 點上方")) throw Error("above pivot must say 仍在上方: "+a);
+if(!a.includes("偏空觸發：跌破 39,073 點後")) throw Error("above pivot keeps future trigger: "+a);
+if(a.includes("已跌破")) throw Error("above pivot must not say 已跌破: "+a);
+"""
+        self._run(flipped)
+        missing = base.replace("pvt=39073", "pvt=null") + frag + """
+if(!a.includes("未能確認樞紐位置")) throw Error("missing pivot must say 未能確認: "+a);
+"""
+        self._run(missing)
+
+    def test_trend_card_pivot_sentences_follow_close_vs_pivot(self):
+        compass = extract(
+            self.html,
+            "compass:`趨勢仍偏弱，但現價",
+            "不保證支撐。`",
+        )
+        target = extract(
+            self.html,
+            "target:`${n.close==null||pvt==null||n.close>=pvt?`偏空觸發",
+            "不在急跌後追空。`",
+        )
+        base = NODE_STUBS + "const n={close:38880.12},pvt=39073,sup=38738.29,res=39600.83,wall=37000;\n"
+        script = base + "const out={" + compass + "," + target + "};\n" + """
+if(!out.compass.includes("已跌破 P 樞紐 39,073 點")) throw Error("20261210 trend compass must say 已跌破: "+out.compass);
+if(!out.compass.includes("五日下跌已伴隨破位")) throw Error("20261210 trend compass must link decline to break: "+out.compass);
+if(!out.target.includes("偏空觸發已成立")) throw Error("20261210 trend target must be past-tense: "+out.target);
+if(out.compass.includes("不能把五日下跌直接等同當下已破位")) throw Error("20261210 must not deny the break: "+out.compass);
+"""
+        self._run(script)
+        flipped = base.replace("close:38880.12", "close:39500") + "const out={" + compass + "," + target + "};\n" + """
+if(!out.compass.includes("仍在 P 樞紐 39,073 點上方")) throw Error("above pivot trend compass must say 仍在上方: "+out.compass);
+if(!out.target.includes("偏空觸發：有效跌破")) throw Error("above pivot trend target keeps future trigger: "+out.target);
+"""
+        self._run(flipped)
+
+    def test_institutional_compass_follows_day_night_flow_signs(self):
+        compass = extract(
+            self.html,
+            "compass:`現貨外資${o.foreign==null",
+            "不能宣稱外資正在連續加碼或減碼。`",
+        )
+        target = extract(
+            self.html,
+            "target:`下一交易日追蹤三個變化：外資現貨${o.foreign==null",
+            "不單憑單日數字追單。`",
+        )
+        base = NODE_STUBS + "const o={foreign:-83,trust:18.4,all:-69.1},i={foreign_oi:-100001,foreign_day:-2540,foreign_night:1606},pvt=39073,res=39600.83;\n"
+        script = base + "const out={" + compass + "," + target + "};\n" + """
+if(!out.compass.includes("日盤淨交易 -2,540 口、夜盤淨交易 1,606 口")) throw Error("20261210 mixed flows must be stated separately: "+out.compass);
+if(out.compass.includes("日夜淨交易皆為負")) throw Error("20261210 night is positive; must not say 皆為負: "+out.compass);
+if(!out.compass.includes("當日外資籌碼偏空")) throw Error("20261210 conclusion must stay 偏空: "+out.compass);
+if(!out.target.includes("外資現貨賣超是否收斂")) throw Error("20261210 target keeps 賣超是否收斂: "+out.target);
+"""
+        self._run(script)
+        both_neg = base.replace("foreign_night:1606", "foreign_night:-3303") + "const out={" + compass + "," + target + "};\n" + """
+if(!out.compass.includes("日夜淨交易皆為負")) throw Error("both-negative flows must say 皆為負: "+out.compass);
+"""
+        self._run(both_neg)
+        both_pos = base.replace("foreign:-83", "foreign:50").replace("foreign_oi:-100001", "foreign_oi:60000").replace("foreign_day:-2540", "foreign_day:3000").replace("foreign_night:1606", "foreign_night:1200").replace("trust:18.4", "trust:-5") + "const out={" + compass + "," + target + "};\n" + """
+if(!out.compass.includes("日夜淨交易皆為正")) throw Error("both-positive flows must say 皆為正: "+out.compass);
+if(!out.compass.includes("當日外資籌碼偏多")) throw Error("both-positive conclusion must be 偏多: "+out.compass);
+if(!out.target.includes("外資現貨買超是否延續")) throw Error("buying day target must say 買超是否延續: "+out.target);
+"""
+        self._run(both_pos)
+
+    def test_us_linkage_compass_and_target_follow_market_signs(self):
+        compass = extract(
+            self.html,
+            "compass:`美股科技${t.us.find",
+            '未見反彈抵銷訊號"}。`',
+        )
+        target = extract(
+            self.html,
+            "target:`開盤先觀察台股${n.close==null",
+            '恐慌追空。"}`',
+        )
+        down_day = (
+            "const t={us:[{l:'SOX',v:-4.69},{l:'Nasdaq 100',v:-3.25},{l:'Dow Jones',v:-3.13},{l:'VIX',v:26.53,close:26.23}],"
+            "asia:[{l:'日經225',v:0.77,close:48000},{l:'KOSPI',v:1.71,close:4100},{l:'HSI',v:-0.08,close:26000},{l:'SSE',v:0.24,close:3900},{l:'SZSE',v:0.19,close:12500}],"
+            "adr:[{l:'台積電 ADR',v:-5.03}]};\n"
+            "const n={close:38880.12,pct:0.64},s=[{type:'P',v:39073},{type:'R',v:39600.83}];\n"
+        )
+        script = NODE_STUBS + down_day + "const out={" + compass + "," + target + "};\n" + """
+if(!out.compass.includes("美股科技偏弱")) throw Error("20261210 SOX/Nasdaq down must say 偏弱: "+out.compass);
+if(!out.compass.includes("VIX 上升")) throw Error("20261210 VIX up must say 上升: "+out.compass);
+if(!out.compass.includes("亞洲主要指數多數收漲")) throw Error("20261210 Asia 4 up / 1 down must say 多數收漲: "+out.compass);
+if(!out.compass.includes("台股當日上漲")) throw Error("20261210 TW spot up must say 上漲: "+out.compass);
+if(!out.compass.includes("形成偏多背景")) throw Error("20261210 Asia up + TW up must say 偏多背景: "+out.compass);
+if(!out.compass.includes("同步下跌，未見反彈抵銷訊號")) throw Error("20261210 SOX/ADR down must say 同步下跌: "+out.compass);
+for(const bad of ["偏強","雖回落","同步大跌","重挫","反彈只能視為"]) if(out.compass.includes(bad)) throw Error("20261210 compass still has hardcoded claim "+bad+": "+out.compass);
+if(!out.target.includes("能否收復 P 樞紐 39,073 點")) throw Error("20261210 below pivot must say 能否收復: "+out.target);
+if(!out.target.includes("不因 ADR 或 SOX 單日跌幅恐慌追空")) throw Error("20261210 down day must warn against panic shorting: "+out.target);
+if(out.target.includes("單日上漲追價")) throw Error("20261210 down day must not say 單日上漲追價: "+out.target);
+"""
+        self._run(script)
+        up_day = (
+            "const t={us:[{l:'SOX',v:3.2},{l:'Nasdaq 100',v:2.1},{l:'Dow Jones',v:1.0},{l:'VIX',v:-10.5,close:18.4}],"
+            "asia:[{l:'日經225',v:0.9,close:48000},{l:'KOSPI',v:1.2,close:4100},{l:'HSI',v:0.5,close:26000},{l:'SSE',v:0.4,close:3900},{l:'SZSE',v:0.3,close:12500}],"
+            "adr:[{l:'台積電 ADR',v:2.0}]};\n"
+            "const n={close:39500,pct:1.2},s=[{type:'P',v:39073},{type:'R',v:39600.83}];\n"
+        )
+        flipped = NODE_STUBS + up_day + "const out={" + compass + "," + target + "};\n" + """
+if(!out.compass.includes("美股科技偏強")) throw Error("all-up day must say 偏強: "+out.compass);
+if(!out.compass.includes("美股全面上漲")) throw Error("all-up day must say 全面上漲: "+out.compass);
+if(!out.compass.includes("VIX 雖回落")) throw Error("VIX down must say 雖回落: "+out.compass);
+if(!out.compass.includes("亞洲主要指數同步收漲")) throw Error("all-up Asia must say 同步收漲: "+out.compass);
+if(!out.compass.includes("美股科技與台積電 ADR 反彈只能視為抵銷訊號")) throw Error("ADR/SOX up must keep 反彈抵銷 wording: "+out.compass);
+if(!out.target.includes("能否守住 P 樞紐 39,073 點")) throw Error("above pivot must say 能否守住: "+out.target);
+if(!out.target.includes("不因 ADR 或 SOX 單日上漲追價")) throw Error("up day must warn against chasing: "+out.target);
+"""
+        self._run(flipped)
+
+    def test_asia_best_worst_labels_follow_sign(self):
+        frag = extract(
+            self.html,
+            '(worst?(num(worst)<0?"跌幅最大：":"漲幅最小：")',
+            '+(best?(num(best)>0?"領漲：":"相對抗跌：")+best.l+" "+signed(num(best))+"%。":"");',
+        )
+        asia_20261210 = (
+            "const rows=[{l:'日經225',v:0.77,close:48000},{l:'KOSPI',v:1.71,close:4100},{l:'HSI',v:-0.08,close:26000},{l:'SSE',v:0.24,close:3900},{l:'SZSE',v:0.19,close:12500}];\n"
+            "const valid=rows,b=breadth(rows),worst=valid.slice().sort((a,b)=>num(a)-num(b))[0],best=valid.slice().sort((a,b)=>num(b)-num(a))[0];\n"
+        )
+        script = NODE_STUBS + asia_20261210 + "const compass=b.text+'。'+(b.total&&b.down===b.total?'區域主要指數同步收跌，呈現廣泛走弱。':b.total&&b.up===b.total?'區域主要指數同步收漲，呈現廣泛走強。':'區域市場漲跌分歧，不能視為單一方向。')+" + frag + ";\n" + """
+if(!compass.includes("領漲：KOSPI +1.71%")) throw Error("20261210 positive best must say 領漲: "+compass);
+if(!compass.includes("跌幅最大：HSI -0.08%")) throw Error("20261210 worst must say 跌幅最大: "+compass);
+if(compass.includes("相對抗跌")) throw Error("20261210 positive best must not say 相對抗跌: "+compass);
+"""
+        self._run(script)
+        all_down = (
+            "const rows=[{l:'日經225',v:-1.5,close:48000},{l:'KOSPI',v:-0.05,close:4100},{l:'HSI',v:-2.0,close:26000},{l:'SSE',v:-0.8,close:3900},{l:'SZSE',v:-1.1,close:12500}];\n"
+            "const valid=rows,b=breadth(rows),worst=valid.slice().sort((a,b)=>num(a)-num(b))[0],best=valid.slice().sort((a,b)=>num(b)-num(a))[0];\n"
+        )
+        flipped = NODE_STUBS + all_down + "const compass=b.text+'。'+(b.total&&b.down===b.total?'區域主要指數同步收跌，呈現廣泛走弱。':b.total&&b.up===b.total?'區域主要指數同步收漲，呈現廣泛走強。':'區域市場漲跌分歧，不能視為單一方向。')+" + frag + ";\n" + """
+if(!compass.includes("相對抗跌：KOSPI -0.05%")) throw Error("all-down best must say 相對抗跌: "+compass);
+if(!compass.includes("跌幅最大：HSI -2.00%")) throw Error("all-down worst must say 跌幅最大: "+compass);
+if(compass.includes("領漲")) throw Error("all-down day must not say 領漲: "+compass);
+"""
+        self._run(flipped)
+
+    def test_options_card_pivot_sentences_follow_close_vs_pivot(self):
+        compass = extract(
+            self.html,
+            "compass:`目前 Bias ${l.bias} 分為背景偏向",
+            "缺值時不推定。`",
+        )
+        target = extract(
+            self.html,
+            "target:`偏多情境：價格有效站穩 Call Wall",
+            "跨市場訊號未同步前維持條件觀察。`",
+        )
+        base = NODE_STUBS + "const l={bias:30},n={close:38880.12},pvt=39073,u={pcr:0.39,callWall:42000,gammaWall:38100,putWall:37000,gexStatus:'available',netGex1pct:4454267000.6,flip:37559.28};\n"
+        script = base + "const out={" + compass + "," + target + "};\n" + """
+if(!out.compass.includes("P 樞紐 39,073 點已跌破")) throw Error("20261210 options compass must mark pivot as broken: "+out.compass);
+if(!out.target.includes("已有效跌破 P 樞紐 39,073 點")) throw Error("20261210 options target must be past-tense: "+out.target);
+"""
+        self._run(script)
+        flipped = base.replace("close:38880.12", "close:39500") + "const out={" + compass + "," + target + "};\n" + """
+if(out.compass.includes("已跌破")) throw Error("above pivot options compass must not say 已跌破: "+out.compass);
+if(!out.target.includes("先有效跌破 P 樞紐 39,073 點")) throw Error("above pivot options target keeps future trigger: "+out.target);
+"""
+        self._run(flipped)
+
+
+if __name__ == "__main__":
+    unittest.main()
