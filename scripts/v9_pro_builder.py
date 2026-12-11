@@ -1729,6 +1729,21 @@ def build_41_cards(analyzer, parsed, historical, db_status):
     else:
         three_market_conclusion = "三市場資料不完整，不能判定一致性"
         three_market_follow = "三市場資料不完整時不預設方向，等待下一交易日數據確認；"
+    # 主力意圖解碼：同一組三市場方向（現貨、期貨流量、選擇權流量）決定
+    # 「方向分歧／方向一致」的描述。2026-12-10 以前寫死「方向分歧」，三者
+    # 同向的日子也會錯寫成分歧。
+    if three_market_text == "三市場一致偏多":
+        intent_alignment = "外資在現貨、期貨流量、選擇權流量之間呈現方向一致，同向偏多"
+        intent_report_label = "流量同向、意圖未明"
+    elif three_market_text == "三市場一致偏空":
+        intent_alignment = "外資在現貨、期貨流量、選擇權流量之間呈現方向一致，同向偏空"
+        intent_report_label = "流量同向、意圖未明"
+    elif three_market_text == "三市場方向分歧":
+        intent_alignment = "外資在現貨、期貨流量、選擇權流量之間呈現方向分歧"
+        intent_report_label = "流量分歧／意圖未明"
+    else:
+        intent_alignment = "外資在現貨、期貨流量、選擇權流量之間方向未能完整確認（部分流量缺值）"
+        intent_report_label = "方向未明"
     if foreign_day is not None and foreign_day > 0:
         three_market_caution = "期貨流量偏多，不能把期貨單一買盤解讀為全面翻多。"
         futures_flow_chase = "不因期貨單日淨買超追多。"
@@ -1855,13 +1870,13 @@ def build_41_cards(analyzer, parsed, historical, db_status):
                 f"選擇權日盤 {signed_text(option_foreign_day,'口')}、夜盤 {signed_text(option_foreign_night,'口')}。"
             ),
             "compass": (
-                f"證據支持的描述：外資在現貨、期貨流量、選擇權流量之間呈現方向分歧。{futures_oi_status}。"
+                f"證據支持的描述：{intent_alignment}。{futures_oi_status}。"
                 "目前沒有足夠資料判斷選擇權交易是買方主動、賣方承接或避險組合，也沒有足夠證據推定主力正在控盤、誘多或出貨。"
             ),
             "target": (
                 "意圖判讀的最低追加證據：期貨有效 OI 的連續變化、選擇權逐履約價買賣權 OI 與主動買賣流、"
                 "以及現貨法人連續日買賣超。若三類證據連續同向，才提高方向性意圖的可信度；"
-                "在資料未齊前只報告『流量分歧／意圖未明』，不採取主力意圖型交易。"
+                f"在資料未齊前只報告『{intent_report_label}』，不採取主力意圖型交易。"
             )
         },
         '夜盤劇本': {"look": f"夜盤收盤{parsed['tx']['night']['c']}點；變化{parsed['tx']['night']['change']}點；基差{parsed['tx']['day']['basis']}點", "compass": f"夜盤{parsed['tx']['night']['pct']}% {regime_label}", "target": f"夜盤低{parsed['tx']['night']['l']}為支撐"},
@@ -2289,6 +2304,19 @@ def run_17f_self_tests():
         assert "期貨流量偏多" not in missing['主力三市透視']['compass']
         assert "期貨流量偏空" not in missing['主力三市透視']['compass']
         assert "期貨流量未見方向" in missing['主力三市透視']['compass']
+        # Step 3 Item F: 主力意圖解碼 compass must follow the same three-market
+        # alignment (it used to hardcode 方向分歧 even when all three agreed).
+        assert "方向分歧" in neg['主力意圖解碼']['compass']
+        assert "方向一致" not in neg['主力意圖解碼']['compass']
+        assert "流量分歧／意圖未明" in neg['主力意圖解碼']['target']
+        assert "方向一致，同向偏多" in pos['主力意圖解碼']['compass']
+        assert "方向分歧" not in pos['主力意圖解碼']['compass']
+        assert "流量同向、意圖未明" in pos['主力意圖解碼']['target']
+        assert "方向一致，同向偏空" in allneg['主力意圖解碼']['compass']
+        assert "流量同向、意圖未明" in allneg['主力意圖解碼']['target']
+        assert "方向未能完整確認" in missing['主力意圖解碼']['compass']
+        assert "方向分歧" not in missing['主力意圖解碼']['compass']
+        assert "方向未明" in missing['主力意圖解碼']['target']
         # Step 2 Fix B: the US 10Y yield lookup must match the real report
         # label '美國 10 年期殖利率' (space between 10 and 年期) as well as
         # 'US 10Y'; other tenors must not match.

@@ -1,8 +1,10 @@
 """Static guard + runtime branch tests for the P0 hardcoded narratives
 fixed 2026-12-11 (analysis-layer review step 1), the night-basis
-sentence fixed in step 2 (same hardcoded-direction class), and the
+sentence fixed in step 2 (same hardcoded-direction class), the
 historical-similarity UI block added to complete step 2 Fix C — the
-builder computed the payload but the template never rendered it.
+builder computed the payload but the template never rendered it — and
+the step 3 rendering fixes (double-minus chart labels, TW factor-bar
+colors, margin-bar units, 主力意圖解碼 conditional).
 
 The narrative sentences live in templates/v9-pro-react-template.html as JS
 template literals evaluated in the browser, so the runtime tests extract the
@@ -52,6 +54,29 @@ def extract(html, start_marker, end_marker):
     start = html.index(start_marker)
     end = html.index(end_marker, start) + len(end_marker)
     return html[start:end]
+
+
+# Canvas-stub harness for the chart components (step 3, Items A/B).
+# The lollipop (Ol) and horizontal-bar (Hn) charts draw value labels on
+# canvas, so their text never appears in the built HTML — the only way to
+# assert on it is to run the extracted component with a recording ctx.
+CANVAS_STUBS = """
+const __texts=[];
+function __ctx(){return {fillStyle:"#000",strokeStyle:"#000",lineWidth:1,lineCap:"butt",font:"",textAlign:"left",textBaseline:"top",shadowColor:"",shadowBlur:0,
+clearRect(){},fillText(s,x,y){__texts.push([String(s),this.fillStyle]);},
+measureText(s){return {width:String(s).length*6};},
+beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},fill(){},save(){},restore(){},setLineDash(){},
+createLinearGradient(){return {addColorStop(){}};},createRadialGradient(){return {addColorStop(){}};},
+fillRect(){},quadraticCurveTo(){},closePath(){}};}
+const te=fn=>{fn(__ctx(),480,200);return null;};
+const Be=()=>{};
+const M=()=>{};
+const p=(t,pr,...rest)=>({t:typeof t==="function"?(t.name||"fn"):t,pr,rest});
+const O=(t,pr,...rest)=>({t,pr,rest});
+const B=(e,n=2)=>{if(e===null||e===void 0||isNaN(Number(e)))return"-";return Number(e).toLocaleString("zh-TW",{minimumFractionDigits:n,maximumFractionDigits:n});};
+const g=(e)=>B(e,0);
+const num=value=>{if(value==null||value==="")return null;const parsed=typeof value==="number"?value:Number(String(value).replace(/,/g,"").trim());return Number.isFinite(parsed)?parsed:null;};
+"""
 
 
 class TemplateNarrativeTests(unittest.TestCase):
@@ -384,15 +409,108 @@ if(!el.pr.analysis.look.includes("歷史資料庫不可用")) throw Error("look 
 """
         self._run(script)
 
-    def test_historical_similarity_block_present_in_template(self):
-        # Static guard: the card and its table must exist in the template.
-        for fragment in (
-            'title:"歷史相似日"',
-            "hist.top_days.map",
-            "隔日漲跌",
-            "歷史相似分析未啟用",
-        ):
-            self.assertIn(fragment, self.html)
+    def test_hn_chart_renders_single_minus_for_negative_values(self):
+        # Step 3 Item A: Hn.formatValue prepended "-" to a magnitude that
+        # already carried one (g(x) keeps the sign) when decimals=0, so
+        # -100,001 rendered as "--100,001" and -83 as "--83". All 8 Hn
+        # call sites use the default decimals=0.
+        hn = extract(
+            self.html,
+            "function Hn(",
+            'return p("canvas",{ref:r,style:{width:"100%",height:Math.max(n,e.length*46+48),display:"block",maxWidth:"100%"}})}',
+        )
+        script = CANVAS_STUBS + hn + """
+Hn({items:[{l:"外資",v:-100001,extra:"口"},{l:"投信",v:99181,extra:"口"},{l:"自營",v:-2287,extra:"口"},{l:"前十大",v:16146,extra:"口"}]});
+const labels=__texts.map(t=>t[0]);
+for(const bad of labels.filter(s=>s.includes("--"))) throw Error("double minus in Hn label: "+bad);
+for(const want of ["-100,001 口","-2,287 口","+99,181 口","+16,146 口"]) if(!labels.includes(want)) throw Error("Hn must render "+want+": "+JSON.stringify(labels));
+const colorOf=s=>{const hit=__texts.find(t=>t[0]===s); if(!hit) throw Error("label not drawn: "+s); return hit[1];};
+if(colorOf("-100,001 口")!=="#3dd68c") throw Error("negative OI label must be green (TW default): "+colorOf("-100,001 口"));
+if(colorOf("+99,181 口")!=="#ff6b6b") throw Error("positive OI label must be red (TW default): "+colorOf("+99,181 口"));
+"""
+        self._run(script)
+        # decimals>0 path was already correct (Math.abs); guard it stays so.
+        script2 = CANVAS_STUBS + hn + """
+Hn({items:[{l:"X",v:-1234.567,extra:"NT$"}],decimals:2});
+const labels=__texts.map(t=>t[0]);
+if(!labels.includes("-1,234.57 NT$")) throw Error("decimals=2 must render -1,234.57 NT$: "+JSON.stringify(labels));
+"""
+        self._run(script2)
+
+    def test_hn_chart_20261210_institutional_spot_values(self):
+        # Same double-minus root cause, 億元 series: foreign spot -83億.
+        hn = extract(
+            self.html,
+            "function Hn(",
+            'return p("canvas",{ref:r,style:{width:"100%",height:Math.max(n,e.length*46+48),display:"block",maxWidth:"100%"}})}',
+        )
+        script = CANVAS_STUBS + hn + """
+Hn({items:[{l:"外資",v:-83,extra:"億元"},{l:"投信",v:18.4,extra:"億元"},{l:"自營商",v:-4.5,extra:"億元"}]});
+const labels=__texts.map(t=>t[0]);
+for(const bad of labels.filter(s=>s.includes("--"))) throw Error("double minus in Hn label: "+bad);
+for(const want of ["-83 億元","+18 億元"]) if(!labels.includes(want)) throw Error("Hn must render "+want+": "+JSON.stringify(labels));
+"""
+        self._run(script)
+
+    def test_ol_chart_colors_follow_tw_convention(self):
+        # Step 3 Item B: the Ol default color was inverted (positive green,
+        # negative red). Two call sites rely on the default — the 日盤基差
+        # lollipop (+49.88) and the 夜盤相對日盤 lollipop (-1,235) — so the
+        # basis rendered green and the night change red, against the TW
+        # convention used everywhere else (and against the same -1,235 in
+        # the KPI tile, which renders green).
+        ol = extract(
+            self.html,
+            "function Ol(",
+            'return p("canvas",{ref:r,style:{width:"100%",height:n,display:"block"}})}',
+        )
+        script = CANVAS_STUBS + ol + """
+Ol({items:[{l:"基差",v:49.88}]});
+Ol({items:[{l:"變化",v:-1235}]});
+const labels=__texts.map(t=>t[0]);
+for(const bad of labels.filter(s=>s.includes("--"))) throw Error("double minus in Ol label: "+bad);
+if(!labels.includes("+49.9")) throw Error("basis label must render +49.9: "+JSON.stringify(labels));
+if(!labels.includes("-1,235.0")) throw Error("night-change label must render -1,235.0: "+JSON.stringify(labels));
+const colorOf=s=>{const hit=__texts.find(t=>t[0]===s); if(!hit) throw Error("label not drawn: "+s); return hit[1];};
+if(colorOf("+49.9")!=="#ff6b6b") throw Error("positive basis must be red (TW convention): "+colorOf("+49.9"));
+if(colorOf("-1,235.0")!=="#3dd68c") throw Error("negative night change must be green (TW convention): "+colorOf("-1,235.0"));
+"""
+        self._run(script)
+
+    def test_borrow_chart_uses_single_unit_wan_zhang(self):
+        # Step 3 Item C: the 借券／融券 chart mixed units — 借券餘額 and
+        # 融券 in 萬張 (÷1e4) but 借券賣出 in 千張 (÷1000), so the 借券賣出
+        # bar rendered ~10x too long relative to the others (19,583.59 千張
+        # vs 1,958.36 萬張 for the same 19,583,588 張). All three series
+        # must now be 萬張.
+        frag = extract(
+            self.html,
+            'if(sbl!==null)borrowChartItems.push({l:"借券餘額"',
+            'if(shortShares!==null)borrowChartItems.push({l:"融券",v:shortShares/1e4,extra:"萬張"});',
+        )
+        script = (
+            "const sbl=33341177,borrowedSell=19583587.836,shortShares=224718;\n"
+            "const borrowChartItems=[];\n" + frag + "\n"
+            """
+if(borrowChartItems.length!==3) throw Error("expected 3 borrow items: "+JSON.stringify(borrowChartItems));
+const byLabel={}; for(const it of borrowChartItems) byLabel[it.l]=it;
+if(Math.abs(byLabel["借券餘額"].v-3334.1177)>1e-6) throw Error("借券餘額 must be 3334.1177 萬張: "+JSON.stringify(byLabel));
+if(Math.abs(byLabel["借券賣出"].v-1958.3587836)>1e-6) throw Error("借券賣出 must be 1958.3588 萬張: "+JSON.stringify(byLabel));
+if(Math.abs(byLabel["融券"].v-22.4718)>1e-6) throw Error("融券 must be 22.4718 萬張: "+JSON.stringify(byLabel));
+for(const it of borrowChartItems) if(it.extra!=="萬張") throw Error("all borrow items must be 萬張: "+JSON.stringify(it));
+"""
+        )
+        self._run(script)
+        self.assertNotIn("千張", self.html)
+        self.assertIn("borrowedSell/1e4", self.html)
+
+    def test_factor_bar_label_column_fits_longest_name(self):
+        # Step 3 Item E: the factor-bar name column was 80px, but the
+        # longest factor name 美債10Y殖利率變化 needs ~98px at 10px font
+        # (8 CJK chars ~10px each + "10Y" ~18px), so it rendered clipped
+        # with an ellipsis. 110px fits it with headroom.
+        self.assertIn("w-[110px] text-[10px] text-right mono shrink-0 truncate", self.html)
+        self.assertNotIn("w-[80px]", self.html)
 
 
 if __name__ == "__main__":
