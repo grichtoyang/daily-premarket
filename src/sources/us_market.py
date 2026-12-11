@@ -6,6 +6,8 @@
 from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+import csv
+import io
 import requests
 from src.utils import HEADERS
 
@@ -189,16 +191,141 @@ def _quote_chart_meta(sym: str, expected_date: str) -> dict | None:
 
 
 
+# Stooq carries four of the five Asia indices; 399001.SZ (Shenzhen Component)
+# has no Stooq symbol and is deliberately absent: it is never attempted.
+_STOOQ_SYMBOLS = {"^N225": "^NKX", "^KS11": "^KOSPI", "^HSI": "^HSI", "000001.SS": "^SHC"}
+_STOOQ_SOURCE_LABEL = "Stooq 備援（日線 CSV）"
+
+
+def _stooq_close(row: dict) -> float | None:
+    raw = (row.get("Close") or "").strip()
+    if not raw:
+        return None
+    try:
+        return float(raw)
+    except ValueError:
+        return None
+
+
+def _quote_stooq(symbol: str, expected_date: str) -> dict | None:
+    """Fetch the expected-date close from Stooq's free daily CSV.
+
+    Yahoo stays primary; Stooq only fills the gap when Yahoo has no close
+    for the expected date (e.g. Yahoo's 2026-12-10 ^N225/^KS11 bars were
+    null). The row is selected by exact Date match; the latest row is never
+    used, because Stooq's latest row can be an intraday partial bar while
+    the session is still open. Change/pct come from the CSV row immediately
+    before the expected-date row. Returns None when the expected-date row is
+    absent, the fetch fails, or the CSV is unparseable: the quote is then
+    unavailable; a Stooq previous-session row is never substituted.
+    """
+    stooq_symbol = _STOOQ_SYMBOLS.get(symbol)
+    if not stooq_symbol:
+        return None
+    try:
+        r = requests.get(
+            f"https://stooq.com/q/d/l/?s={stooq_symbol}&i=d",
+            headers={**HEADERS, "Accept": "text/csv"}, timeout=20,
+        )
+        r.raise_for_status()
+        rows = list(csv.DictReader(io.StringIO(r.text)))
+        target_idx = None
+        for idx, row in enumerate(rows):
+            if (row.get("Date") or "").strip() == expected_date:
+                target_idx = idx
+                break
+        if target_idx is None or target_idx == 0:
+            return None
+        close = _stooq_close(rows[target_idx])
+        prev_close = _stooq_close(rows[target_idx - 1])
+        if close is None or prev_close in (None, 0):
+            return None
+        change = close - prev_close
+        return {
+            "symbol": symbol, "price": close, "change": change,
+            "pct": change / prev_close * 100, "date": expected_date,
+            "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "source": _STOOQ_SOURCE_LABEL, "ok": True,
+        }
+    except Exception as e:  # noqa: BLE001
+        print(f"[WARN] stooq fallback {symbol} failed: {e}")
+        return None
+
+
+def _refresh_stooq_fallback(market_data: dict, expected_asia: dict[str, str | None]) -> None:
+    """Try Stooq daily CSV for Asia quotes Yahoo could not make fresh.
+
+    Runs after the Yahoo chart-meta fallback and before _apply_asia_freshness,
+    so a Stooq expected-date close is used as fresh data; when neither source
+    has the expected-date close the quote stays unavailable (no lagged
+    retention). Symbols without a Stooq mapping (399001.SZ) are never attempted.
+    """
+    pending: dict[str, str] = {}
+    for _, q in market_data.get("亞洲主要指數", []):
+        symbol = q.get("symbol")
+        expected = expected_asia.get(symbol) if symbol in _STOOQ_SYMBOLS else None
+        if expected and (
+            q.get("price") is None
+            or q.get("date") != expected
+            or q.get("change") is None
+            or q.get("pct") is None
+        ):
+            pending[symbol] = expected
+    if not pending:
+        return
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    started = datetime.now(timezone.utc)
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        fetched = list(executor.map(
+            lambda item: _quote_stooq(item[0], item[1]), pending.items()
+        ))
+    fallback = dict(zip(pending.keys(), fetched))
+    accepted = 0
+    for _, q in market_data.get("亞洲主要指數", []):
+        symbol = q.get("symbol")
+        expected = pending.get(symbol)
+        if not expected:
+            continue
+        candidate = fallback.get(symbol)
+        if (
+            candidate
+            and candidate.get("price") is not None
+            and candidate.get("date") == expected
+            and candidate.get("change") is not None
+            and candidate.get("pct") is not None
+        ):
+            q.update(candidate)
+            q["fallback_used"] = True
+            q["stooq_fallback"] = True
+            accepted += 1
+            print(f"[INFO] stooq fallback accepted {symbol} date={expected}")
+        else:
+            actual = candidate.get("date") if candidate else "no_quote"
+            print(
+                f"[WARN] stooq fallback not accepted {symbol} "
+                f"expected={expected} actual={actual}"
+            )
+    elapsed = (datetime.now(timezone.utc) - started).total_seconds()
+    print(
+        f"[TIMING] source=us_market.stooq_fallback elapsed={elapsed:.2f}s "
+        f"requested={len(pending)} accepted={accepted}"
+    )
+
+
 def _apply_asia_freshness(rows: list[tuple], expected_date: str | dict | None,
                           previous_date: dict | None = None) -> list[tuple]:
     """Validate each Asian quote against its own exchange's T0-anchored session.
 
     A mapping is keyed by Yahoo symbol. A plain date remains supported for older
     callers/tests. Missing quotes or unavailable exchange calendars fail closed.
-    A quote dated exactly one session before the expected date is kept and
-    labelled lagged (落後 1 日) instead of blanked; a quote dated after the
-    expected date is rejected (T0 look-ahead is never accepted). Without a
-    previous-session mapping, older quotes still fail closed as before.
+    Only a quote dated exactly on the expected date is kept. Any other date is
+    rejected as stale/unavailable: missing data is preferable to carrying an
+    outdated quote, so the previous session's close is never kept, even with a
+    lag label (2026-12-11 rule). A quote dated after the expected date is
+    rejected (T0 look-ahead is never accepted). previous_date is accepted for
+    caller compatibility and logging only; it no longer keeps a quote.
     """
     if expected_date is None:
         return rows
@@ -210,17 +337,6 @@ def _apply_asia_freshness(rows: list[tuple], expected_date: str | dict | None,
         if q.get("price") is not None and expected and actual_date == expected:
             print(f"[INFO] asia freshness {symbol} date={actual_date} expected={expected} decision=fresh")
             continue
-        if (q.get("price") is not None and expected and previous
-                and actual_date == previous):
-            reason = (f"{name}資料日期 {actual_date}，較該市場最近已收盤交易日 {expected} 落後 1 日"
-                      "（已保留上一交易日收盤）")
-            q["lagged"] = True
-            q["lag_sessions"] = 1
-            q["lag_reason"] = reason
-            q["source"] = f"{q.get('source') or 'Yahoo Finance'}（落後 1 日，資料日期 {actual_date}）"
-            print(f"[INFO] asia freshness {symbol} date={actual_date} expected={expected} "
-                  f"previous={previous} decision=lagged")
-            continue
         if q.get("price") is None:
             reason = f"{name}本次未取得報價；該市場最近已收盤交易日 {expected or '無法驗證'}"
         elif not expected:
@@ -228,6 +344,9 @@ def _apply_asia_freshness(rows: list[tuple], expected_date: str | dict | None,
         elif actual_date and expected and actual_date > expected:
             reason = (f"{name}資料日期 {actual_date} 晚於該市場最近已收盤交易日 {expected}"
                       "（T0 之後行情，已排除）")
+        elif actual_date and expected and previous and actual_date == previous:
+            reason = (f"{name}資料日期 {actual_date} 為上一交易日收盤，非該市場最近已收盤交易日 {expected}"
+                      "（寧可缺失，不沿用過時數據，已排除）")
         else:
             reason = f"{name}資料日期 {actual_date or '缺失'} 與該市場最近已收盤交易日 {expected} 不一致"
         q["stale"] = True
@@ -486,6 +605,7 @@ def get_all(expected_date: str | None = None) -> dict:
             out[group] = list(ex.map(_fetch_item, items))
 
     _refresh_stale_market_quotes(out, expected_asia, expected_us_session)
+    _refresh_stooq_fallback(out, expected_asia)
     if "亞洲主要指數" in out:
         out["亞洲主要指數"] = _apply_asia_freshness(out["亞洲主要指數"], expected_asia, previous_asia)
     if "台灣相關ADR" in out:

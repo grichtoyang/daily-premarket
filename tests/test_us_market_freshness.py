@@ -27,7 +27,9 @@ class AsianMarketFreshnessTests(unittest.TestCase):
             for name, symbol, price, day in dates
         ]
 
-    def test_one_session_lagged_batch_is_kept_with_lag_label(self):
+    def test_one_session_old_batch_is_now_unavailable(self):
+        # 2026-12-11 rule: missing data is preferable to carrying an outdated
+        # quote. A previous-session close is no longer kept with a lag label.
         rows = self._rows([
             ("日經225", "^N225", 59444.21, "2026-11-19"),
             ("韓國KOSPI", "^KS11", 5137.89, "2026-11-19"),
@@ -39,16 +41,15 @@ class AsianMarketFreshnessTests(unittest.TestCase):
         result = _apply_asia_freshness(rows, expected, previous)
 
         for _, quote in result:
-            self.assertNotIn("stale", quote)
-            self.assertTrue(quote["lagged"])
-            self.assertEqual(quote["lag_sessions"], 1)
-            self.assertTrue(quote["ok"])
-            self.assertIsNotNone(quote["price"])
-            self.assertIsNotNone(quote["change"])
-            self.assertIsNotNone(quote["pct"])
+            self.assertNotIn("lagged", quote)
+            self.assertTrue(quote["stale"])
+            self.assertFalse(quote["ok"])
+            self.assertIsNone(quote["price"])
+            self.assertIsNone(quote["change"])
+            self.assertIsNone(quote["pct"])
             self.assertEqual(quote["date"], "2026-11-19")
-            self.assertIn("落後 1 日", quote["source"])
-            self.assertIn("落後 1 日", quote["lag_reason"])
+            self.assertTrue(quote["stale_reason"])
+            self.assertIn("上一交易日收盤", quote["stale_reason"])
 
     def test_two_sessions_old_batch_is_still_blanked(self):
         rows = self._rows([
@@ -115,10 +116,10 @@ class AsianMarketFreshnessTests(unittest.TestCase):
             self.assertTrue(quote["ok"])
             self.assertIsNotNone(quote["price"])
 
-    def test_older_single_market_is_lagged_while_fresh_market_passes(self):
+    def test_older_single_market_is_unavailable_while_fresh_market_passes(self):
         # Freshness is evaluated per index; another market's T0 quote cannot
-        # make this older quote appear current. One session behind is kept
-        # with a lag label instead of being blanked.
+        # make this older quote appear current. A previous-session close is
+        # unavailable, not kept with a lag label.
         rows = self._rows([
             ("日經225", "^N225", 56000.0, "2026-11-20"),
             ("香港恆生", "^HSI", 22841.62, "2026-11-19"),
@@ -133,10 +134,11 @@ class AsianMarketFreshnessTests(unittest.TestCase):
         self.assertFalse(result[0][1].get("stale", False))
         self.assertNotIn("lagged", result[0][1])
         self.assertEqual(result[0][1]["price"], 56000.0)
-        self.assertTrue(result[1][1].get("lagged"))
-        self.assertTrue(result[1][1]["ok"])
-        self.assertEqual(result[1][1]["price"], 22841.62)
+        self.assertTrue(result[1][1]["stale"])
+        self.assertFalse(result[1][1]["ok"])
+        self.assertIsNone(result[1][1]["price"])
         self.assertEqual(result[1][1]["date"], "2026-11-19")
+        self.assertIn("上一交易日收盤", result[1][1]["stale_reason"])
 
 
     def test_asia_freshness_uses_exchange_specific_expected_dates(self):

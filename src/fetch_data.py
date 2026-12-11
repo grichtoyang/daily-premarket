@@ -1127,22 +1127,17 @@ def _asia_stale_note(mk: dict, t0: str) -> str | None:
 
     Stale rows keep the exact "亞洲主要指數資料日期落後 T0" sentence: merge_same_t0
     relies on it to stop a stale row being refilled from a previous report.
-    Lagged rows (previous-session close kept with a 落後 1 日 label) are reported
-    separately; their values are the lagged session's close, not T0's.
+    There is no lagged retention any more (2026-12-11 rule: missing data is
+    preferable to carrying an outdated quote), so no lagged sentence is produced.
     """
     try:
         rows = mk.get("亞洲主要指數") or []
         stale = [(name, q.get("date")) for name, q in rows if q.get("stale")]
-        lagged = [(name, q.get("date")) for name, q in rows if q.get("lagged")]
         parts = []
         if stale:
             dates = "、".join(f"{name} {date or MISSING}" for name, date in stale)
             parts.append(f"亞洲主要指數資料日期落後 T0 {t0}，已將舊行情排除並標示 unavailable；"
                          f"原始資料日期：{dates}")
-        if lagged:
-            dates = "、".join(f"{name} {date or MISSING}" for name, date in lagged)
-            parts.append(f"亞洲主要指數以下檔位 Yahoo 僅提供上一交易日收盤，已保留並標示落後 1 日：{dates}；"
-                         "數值為上一交易日收盤，不代表 T0 當日走勢")
         if parts:
             return "；".join(parts)
         cur = [(q.get("symbol"), _f2(q.get("price")), _f2(q.get("change")))

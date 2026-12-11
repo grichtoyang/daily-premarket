@@ -34,26 +34,27 @@ class AsiaStaleNoteTests(unittest.TestCase):
         self.assertIn("已將舊行情排除並標示 unavailable", note)
         self.assertIn("香港恆生 2026-11-25", note)
 
-    def test_lagged_rows_are_reported_with_lag_label(self):
+    def test_lagged_flag_no_longer_produces_a_lag_sentence(self):
+        # 2026-12-11 rule: there is no lagged retention any more. A row that
+        # still carries a legacy lagged flag produces no lag sentence, and
+        # with no stale rows the note falls through to the prior-report check
+        # (absurd prices match no previous report, so None).
         mk = {"亞洲主要指數": [
-            _row("香港恆生", "^HSI", 22841.62, "2026-11-25", lagged=True),
-            _row("日經225", "^N225", 56000.0, "2026-11-26"),
+            _row("香港恆生", "^HSI", 987654.32, "2026-11-25", lagged=True),
+            _row("日經225", "^N225", 876543.21, "2026-11-26"),
         ]}
-        note = _asia_stale_note(mk, "2026-11-26")
-        self.assertIn("落後 1 日", note)
-        self.assertIn("香港恆生 2026-11-25", note)
-        self.assertIn("不代表 T0 當日走勢", note)
-        self.assertNotIn("已將舊行情排除", note)
+        self.assertIsNone(_asia_stale_note(mk, "2026-11-26"))
 
-    def test_stale_and_lagged_rows_are_both_reported(self):
+    def test_stale_rows_reported_and_lagged_flag_ignored(self):
         mk = {"亞洲主要指數": [
             _row("香港恆生", "^HSI", None, "2026-11-25", stale=True),
             _row("上海綜合", "000001.SS", 3538.95, "2026-11-25", lagged=True),
         ]}
         note = _asia_stale_note(mk, "2026-11-26")
         self.assertIn("亞洲主要指數資料日期落後 T0 2026-11-26", note)
-        self.assertIn("落後 1 日", note)
-        self.assertIn("上海綜合 2026-11-25", note)
+        self.assertIn("已將舊行情排除", note)
+        self.assertIn("香港恆生 2026-11-25", note)
+        self.assertNotIn("落後 1 日", note)
 
     def test_fresh_rows_with_unmatched_values_return_none(self):
         mk = {"亞洲主要指數": [
