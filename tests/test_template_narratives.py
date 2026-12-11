@@ -513,5 +513,48 @@ for(const it of borrowChartItems) if(it.extra!=="萬張") throw Error("all borro
         self.assertNotIn("w-[80px]", self.html)
 
 
+    def test_walls_table_missing_flip_renders_que_zhi_not_dash_dian(self):
+        # Cosmetic fix after step 4: the walls table rendered a missing
+        # extended Flip as "-點" — g(null) is "-" (the global formatter)
+        # plus the "點" unit. The reference-Flip row already guarded its
+        # null with "缺值"; the formal Flip row had the same hole (a stale
+        # Flip day sets flip to null in the builder), so both flip rows
+        # now guard null the same way. Data stays null by design.
+        frag = extract(
+            self.html,
+            '[["現價",`${g(r.close)}點`]',
+            '["Max Pain",`${g(n.maxPain)}點`]]',
+        )
+        script = (
+            CANVAS_STUBS
+            + "const buildRows=(n,r)=>{return "
+            + frag
+            + ";};\n"
+            + """
+const base={callWall:42000,putWall:37000,gammaWall:38100,flip:37559.28,extendedFlip:null,referenceFlip:null,referenceFlipDate:null,maxPain:38150};
+const r={close:38880.12};
+const val=(rows,label)=>{const row=rows.find(x=>x[0]===label); if(!row) throw Error("row missing: "+label); return row[1];};
+const noDashDian=rows=>{for(const row of rows) if(String(row[1]).includes("-點")) throw Error("'-點' placeholder remains: "+JSON.stringify(row));};
+// 20261210: formal Flip present, extended + reference Flip missing by design.
+let rows=buildRows(base,r);
+if(val(rows,"當日正式 GEX 延伸 Flip（±15%）")!=="缺值") throw Error("missing extended Flip must render 缺值: "+JSON.stringify(rows));
+if(val(rows,"前日 Proxy Flip（僅歷史參考）")!=="缺值") throw Error("missing reference Flip must render 缺值: "+JSON.stringify(rows));
+if(val(rows,"當日正式 Gamma Flip（±10%）")!=="37,559點") throw Error("present formal Flip must keep its unit: "+JSON.stringify(rows));
+noDashDian(rows);
+// Present extended Flip still renders with its unit.
+rows=buildRows({...base,extendedFlip:37559.28},r);
+if(val(rows,"當日正式 GEX 延伸 Flip（±15%）")!=="37,559點") throw Error("present extended Flip must render 37,559點: "+JSON.stringify(rows));
+noDashDian(rows);
+// Stale-Flip day: formal Flip null too — same guard, no "-點".
+rows=buildRows({...base,flip:null},r);
+if(val(rows,"當日正式 Gamma Flip（±10%）")!=="缺值") throw Error("missing formal Flip must render 缺值: "+JSON.stringify(rows));
+noDashDian(rows);
+"""
+        )
+        self._run(script)
+        self.assertIn('n.extendedFlip==null?"缺值"', self.html)
+        self.assertIn('n.flip==null?"缺值"', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
