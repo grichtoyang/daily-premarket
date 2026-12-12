@@ -551,6 +551,51 @@ def _next_day_label_gate(row_iso, label_iso):
     gap_text = f"{gap} sessions" if gap is not None else "unknown session gap"
     return False, f"not adjacent trading days ({gap_text})"
 
+def _spot_ohlc_value(spot, key):
+    """Numeric spot OHLC field, or None when unavailable/unparseable."""
+    try:
+        value = float((spot or {}).get(key))
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) else None
+
+def _suspect_duplicate_spot(candidate_spot, previous_spot):
+    """(suspect, evidence): is candidate a stale duplicate of previous?
+
+    A published TWSE calendar cannot list unscheduled no-trade days
+    (e.g. weather closures): 2026-10-23 is officially a trading day, yet
+    Yahoo/FinMind have no 10/23 bar and its DATA_REPORT carries 10/22's
+    close verbatim (46,041.43) with open/high/low unavailable. Such a
+    report must not seed into history (it zeroed 10/22's next-day label).
+
+    Rule: spot close exactly equal to the previous kept report's close
+    AND (candidate open unavailable OR candidate open/high/low all
+    unavailable OR candidate open/high/low all exactly equal to the
+    previous report's). Exact-close equality alone is not enough: a
+    legit flat-close day has a present, differing open and is kept.
+    """
+    close = _spot_ohlc_value(candidate_spot, 'close')
+    prev_close = _spot_ohlc_value(previous_spot, 'close')
+    if close is None or prev_close is None or close != prev_close:
+        return False, ""
+    ohl = {key: _spot_ohlc_value(candidate_spot, key)
+           for key in ('open', 'high', 'low')}
+    prev_ohl = {key: _spot_ohlc_value(previous_spot, key)
+                for key in ('open', 'high', 'low')}
+    if all(value is None for value in ohl.values()):
+        reason = "open/high/low all unavailable"
+    elif ohl['open'] is None:
+        reason = "open unavailable"
+    elif all(ohl[key] is not None and ohl[key] == prev_ohl[key]
+             for key in ohl):
+        reason = "open/high/low all exactly equal to previous report"
+    else:
+        return False, ""
+    evidence = (f"close {close:,.2f} identical to previous report; {reason}; "
+                f"candidate O/H/L={ohl['open']}/{ohl['high']}/{ohl['low']}, "
+                f"previous O/H/L={prev_ohl['open']}/{prev_ohl['high']}/{prev_ohl['low']}")
+    return True, evidence
+
 def save_today_to_db(bias, signals, tech, t0_date, db_path="dashboards/v9_pro_history.db"):
     try:
         date_str=_normalize_t0_date(t0_date)
@@ -2793,10 +2838,9 @@ def seed_correlation_history_for_dashboard(as_of_date, report_dir="data_reports"
         if report_date and report_date<=cutoff:
             selected.append((report_date,path))
     # Non-trading-day ingestion guard: a report dated on a confirmed TWSE
-    # closure (e.g. 2026-10-23, a duplicate of 10/22) must not become a
-    # history row. Filter before the lookback slice so the window counts
-    # trading-day reports. Calendar unknown -> keep the report (never
-    # silently drop data) and warn once.
+    # closure must not become a history row. Filter before the lookback
+    # slice so the window counts trading-day reports. Calendar unknown ->
+    # keep the report (never silently drop data) and warn once.
     trading_selected=[]
     unknown_calendar=[]
     for report_date,path in selected:
@@ -2810,12 +2854,39 @@ def seed_correlation_history_for_dashboard(as_of_date, report_dir="data_reports"
     if unknown_calendar:
         print(f"[CORRELATION SEED] WARNING: trading calendar unavailable; "
               f"kept {len(unknown_calendar)} report(s) without non-trading-day check: {unknown_calendar}")
-    selected=trading_selected[-max(1,min(60,int(lookback))):]
+    # Suspect-duplicate guard (same pre-filter stage, before the lookback
+    # slice): an unscheduled no-trade day is still a "trading day" on the
+    # published calendar, so the guard above cannot catch its stale-close
+    # duplicate report (2026-10-23 carries 10/22's close, O/H/L missing).
+    # Compare each candidate against the previous KEPT report; see
+    # _suspect_duplicate_spot for the rule (exact close + missing/identical
+    # O/H/L; a legit flat-close day with a differing open is kept).
+    # Consequence, accepted: with 10/23 skipped, 10/22's next seeded row
+    # is 10/27 and the adjacency gate leaves 10/22's label NULL (calendar
+    # prev_trading_day(10/27)=10/23) even though the true next-session
+    # return was +0.12%. Honest missing beats a gap label; do not relax
+    # the gate to accept it.
+    parsed_by_date={}
+    deduped_selected=[]
+    previous_kept=None  # (report_date, spot dict)
+    for report_date,path in trading_selected:
+        parsed=parse_data_report(path)
+        parsed_by_date[report_date]=parsed
+        spot=parsed.get("spot") or {}
+        if previous_kept is not None:
+            suspect,evidence=_suspect_duplicate_spot(spot,previous_kept[1])
+            if suspect:
+                print(f"[CORRELATION SEED] skipped suspect duplicate report "
+                      f"{path.name} ({report_date}, duplicates {previous_kept[0]}): {evidence}")
+                continue
+        deduped_selected.append((report_date,path))
+        previous_kept=(report_date,spot)
+    selected=deduped_selected[-max(1,min(60,int(lookback))):]
     if not selected:
         raise FileNotFoundError(f"No dated DATA_REPORTs found in {report_dir} up to {cutoff}")
     closes_by_date = {}
     for report_date,path in selected:
-        parsed=parse_data_report(path)
+        parsed=parsed_by_date[report_date]
         actual=_t0_iso_date(parsed.get("meta",{}).get("t0_date"))
         if actual!=report_date:
             raise ValueError(f"DATA_REPORT date mismatch: {path} declares {actual}")

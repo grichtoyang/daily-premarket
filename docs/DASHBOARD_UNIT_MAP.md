@@ -312,6 +312,14 @@
 Bias 校準分析發現歷史 DB 標籤兩處錯誤，相似度與勝率優化器都在吃錯標籤：
 
 - **`next_day_pct` 定義修正**（builder `update_next_day_pct`＋`label_seeded_next_day_returns`）：原定義「次一可用報告收盤」在報告缺口時跨 2/5/8 個交易日（2026-11-30 標籤 -5.45% 跨 8 日，真隔日 +1.02%）。現以 `src/t0.py` TWSE 交易日曆做相鄰 gate：僅當標籤日是該列的**下一個交易日**（`prev_trading_day(標籤日) == 該列日期`）才寫入，否則留 NULL 並 log 日期與跨距。日曆抓不到時同樣不標（誠實缺值優於錯誤標籤）；日曆失敗在 builder 內 memoize 且 timeout 5 秒，不逐列重試、不擋 build。現有 46 筆種子（至 20261210）中 3 筆跨缺口標籤（11-02→11-04、11-06→11-13、11-30→12-10）改為 NULL，filled 45→42；消費者皆以 `next_day_pct IS NOT NULL` 過濾，自動繼承正確性。
-- **非交易日入庫 guard**（builder `seed_correlation_history_for_dashboard`＋`save_today_to_db`）：日期經日曆確認非 TWSE 交易日的報告不入庫（log 跳過），過濾在 lookback 切片之前，窗口以交易日報告計。日曆未知時照舊入庫並警告一次，不靜默丟資料。注意：2026-10-23 複本報告在 TWSE 公布日曆上是交易日（FinMind 序列無該日，兩者不一致，待核對），guard 本身擋不住它；相鄰 gate 使 10-22→10-23、10-23→10-27 仍視為相鄰。
+- **非交易日入庫 guard**（builder `seed_correlation_history_for_dashboard`＋`save_today_to_db`）：日期經日曆確認非 TWSE 交易日的報告不入庫（log 跳過），過濾在 lookback 切片之前，窗口以交易日報告計。日曆未知時照舊入庫並警告一次，不靜默丟資料。注意：2026-10-23 複本報告在 TWSE 公布日曆上是交易日（已核對官方 2026 休市表，10 月僅 10/09、10/10、10/25、10/26 休市；靜態備援日曆無誤），guard 本身擋不住它——該日屬未排程無交易日（Yahoo/FinMind 皆無 10/23 K 線），改以複本偵測處理，見下條。
 - **`factor_performance` 死表移除**（builder `init_db`）：該表只被 CREATE、從未寫入（optimizer 即時從 `v9_pro_history` 現算）。現不再建立，舊 DB 初始化時一併 DROP；optimizer 邏輯未動。
 - **測試**：新增 `tests/test_builder_history_label_gate.py`（11 項，mock 日曆）：相鄰/跨週末標籤、跨缺口留 NULL（兩條路徑）、跨假日相鄰、seeding 跳過非交易日報告、`save_today_to_db` 拒絕非交易日、日曆不可用不標籤但入庫照常、死表不存在且舊表被 DROP。builder 自測改以離線日曆 override 釘住（fixture 日期改 Tue–Fri 相鄰交易日；guard lookback 4→6，因 11-30→12-10 缺口對留 NULL，filled 4/6）。
+
+## 2026-12-12 複本報告偵測（未排程無交易日）
+
+- **背景**：2026-10-23 經 TWSE 官方 2026 休市表核對為交易日（10 月休市僅 10/09、10/10、10/25、10/26；`src/t0.py` 靜態備援日曆與官方一致），但 Yahoo ^TWII 與 FinMind 皆無 10/23 日 K（10/23 bar 收盤為 None，下一收盤 10/27），屬未排程無交易日（如天候休市，年度日曆不會列）。`DATA_REPORT_20261023` 帶著 10/22 收盤 46,041.43 原值（TWSE OpenAPI 備援來源）、開高低 unavailable，入庫後把 10/22 標籤歸零。日曆 guard 擋不住此類問題，偵測層改放在資料本身。
+- **偵測規則**（builder `seed_correlation_history_for_dashboard`＋`_suspect_duplicate_spot`）：與前一筆保留報告比對，**收盤完全相同**且（開盤 unavailable，或開/高/低全 unavailable，或開/高/低與前一筆全完全相同）即視為可疑複本，跳過入庫並 log 證據（兩日日期、收盤、兩邊 O/H/L）。收盤相同本身不夠：合法平盤日開盤存在且不同，照常保留。偵測在非交易日 guard 同一預過濾階段、lookback 切片之前，窗口以真實報告計；比對對象為前一筆保留報告，連續複本亦擋得住。
+- **接受的後果**：10/23 跳過後，10/22 的下一筆種子列是 10/27，相鄰 gate 因日曆上 `prev_trading_day(10/27)=10/23` 使 10/22 標籤留 NULL，即使真次一交易日報酬為 +0.12%。誠實缺值優於缺口標籤，不放寬 gate。現有報告集（至 20261211 共 47 份）僅 10/23 一筆被跳過，種子列 47→46、filled 43→41（至 20261210 則 46→45 列、filled 42→40）。
+- **未修（記錄）**：daily-data 本身為無交易日產出了帶舊收盤的報告，屬資料層問題，本次僅在 builder 入庫層擋下。
+- **測試**：`tests/test_builder_history_label_gate.py` 新增 6 項（複本開盤缺失跳過且 10/22 標籤 NULL、合法平盤保留並標 0.0、全 OHLC 相同跳過、收盤不同開盤缺失保留、首筆永不判複本、規則邊界開盤相同高點不同保留）；原 stub fixture 改為逐日不同收盤/開盤（原全同收盤無開盤會被新偵測正確判為複本）。
