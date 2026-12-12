@@ -7,6 +7,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import re
+import time
 import requests
 from src.utils import HEADERS
 
@@ -50,20 +51,65 @@ GROUPS: dict[str, list[tuple[str, str]]] = {
     "原油黃金Bitcoin": [("WTI原油期貨", "CL=F"), ("黃金期貨", "GC=F"), ("Bitcoin", "BTC-USD")],
 }
 
+# Bounded retry for the primary Yahoo quote fetch (2026-12-12: same
+# treatment as the builder ^TWII fetch). get_all() fetches 25 symbols
+# through a 5-worker pool group by group (6/5/4/4/3/3 -> 7 sequential
+# waves), so the per-symbol worst case multiplies by 7. Two attempts
+# (query1 -> query2) at 8s + 2s backoff = 18s/symbol worst case, below
+# the previous single 20s attempt; 7 waves = 126s stage worst case if
+# Yahoo hangs on every symbol (vs 140s before), keeping the total run
+# inside the 3-minute daily-data cap alongside the ~74s normal run.
+# Yahoo normally answers in <1s, so 8s per attempt is already generous.
+QUOTE_HOSTS = ("query1.finance.yahoo.com", "query2.finance.yahoo.com")
+QUOTE_TIMEOUT_SECONDS = 8
+QUOTE_RETRY_BACKOFF_SECONDS = 2
+
+
 def quote(sym: str, expected_date: str | None = None) -> dict:
     """Fetch the latest exchange-stamped quote from Yahoo Chart API.
 
     Prefer meta.regularMarketPrice when its exchange-local timestamp is at least
     as recent as the final daily bar; this avoids silently ignoring a fresher
     quote when the historical bar array is delayed.
+
+    Bounded retry across query1/query2 hosts: any attempt that does not
+    produce ok=True (transport failure, non-200, empty/stale/insufficient
+    payload) is retried once on the other host, whose payload may be fresh.
     """
+    result = None
+    for attempt, host in enumerate(QUOTE_HOSTS, 1):
+        if attempt > 1:
+            time.sleep(QUOTE_RETRY_BACKOFF_SECONDS)
+        current = _quote_attempt(sym, expected_date, host, attempt)
+        if current["ok"]:
+            if attempt > 1:
+                print(
+                    f"[INFO] yahoo {sym} recovered on retry "
+                    f"(attempt {attempt}/{len(QUOTE_HOSTS)} {host})"
+                )
+            return current
+        # Keep the more informative not-ok result: a dated payload beats a
+        # transport failure, so downstream freshness handling sees the same
+        # date information a single attempt would have produced.
+        if result is None or current.get("date") is not None:
+            result = current
+        if attempt < len(QUOTE_HOSTS):
+            print(
+                f"[WARN] yahoo {sym} not ok (attempt {attempt}/{len(QUOTE_HOSTS)} "
+                f"{host}) date={current.get('date')}; retrying"
+            )
+    return result
+
+
+def _quote_attempt(sym: str, expected_date: str | None, host: str, attempt: int) -> dict:
     out = {"symbol": sym, "price": None, "change": None, "pct": None, "date": None,
            "retrieved_at": None, "exchange_timezone": None,
            "source": "Yahoo Finance Chart API", "ok": False}
     try:
         r = requests.get(
-            f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?interval=1d&range=1mo",
-            headers={**HEADERS, "Accept": "application/json"}, timeout=20,
+            f"https://{host}/v8/finance/chart/{sym}?interval=1d&range=1mo",
+            headers={**HEADERS, "Accept": "application/json"},
+            timeout=QUOTE_TIMEOUT_SECONDS,
         )
         r.raise_for_status()
         out["retrieved_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -116,7 +162,7 @@ def quote(sym: str, expected_date: str | None = None) -> dict:
             out["pct"] = (last_c - prev_c) / prev_c * 100 if prev_c else None
         out["ok"] = out["change"] is not None and out["pct"] is not None
     except Exception as e:  # noqa: BLE001
-        print(f"[WARN] yahoo {sym} failed: {e}")
+        print(f"[WARN] yahoo {sym} failed (attempt {attempt}/{len(QUOTE_HOSTS)} {host}): {e}")
     return out
 
 
