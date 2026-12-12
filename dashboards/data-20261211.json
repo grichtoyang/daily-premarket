@@ -8,7 +8,7 @@
     "timezone": "Asia/Taipei",
     "template": "pure-react + window.DASHBOARD_DATA",
     "no_sample_data": true,
-    "factors": "17F; active=16/17",
+    "factors": "17F; active=17/17",
     "db_mode": "db",
     "db_rows": 47,
     "output_path_rule": "dashboards/ 唯一",
@@ -4230,16 +4230,23 @@
     ]
   },
   "technical": {
-    "rsi": 32.88,
-    "macd": null,
-    "macd_signal": null,
-    "macd_hist": null,
-    "k": 19.23,
-    "d": 36.44,
+    "rsi": 36.08,
+    "macd": -1209.98,
+    "macd_signal": -1175.08,
+    "macd_hist": -34.9,
+    "k": 19.17,
+    "d": 36.09,
     "source": "finmind",
     "valid": true,
     "latest_date": "2026-12-11",
     "dates": [
+      "2026-11-02",
+      "2026-11-03",
+      "2026-11-04",
+      "2026-11-05",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-10",
       "2026-11-11",
       "2026-11-12",
       "2026-11-13",
@@ -4265,6 +4272,13 @@
       "2026-12-11"
     ],
     "closes": [
+      44920.14,
+      43307.54,
+      42948.91,
+      41574.72,
+      39701.64,
+      41661.7,
+      42711.92,
       44257.15,
       43091.87,
       43675.12,
@@ -4290,6 +4304,13 @@
       36814.39
     ],
     "highs": [
+      45156.17,
+      44614.64,
+      43741.54,
+      42873.81,
+      40435.83,
+      42349.36,
+      43135.92,
       44257.15,
       44525.24,
       44489.48,
@@ -4315,6 +4336,13 @@
       37758.85
     ],
     "lows": [
+      44399.1,
+      43191.58,
+      41855.82,
+      41513.57,
+      37837.05,
+      40347.28,
+      41930.03,
       42708.05,
       42943.5,
       43534.12,
@@ -4340,6 +4368,13 @@
       36743.82
     ],
     "volumes": [
+      10422514115.0,
+      15218510001.0,
+      15601136570.0,
+      14971065133.0,
+      19339729647.0,
+      12160730783.0,
+      12827159729.0,
       11518562054.0,
       13624025071.0,
       12361786586.0,
@@ -4367,8 +4402,8 @@
     "volume_ratio": 0.9488
   },
   "analysis": {
-    "bias": 37,
-    "bias_score": 37,
+    "bias": 36,
+    "bias_score": 36,
     "factors": [
       [
         "現貨趨勢",
@@ -4376,7 +4411,7 @@
       ],
       [
         "外資現貨",
-        -5
+        -4
       ],
       [
         "外資期貨",
@@ -4396,7 +4431,7 @@
       ],
       [
         "美股費半",
-        5
+        4
       ],
       [
         "PCR",
@@ -4425,26 +4460,30 @@
       [
         "VIX",
         0
+      ],
+      [
+        "MACD",
+        -1
       ]
     ],
     "weights": {
-      "spot_trend": 10.377358,
-      "foreign_spot": 11.320755,
-      "foreign_fut": 7.54717,
-      "trust": 4.716981,
-      "basis": 9.433962,
-      "night": 7.54717,
-      "us_sox": 15.09434,
-      "pcr": 6.603774,
-      "gex": 6.603774,
-      "put_wall": 2.830189,
-      "adr": 2.830189,
-      "yield": 4.716981,
-      "volume": 2.830189,
-      "ma_bias": 2.830189,
-      "vix_factor": 1.886792,
-      "rsi": 2.830187,
-      "macd": 0.0
+      "spot_trend": 10.091743,
+      "foreign_spot": 11.009174,
+      "foreign_fut": 7.33945,
+      "trust": 4.587156,
+      "basis": 9.174312,
+      "night": 7.33945,
+      "us_sox": 14.678899,
+      "pcr": 6.422018,
+      "gex": 6.422018,
+      "put_wall": 2.752294,
+      "adr": 2.752294,
+      "yield": 4.587156,
+      "volume": 2.752294,
+      "ma_bias": 2.752294,
+      "vix_factor": 1.834862,
+      "rsi": 2.752294,
+      "macd": 2.752292
     },
     "factor_details": [
       {
@@ -4457,8 +4496,8 @@
         "source": "DATA_REPORT.spot.pct",
         "base_weight": 13,
         "adaptive_weight": 11,
-        "effective_weight": 10.377358,
-        "contribution": -5.1887
+        "effective_weight": 10.091743,
+        "contribution": -5.0459
       },
       {
         "key": "foreign_spot",
@@ -4470,8 +4509,8 @@
         "source": "DATA_REPORT.inst.foreign",
         "base_weight": 12,
         "adaptive_weight": 12,
-        "effective_weight": 11.320755,
-        "contribution": -4.5355
+        "effective_weight": 11.009174,
+        "contribution": -4.4106
       },
       {
         "key": "foreign_fut",
@@ -4483,8 +4522,8 @@
         "source": "DATA_REPORT.futures.foreign_oi",
         "base_weight": 8,
         "adaptive_weight": 8,
-        "effective_weight": 7.54717,
-        "contribution": -3.7736
+        "effective_weight": 7.33945,
+        "contribution": -3.6697
       },
       {
         "key": "trust",
@@ -4496,8 +4535,8 @@
         "source": "DATA_REPORT.inst.trust",
         "base_weight": 5,
         "adaptive_weight": 5,
-        "effective_weight": 4.716981,
-        "contribution": -1.4151
+        "effective_weight": 4.587156,
+        "contribution": -1.3761
       },
       {
         "key": "basis",
@@ -4509,8 +4548,8 @@
         "source": "DATA_REPORT.tx.day.basis",
         "base_weight": 7,
         "adaptive_weight": 10,
-        "effective_weight": 9.433962,
-        "contribution": -3.3019
+        "effective_weight": 9.174312,
+        "contribution": -3.211
       },
       {
         "key": "night",
@@ -4522,8 +4561,8 @@
         "source": "DATA_REPORT.tx.night.pct",
         "base_weight": 8,
         "adaptive_weight": 8,
-        "effective_weight": 7.54717,
-        "contribution": 2.2642
+        "effective_weight": 7.33945,
+        "contribution": 2.2018
       },
       {
         "key": "us_sox",
@@ -4535,8 +4574,8 @@
         "source": "DATA_REPORT.usPct_full.SOX",
         "base_weight": 12,
         "adaptive_weight": 16,
-        "effective_weight": 15.09434,
-        "contribution": 4.5283
+        "effective_weight": 14.678899,
+        "contribution": 4.4037
       },
       {
         "key": "pcr",
@@ -4548,8 +4587,8 @@
         "source": "DATA_REPORT.options.pcr",
         "base_weight": 7,
         "adaptive_weight": 7,
-        "effective_weight": 6.603774,
-        "contribution": -2.6415
+        "effective_weight": 6.422018,
+        "contribution": -2.5688
       },
       {
         "key": "gex",
@@ -4561,8 +4600,8 @@
         "source": "DATA_REPORT.options.netGex1pct/grossGex1pct",
         "base_weight": 7,
         "adaptive_weight": 7,
-        "effective_weight": 6.603774,
-        "contribution": 0.8436
+        "effective_weight": 6.422018,
+        "contribution": 0.8204
       },
       {
         "key": "put_wall",
@@ -4574,8 +4613,8 @@
         "source": "DATA_REPORT.spot.close + DATA_REPORT.options.putWall",
         "base_weight": 3,
         "adaptive_weight": 3,
-        "effective_weight": 2.830189,
-        "contribution": -0.7075
+        "effective_weight": 2.752294,
+        "contribution": -0.6881
       },
       {
         "key": "adr",
@@ -4587,8 +4626,8 @@
         "source": "DATA_REPORT.adrPct_full.TSM",
         "base_weight": 3,
         "adaptive_weight": 3,
-        "effective_weight": 2.830189,
-        "contribution": 0.7075
+        "effective_weight": 2.752294,
+        "contribution": 0.6881
       },
       {
         "key": "yield",
@@ -4600,8 +4639,8 @@
         "source": "DATA_REPORT.yieldPct_full.10Y",
         "base_weight": 5,
         "adaptive_weight": 5,
-        "effective_weight": 4.716981,
-        "contribution": 1.1792
+        "effective_weight": 4.587156,
+        "contribution": 1.1468
       },
       {
         "key": "volume",
@@ -4613,7 +4652,7 @@
         "source": "Yahoo/FinMind 加權指數成交量（T0 量／前 20 日均量）",
         "base_weight": 3,
         "adaptive_weight": 3,
-        "effective_weight": 2.830189,
+        "effective_weight": 2.752294,
         "contribution": 0.0
       },
       {
@@ -4626,8 +4665,8 @@
         "source": "Yahoo/FinMind/SQLite closes SMA20",
         "base_weight": 3,
         "adaptive_weight": 3,
-        "effective_weight": 2.830189,
-        "contribution": -0.7075
+        "effective_weight": 2.752294,
+        "contribution": -0.6881
       },
       {
         "key": "vix_factor",
@@ -4639,41 +4678,41 @@
         "source": "DATA_REPORT.usPct_full.VIX.close",
         "base_weight": 2,
         "adaptive_weight": 2,
-        "effective_weight": 1.886792,
-        "contribution": -0.4717
+        "effective_weight": 1.834862,
+        "contribution": -0.4587
       },
       {
         "key": "rsi",
         "name": "RSI",
-        "raw_value": 32.88,
+        "raw_value": 36.08,
         "score": 0.0,
         "status": "active",
         "reason": "RSI14 超買超賣分級；缺值不以中性代替",
         "source": "Yahoo/FinMind/SQLite RSI14",
         "base_weight": 3,
         "adaptive_weight": 3,
-        "effective_weight": 2.830187,
+        "effective_weight": 2.752294,
         "contribution": 0.0
       },
       {
         "key": "macd",
         "name": "MACD",
-        "raw_value": null,
-        "score": null,
-        "status": "disabled",
-        "reason": "MACD 水位缺值，暫以 histogram 正負及強度分級",
+        "raw_value": -34.9,
+        "score": -1.0,
+        "status": "active",
+        "reason": "MACD 水位 -1210（佔收盤 -3.29%）為主、hist -35 為動能修正；hist 與水位反向時分數減半、不翻轉",
         "source": "Yahoo/FinMind/SQLite MACD（水位＋histogram）",
         "base_weight": 3,
         "adaptive_weight": 3,
-        "effective_weight": 0.0,
-        "contribution": 0.0
+        "effective_weight": 2.752292,
+        "contribution": -1.3761
       }
     ],
     "factor_quality": {
-      "active_count": 16,
+      "active_count": 17,
       "total_factors": 17,
-      "count_coverage_pct": 94.1,
-      "base_weight_coverage_pct": 97.1,
+      "count_coverage_pct": 100.0,
+      "base_weight_coverage_pct": 100.0,
       "base_weight_total": 104,
       "base_weight_unit": "relative_points",
       "weight_normalization": "active_factors_rescaled_to_100_percent",
@@ -4682,17 +4721,15 @@
       "bias_reliable": true,
       "score_status": "calculated",
       "optimizer": "sqlite",
-      "missing_factors": [
-        "macd"
-      ],
+      "missing_factors": [],
       "disabled_factors": [],
-      "inactive_count": 1
+      "inactive_count": 0
     },
     "regime": "震盪偏空",
-    "factor_str": "現貨趨勢-5 外資現貨-5 外資期貨-4 投信-1 基差-3 夜盤+2",
-    "look": "加權36,814 -5.31% 現貨趨勢-5 外資現貨-5 外資期貨-4 投信-1 基差-3 夜盤+2",
-    "compass": "37分震盪偏空，觀察外資續賣",
-    "target": "依Bias37分操作，Put Wall 36900.0",
+    "factor_str": "現貨趨勢-5 外資現貨-4 外資期貨-4 投信-1 基差-3 夜盤+2",
+    "look": "加權36,814 -5.31% 現貨趨勢-5 外資現貨-4 外資期貨-4 投信-1 基差-3 夜盤+2",
+    "compass": "36分震盪偏空，觀察外資續賣",
+    "target": "依Bias36分操作，Put Wall 36900.0",
     "cards": {
       "DATA_REPORT 一致性檢查": {
         "look": "DATA_REPORT 一致性檢查：0 項警告",
@@ -4700,7 +4737,7 @@
         "target": "警告只標示資料衝突，不自動修改原始數據；請回查 DATA_REPORT 來源"
       },
       "Bias 盤前偏向": {
-        "bias": 37,
+        "bias": 36,
         "regime": "震盪偏空",
         "factors": [
           [
@@ -4709,7 +4746,7 @@
           ],
           [
             "外資現貨",
-            -5
+            -4
           ],
           [
             "外資期貨",
@@ -4729,7 +4766,7 @@
           ],
           [
             "美股費半",
-            5
+            4
           ],
           [
             "PCR",
@@ -4758,21 +4795,25 @@
           [
             "VIX",
             0
+          ],
+          [
+            "MACD",
+            -1
           ]
         ],
-        "factor_str": "現貨趨勢-5 外資現貨-5 外資期貨-4 投信-1 基差-3 夜盤+2",
-        "look": "加權36,814 -5.31% 現貨趨勢-5 外資現貨-5 外資期貨-4 投信-1 基差-3 夜盤+2",
-        "compass": "37分震盪偏空，觀察外資續賣",
-        "target": "依Bias37分操作，Put Wall 36900.0"
+        "factor_str": "現貨趨勢-5 外資現貨-4 外資期貨-4 投信-1 基差-3 夜盤+2",
+        "look": "加權36,814 -5.31% 現貨趨勢-5 外資現貨-4 外資期貨-4 投信-1 基差-3 夜盤+2",
+        "compass": "36分震盪偏空，觀察外資續賣",
+        "target": "依Bias36分操作，Put Wall 36900.0"
       },
       "KPI 8宮格": {
-        "look": "KPI 8宮格：加權36,814.39點；漲跌幅-5.31%；外資-501.90億元；Bias37分；空方壓力；歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%",
-        "compass": "37分空方壓力；17F有效16/17；正向5、負向9、中性2、缺值1、有值停用0；有效權重100.0%；信心high；費半有效權重15.09%；歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%",
-        "target": "依Bias37分操作，空方壓力策略，36900.0為關鍵，歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%"
+        "look": "KPI 8宮格：加權36,814.39點；漲跌幅-5.31%；外資-501.90億元；Bias36分；空方壓力；歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%",
+        "compass": "36分空方壓力；17F有效17/17；正向5、負向10、中性2、缺值0、有值停用0；有效權重100.0%；信心high；費半有效權重14.68%；歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%",
+        "target": "依Bias36分操作，空方壓力策略，36900.0為關鍵，歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%"
       },
       "大盤全景": {
-        "look": "加權36814.39點 -5.31% 漲跌45上725下，RSI 32.88 MACD unavailable",
-        "compass": "Bias37分，45上725下全面普跌",
+        "look": "加權36814.39點 -5.31% 漲跌45上725下，RSI 36.08 MACD -34.9000",
+        "compass": "Bias36分，45上725下全面普跌",
         "target": "觀察 Put Wall 36900.00 支撐"
       },
       "台指期 日夜": {
@@ -4801,32 +4842,32 @@
         "target": "依有效 Put Wall 36900.0 與 Flip 35190.46 觀察，缺值時不設定價位目標"
       },
       "盤前核心判斷": {
-        "look": "有效因子 16/17；正向 5 項、負向 9 項；Bias 37 分／空方壓力；現貨趨勢-5 外資現貨-5 外資期貨-4 投信-1 基差-3 夜盤+2",
+        "look": "有效因子 17/17；正向 5 項、負向 10 項；Bias 36 分／空方壓力；現貨趨勢-5 外資現貨-4 外資期貨-4 投信-1 基差-3 夜盤+2",
         "compass": "依當日有效因子與資料覆蓋判斷：單日跌幅低於 -1%、外資現貨賣超逾 200 億元、OI PCR 低於 0.8；未使用月線條件",
         "target": "依 空方壓力 與有效關鍵價位執行；未確認前不預設方向"
       },
       "三劇本": {
-        "look": "情境分析：Bias 37分、空方壓力；未建立經回測校準的機率模型，不提供悲觀／中性／樂觀機率",
+        "look": "情境分析：Bias 36分、空方壓力；未建立經回測校準的機率模型，不提供悲觀／中性／樂觀機率",
         "compass": "情境路徑僅作條件推演，不代表統計機率",
         "target": "觀察有效關鍵價位 36900.0；未確認突破／跌破前不啟動劇本"
       },
       "多空條件檢查表": {
-        "look": "17F有效16/17；正向5項、負向9項、缺失1項；資料覆蓋97.1%",
+        "look": "17F有效17/17；正向5項、負向10項、缺失0項；資料覆蓋100.0%",
         "compass": "有效因子權重已正規化；信心等級 high；不以缺失因子推定方向",
-        "target": "Bias 37；資料可信度 high；依有效因子與價格條件決策"
+        "target": "Bias 36；資料可信度 high；依有效因子與價格條件決策"
       },
       "開盤前必核": {
-        "look": "KPI 8宮格：加權36,814.39點；漲跌幅-5.31%；外資-501.90億元；Bias37分；空方壓力；歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%",
-        "compass": "37分空方壓力；17F有效16/17；正向5、負向9、中性2、缺值1、有值停用0；有效權重100.0%；信心high；費半有效權重15.09%；歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%",
-        "target": "依Bias37分操作，空方壓力策略，36900.0為關鍵，歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%"
+        "look": "KPI 8宮格：加權36,814.39點；漲跌幅-5.31%；外資-501.90億元；Bias36分；空方壓力；歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%",
+        "compass": "36分空方壓力；17F有效17/17；正向5、負向10、中性2、缺值0、有值停用0；有效權重100.0%；信心high；費半有效權重14.68%；歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%",
+        "target": "依Bias36分操作，空方壓力策略，36900.0為關鍵，歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%"
       },
       "AI 5面向": {
-        "look": "KPI 8宮格：加權36,814.39點；漲跌幅-5.31%；外資-501.90億元；Bias37分；空方壓力；歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%",
-        "compass": "37分空方壓力；17F有效16/17；正向5、負向9、中性2、缺值1、有值停用0；有效權重100.0%；信心high；費半有效權重15.09%；歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%",
-        "target": "依Bias37分操作，空方壓力策略，36900.0為關鍵，歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%"
+        "look": "KPI 8宮格：加權36,814.39點；漲跌幅-5.31%；外資-501.90億元；Bias36分；空方壓力；歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%",
+        "compass": "36分空方壓力；17F有效17/17；正向5、負向10、中性2、缺值0、有值停用0；有效權重100.0%；信心high；費半有效權重14.68%；歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%",
+        "target": "依Bias36分操作，空方壓力策略，36900.0為關鍵，歷史相似30天，隔日平均2.1%；隔日上漲比例67%、下跌比例33%"
       },
       "AI結論": {
-        "bias": 37,
+        "bias": 36,
         "regime": "震盪偏空",
         "factors": [
           [
@@ -4835,7 +4876,7 @@
           ],
           [
             "外資現貨",
-            -5
+            -4
           ],
           [
             "外資期貨",
@@ -4855,7 +4896,7 @@
           ],
           [
             "美股費半",
-            5
+            4
           ],
           [
             "PCR",
@@ -4884,15 +4925,19 @@
           [
             "VIX",
             0
+          ],
+          [
+            "MACD",
+            -1
           ]
         ],
-        "factor_str": "現貨趨勢-5 外資現貨-5 外資期貨-4 投信-1 基差-3 夜盤+2",
-        "look": "加權36,814 -5.31% 現貨趨勢-5 外資現貨-5 外資期貨-4 投信-1 基差-3 夜盤+2",
-        "compass": "37分震盪偏空，觀察外資續賣",
-        "target": "依Bias37分操作，Put Wall 36900.0"
+        "factor_str": "現貨趨勢-5 外資現貨-4 外資期貨-4 投信-1 基差-3 夜盤+2",
+        "look": "加權36,814 -5.31% 現貨趨勢-5 外資現貨-4 外資期貨-4 投信-1 基差-3 夜盤+2",
+        "compass": "36分震盪偏空，觀察外資續賣",
+        "target": "依Bias36分操作，Put Wall 36900.0"
       },
       "交易計畫": {
-        "bias": 37,
+        "bias": 36,
         "regime": "震盪偏空",
         "factors": [
           [
@@ -4901,7 +4946,7 @@
           ],
           [
             "外資現貨",
-            -5
+            -4
           ],
           [
             "外資期貨",
@@ -4921,7 +4966,7 @@
           ],
           [
             "美股費半",
-            5
+            4
           ],
           [
             "PCR",
@@ -4950,12 +4995,16 @@
           [
             "VIX",
             0
+          ],
+          [
+            "MACD",
+            -1
           ]
         ],
-        "factor_str": "現貨趨勢-5 外資現貨-5 外資期貨-4 投信-1 基差-3 夜盤+2",
-        "look": "加權36,814 -5.31% 現貨趨勢-5 外資現貨-5 外資期貨-4 投信-1 基差-3 夜盤+2",
-        "compass": "37分震盪偏空，觀察外資續賣",
-        "target": "依Bias37分操作，Put Wall 36900.0"
+        "factor_str": "現貨趨勢-5 外資現貨-4 外資期貨-4 投信-1 基差-3 夜盤+2",
+        "look": "加權36,814 -5.31% 現貨趨勢-5 外資現貨-4 外資期貨-4 投信-1 基差-3 夜盤+2",
+        "compass": "36分震盪偏空，觀察外資續賣",
+        "target": "依Bias36分操作，Put Wall 36900.0"
       },
       "行事曆": {
         "look": "重大新聞12則，首則台股周線慘摔4149點 生技資安撐起一片紅",
@@ -5003,8 +5052,8 @@
         "target": "夜盤低36180.0為支撐"
       },
       "資金流向": {
-        "look": "加權36814.39點 -5.31% 漲跌45上725下，RSI 32.88 MACD unavailable",
-        "compass": "Bias37分，45上725下全面普跌",
+        "look": "加權36814.39點 -5.31% 漲跌45上725下，RSI 36.08 MACD -34.9000",
+        "compass": "Bias36分，45上725下全面普跌",
         "target": "觀察 Put Wall 36900.00 支撐"
       },
       "PCR 極低": {
@@ -5139,9 +5188,9 @@
           0.1327,
           0.3195,
           -0.2412,
-          0.3896,
-          0.2247,
-          0.1144
+          0.3846,
+          0.2248,
+          0.1161
         ],
         [
           0.4666,
@@ -5149,9 +5198,9 @@
           0.3924,
           0.5401,
           -0.1016,
-          0.3934,
-          0.3488,
-          0.1942
+          0.3778,
+          0.3491,
+          0.197
         ],
         [
           0.1327,
@@ -5159,9 +5208,9 @@
           1.0,
           0.7105,
           -0.7957,
-          0.7379,
-          0.4882,
-          0.4914
+          0.726,
+          0.4888,
+          0.4961
         ],
         [
           0.3195,
@@ -5169,9 +5218,9 @@
           0.7105,
           1.0,
           -0.6135,
-          0.7283,
-          0.567,
-          0.4665
+          0.7062,
+          0.5673,
+          0.4695
         ],
         [
           -0.2412,
@@ -5179,38 +5228,38 @@
           -0.7957,
           -0.6135,
           1.0,
-          -0.7061,
-          -0.4342,
-          -0.4226
+          -0.7035,
+          -0.4345,
+          -0.4252
         ],
         [
-          0.3896,
-          0.3934,
-          0.7379,
-          0.7283,
-          -0.7061,
+          0.3846,
+          0.3778,
+          0.726,
+          0.7062,
+          -0.7035,
           1.0,
-          0.8269,
-          0.7996
+          0.8319,
+          0.8248
         ],
         [
-          0.2247,
-          0.3488,
-          0.4882,
-          0.567,
-          -0.4342,
-          0.8269,
+          0.2248,
+          0.3491,
+          0.4888,
+          0.5673,
+          -0.4345,
+          0.8319,
           1.0,
-          0.9179
+          0.9195
         ],
         [
-          0.1144,
-          0.1942,
-          0.4914,
-          0.4665,
-          -0.4226,
-          0.7996,
-          0.9179,
+          0.1161,
+          0.197,
+          0.4961,
+          0.4695,
+          -0.4252,
+          0.8248,
+          0.9195,
           1.0
         ]
       ],
@@ -5333,19 +5382,19 @@
       "negative_rate": 0.3333333333333333,
       "top_days": [
         [
-          94.17,
-          "2026-11-06",
-          40,
-          10.008352299804248
-        ],
-        [
-          93.7762,
+          94.2762,
           "2026-11-25",
           35,
           2.503912117234961
         ],
         [
-          89.6036,
+          93.67,
+          "2026-11-06",
+          40,
+          10.008352299804248
+        ],
+        [
+          90.1036,
           "2026-11-19",
           23,
           -6.22897143120351
