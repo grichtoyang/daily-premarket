@@ -17,7 +17,7 @@ Skill: daily-premarket-analysis-v9-pro (參考 v8 pro skill 2026-10-28)
 - 今日實測：20261028 加權47035 +2.04% 外資+159.6 Bias55 PCR1.09 CallWall47000 PutWall46700
 """
 
-import pathlib, re, json, argparse, sys, glob
+import pathlib, re, json, argparse, sys, glob, time
 from datetime import datetime, timedelta, timezone
 import sqlite3, math, tempfile
 
@@ -67,43 +67,53 @@ def _history_matches_t0(records, t0_date):
 
 
 def fetch_yahoo_twii_30d(t0_date=None):
-    try:
-        import requests
-        url = "https://query1.finance.yahoo.com/v8/finance/chart/^TWII?range=3mo&interval=1d"
-        headers = {"User-Agent": "Mozilla/5.0"}
-        resp = requests.get(url, headers=headers, timeout=10)
-        if resp.status_code != 200:
-            print(f"[V9-17F] Yahoo ^TWII failed {resp.status_code}")
-            return None
-        data = resp.json()
-        result = data.get('chart', {}).get('result', [{}])[0]
-        timestamps = result.get('timestamp', [])
-        indicators = result.get('indicators', {}).get('quote', [{}])[0]
-        closes = indicators.get('close', [])
-        highs = indicators.get('high', [])
-        lows = indicators.get('low', [])
-        volumes = indicators.get('volume', []) or []
-        valid = []
-        for i in range(len(closes)):
-            if closes[i] is not None:
-                ts=timestamps[i] if i < len(timestamps) else None
-                record={'close': float(closes[i]), 'high': float(highs[i]) if highs[i] is not None else None, 'low': float(lows[i]) if lows[i] is not None else None, 'volume': float(volumes[i]) if i < len(volumes) and volumes[i] is not None else None, 'ts': ts}
-                trade_date=_history_record_date(record)
-                if trade_date:
-                    record['date']=trade_date
-                valid.append(record)
-        valid=_filter_history_to_t0(valid,t0_date)
-        if len(valid) < 14:
-            print(f"[V9-17F] Yahoo insufficient {len(valid)}/14")
-            return None
-        if t0_date and not _history_matches_t0(valid, t0_date):
-            print(f"[V9-17F] Yahoo stale: latest={valid[-1].get('date') if valid else None}, required T0={_t0_iso_date(t0_date)}")
-            return None
-        print(f"[V9-17F] Yahoo fetched {len(valid)} days through T0={_t0_iso_date(t0_date) or 'latest'}")
-        return valid
-    except Exception as e:
-        print(f"[V9-17F] Yahoo exception: {e}")
-        return None
+    # Bounded retries alternating query1/query2 hosts (same pattern as
+    # us_market._quote_chart_meta): Yahoo ^TWII failed outright in both
+    # 2026-12-12 Actions builds, and a stale/insufficient payload from one
+    # host may be fresh from the other. Worst case 3 attempts x 10s +
+    # 2s/5s backoff = 37s, then the FinMind fallback takes over unchanged.
+    import requests
+    headers = {"User-Agent": "Mozilla/5.0"}
+    hosts = ("query1.finance.yahoo.com", "query2.finance.yahoo.com",
+             "query1.finance.yahoo.com")
+    backoff = (2, 5)
+    for attempt, host in enumerate(hosts, 1):
+        try:
+            url = f"https://{host}/v8/finance/chart/^TWII?range=3mo&interval=1d"
+            resp = requests.get(url, headers=headers, timeout=10)
+            if resp.status_code != 200:
+                print(f"[V9-17F] Yahoo ^TWII failed {resp.status_code} (attempt {attempt}/3 {host})")
+            else:
+                data = resp.json()
+                result = ((data.get('chart') or {}).get('result') or [{}])[0] or {}
+                timestamps = result.get('timestamp', [])
+                indicators = result.get('indicators', {}).get('quote', [{}])[0]
+                closes = indicators.get('close', [])
+                highs = indicators.get('high', [])
+                lows = indicators.get('low', [])
+                volumes = indicators.get('volume', []) or []
+                valid = []
+                for i in range(len(closes)):
+                    if closes[i] is not None:
+                        ts=timestamps[i] if i < len(timestamps) else None
+                        record={'close': float(closes[i]), 'high': float(highs[i]) if highs[i] is not None else None, 'low': float(lows[i]) if lows[i] is not None else None, 'volume': float(volumes[i]) if i < len(volumes) and volumes[i] is not None else None, 'ts': ts}
+                        trade_date=_history_record_date(record)
+                        if trade_date:
+                            record['date']=trade_date
+                        valid.append(record)
+                valid=_filter_history_to_t0(valid,t0_date)
+                if len(valid) < 14:
+                    print(f"[V9-17F] Yahoo insufficient {len(valid)}/14 (attempt {attempt}/3 {host})")
+                elif t0_date and not _history_matches_t0(valid, t0_date):
+                    print(f"[V9-17F] Yahoo stale: latest={valid[-1].get('date') if valid else None}, required T0={_t0_iso_date(t0_date)} (attempt {attempt}/3 {host})")
+                else:
+                    print(f"[V9-17F] Yahoo fetched {len(valid)} days through T0={_t0_iso_date(t0_date) or 'latest'} (attempt {attempt}/3 {host})")
+                    return valid
+        except Exception as e:
+            print(f"[V9-17F] Yahoo exception: {e} (attempt {attempt}/3 {host})")
+        if attempt < len(hosts):
+            time.sleep(backoff[attempt - 1])
+    return None
 
 def fetch_finmind_twii_history(t0_date=None):
     try:
