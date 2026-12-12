@@ -150,7 +150,7 @@ class TPExWwwRetryTests(unittest.TestCase):
         self.assertEqual(get.call_count, 3)
         for kwargs in (c.kwargs for c in get.call_args_list):
             self.assertEqual(kwargs["timeout"], spot_raw.TPEX_WWW_TIMEOUT)
-        self.assertEqual(sleep.call_args_list, [call(3), call(8)])
+        self.assertEqual(sleep.call_args_list, [call(2), call(5)])
 
     def test_highlight_retries_then_recovers(self):
         with patch("src.sources.spot_raw.requests.get",
@@ -163,13 +163,19 @@ class TPExWwwRetryTests(unittest.TestCase):
         self._assert_policy(get, sleep)
 
     def test_st41_retries_then_recovers(self):
+        # st41 is the sequential backup after highlight, so its budget is
+        # reduced to one retry to protect the 3-minute total runtime cap.
         with patch("src.sources.spot_raw.requests.get",
-                   side_effect=self._flaky_then_ok(_ST41_PAYLOAD)) as get, \
+                   side_effect=[requests.Timeout("read timed out"),
+                                _Response(_ST41_PAYLOAD)]) as get, \
                 patch("src.sources.spot_raw.time.sleep") as sleep:
             result = spot_raw.tpex_turnover_st41("1151211")
         self.assertTrue(result["date_ok"], result)
         self.assertEqual(result["value"], 85157000.0)
-        self._assert_policy(get, sleep)
+        self.assertEqual(get.call_count, 2)
+        for kwargs in (c.kwargs for c in get.call_args_list):
+            self.assertEqual(kwargs["timeout"], spot_raw.TPEX_WWW_TIMEOUT)
+        self.assertEqual(sleep.call_args_list, [call(2)])
 
     def test_sbl_retries_then_recovers(self):
         with patch("src.sources.spot_raw.requests.get",
@@ -188,27 +194,40 @@ class TPExWwwRetryTests(unittest.TestCase):
             result = spot_raw.tpex_margin("1151211")
         self.assertTrue(result["date_ok"], result)
         self.assertEqual(result["bal"], 1000)
-        self.assertEqual(get.call_count, 3)
-        self.assertEqual(sleep.call_args_list, [call(3), call(8)])
+        self._assert_policy(get, sleep)
+
+    def test_retry_budget_fits_three_minute_runtime_cap(self):
+        # highlight and st41 run sequentially; sbl overlaps in a thread pool.
+        # Normal fetch is roughly a minute, so the sequential TPEx worst
+        # case must stay well under the remaining ~2 minutes.
+        backoff = spot_raw.RETRY_BACKOFF_SECONDS
+        highlight_worst = (spot_raw.TPEX_WWW_RETRIES + 1) * spot_raw.TPEX_WWW_TIMEOUT \
+            + sum(backoff[:spot_raw.TPEX_WWW_RETRIES])
+        st41_worst = (spot_raw.TPEX_ST41_RETRIES + 1) * spot_raw.TPEX_WWW_TIMEOUT \
+            + sum(backoff[:spot_raw.TPEX_ST41_RETRIES])
+        self.assertEqual(highlight_worst, 43)
+        self.assertEqual(st41_worst, 26)
+        self.assertLessEqual(highlight_worst + st41_worst, 75)
 
     def test_persistent_failure_stays_unavailable_after_bounded_attempts(self):
         cases = [
             ("highlight", lambda: spot_raw.tpex_highlight("1151211"),
-             {"row": None, "date_ok": False}),
+             {"row": None, "date_ok": False}, 3, [call(2), call(5)]),
             ("st41", lambda: spot_raw.tpex_turnover_st41("1151211"),
-             {"value": None, "date_ok": False}),
+             {"value": None, "date_ok": False}, 2, [call(2)]),
             ("margin", lambda: spot_raw.tpex_margin("1151211"),
-             {"bal": None, "chg": None, "sbal": None, "schg": None, "date_ok": False}),
+             {"bal": None, "chg": None, "sbal": None, "schg": None, "date_ok": False},
+             3, [call(2), call(5)]),
         ]
-        for name, fetch, expected in cases:
+        for name, fetch, expected, attempts, sleeps in cases:
             with self.subTest(endpoint=name), \
                     patch("src.sources.spot_raw.requests.get",
                           side_effect=requests.Timeout("read timed out")) as get, \
                     patch("src.sources.spot_raw.time.sleep") as sleep:
                 result = fetch()
             self.assertEqual(result, expected)
-            self.assertEqual(get.call_count, 3)
-            self.assertEqual(sleep.call_args_list, [call(3), call(8)])
+            self.assertEqual(get.call_count, attempts)
+            self.assertEqual(sleep.call_args_list, sleeps)
 
         with patch("src.sources.spot_raw.requests.get",
                    side_effect=requests.Timeout("read timed out")) as get, \
@@ -218,7 +237,7 @@ class TPExWwwRetryTests(unittest.TestCase):
         self.assertIsNone(result["sale_bal"])
         self.assertIsNone(result["sale_chg"])
         self.assertEqual(get.call_count, 3)
-        self.assertEqual(sleep.call_args_list, [call(3), call(8)])
+        self.assertEqual(sleep.call_args_list, [call(2), call(5)])
 
 
 if __name__ == "__main__":

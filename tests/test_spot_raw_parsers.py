@@ -174,7 +174,7 @@ class BorrowedShortParserTests(unittest.TestCase):
             result = spot_raw._get_json("https://example.invalid/data", timeout=3, retries=1)
         self.assertEqual(result, {"ok": True})
         self.assertEqual(get.call_count, 2)
-        sleep.assert_called_once_with(3)
+        sleep.assert_called_once_with(2)
 
     def test_sbl_endpoint_requests_use_bounded_timeout(self):
         with patch.object(spot_raw, "_get_json", return_value={}) as get_json:

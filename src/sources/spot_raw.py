@@ -24,11 +24,19 @@ SBL_SOURCE_TIMEOUT = 15
 BREADTH_SOURCE_TIMEOUT = 15
 # TPEx www endpoints (highlight / st41 / margin sbl) have shown transient
 # unresponsiveness windows; give them a bounded retry policy so a brief
-# hiccup does not blank all OTC fields. Worst case per call:
-# 3 attempts * 25s + 3s + 8s backoff = 86s, then honest unavailable.
-TPEX_WWW_TIMEOUT = 25
+# hiccup does not blank all OTC fields. TPEx answers in <1s when healthy,
+# so 12s per attempt is already generous. Budget vs the 3-minute cap on
+# total daily-data runtime (normal fetch ~1 minute):
+# - highlight: 3 attempts * 12s + 2s + 5s backoff = 43s worst case.
+# - st41 runs sequentially after highlight fails, so it gets one retry:
+#   2 * 12s + 2s = 26s. Sequential worst case 43 + 26 = 69s.
+# - sbl runs in a thread pool parallel to the TWSE SBL fetches:
+#   43s worst case, overlapping rather than adding.
+# After the bounded attempts, fields stay honest unavailable.
+TPEX_WWW_TIMEOUT = 12
 TPEX_WWW_RETRIES = 2  # retries after the first attempt (3 attempts total)
-RETRY_BACKOFF_SECONDS = (3, 8)
+TPEX_ST41_RETRIES = 1  # sequential backup: reduced budget, see above
+RETRY_BACKOFF_SECONDS = (2, 5)
 
 def _num(v):
     if v is None:
@@ -484,7 +492,7 @@ def tpex_turnover_st41(roc: str) -> dict:
         "https://www.tpex.org.tw/web/stock/aftertrading/daily_trading_index/"
         f"st41_result.php?l=zh-tw&d={month}&s=0,asc,0&o=json"
     )
-    payload = _get_json(url, timeout=TPEX_WWW_TIMEOUT, retries=TPEX_WWW_RETRIES)
+    payload = _get_json(url, timeout=TPEX_WWW_TIMEOUT, retries=TPEX_ST41_RETRIES)
     table = _tpex_first_table(payload)
     fields = table.get("fields") if table else None
     rows = table.get("data") if table else None
@@ -514,7 +522,7 @@ def tpex_turnover_st41(roc: str) -> dict:
 
 def tpex_margin(roc: str) -> dict:
     out = {"bal": None, "chg": None, "sbal": None, "schg": None, "date_ok": False}
-    j = _get_json(f"{TPEX_API}/tpex_mainboard_margin_balance", retries=TPEX_WWW_RETRIES)
+    j = _get_json(f"{TPEX_API}/tpex_mainboard_margin_balance", timeout=TPEX_WWW_TIMEOUT, retries=TPEX_WWW_RETRIES)
     if not isinstance(j, list):
         return out
     fields = ("MarginPurchaseBalance", "MarginPurchase", "MarginSales",
