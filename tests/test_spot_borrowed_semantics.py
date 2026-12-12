@@ -205,7 +205,7 @@ class TPEXSBLS47SourceTests(unittest.TestCase):
         get_json.assert_called_once_with(
             "https://www.tpex.org.tw/www/zh-tw/margin/sbl?response=json&date=2026/10/30",
             timeout=spot_raw.TPEX_WWW_TIMEOUT,
-            retries=spot_raw.TPEX_WWW_RETRIES,
+            retries=spot_raw.TPEX_BACKUP_RETRIES,
         )
         self.assertEqual(result["sale_bal"], 1100)
         self.assertEqual(result["sale_chg"], 100)

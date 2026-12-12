@@ -25,17 +25,19 @@ BREADTH_SOURCE_TIMEOUT = 15
 # TPEx www endpoints (highlight / st41 / margin sbl) have shown transient
 # unresponsiveness windows; give them a bounded retry policy so a brief
 # hiccup does not blank all OTC fields. TPEx answers in <1s when healthy,
-# so 12s per attempt is already generous. Budget vs the 3-minute cap on
-# total daily-data runtime (normal fetch ~1 minute):
-# - highlight: 3 attempts * 12s + 2s + 5s backoff = 43s worst case.
-# - st41 runs sequentially after highlight fails, so it gets one retry:
-#   2 * 12s + 2s = 26s. Sequential worst case 43 + 26 = 69s.
-# - sbl runs in a thread pool parallel to the TWSE SBL fetches:
-#   43s worst case, overlapping rather than adding.
+# so 10s per attempt is already generous. Budget vs the 3-minute cap on
+# total daily-data runtime (normal fetch ~1 minute). If TPEx www is down
+# outright, the stages stack up sequentially, so every stage is capped:
+# - highlight: 3 attempts * 10s + 2s + 5s backoff = 37s worst case.
+# - st41 (sequential backup after highlight), sbl (thread pool parallel
+#   to the TWSE SBL fetches) and margin (fallback only) get one retry:
+#   2 * 10s + 2s = 22s worst case each.
+# All-TPEx-down worst case: 37 + 22 + 22 = 81s of TPEx timeouts on top of
+# the non-TPEx fetch, keeping the total comfortably under 3 minutes.
 # After the bounded attempts, fields stay honest unavailable.
-TPEX_WWW_TIMEOUT = 12
-TPEX_WWW_RETRIES = 2  # retries after the first attempt (3 attempts total)
-TPEX_ST41_RETRIES = 1  # sequential backup: reduced budget, see above
+TPEX_WWW_TIMEOUT = 10
+TPEX_WWW_RETRIES = 2  # highlight: retries after first attempt (3 total)
+TPEX_BACKUP_RETRIES = 1  # st41 / sbl / margin: reduced budget, see above
 RETRY_BACKOFF_SECONDS = (2, 5)
 
 def _num(v):
@@ -492,7 +494,7 @@ def tpex_turnover_st41(roc: str) -> dict:
         "https://www.tpex.org.tw/web/stock/aftertrading/daily_trading_index/"
         f"st41_result.php?l=zh-tw&d={month}&s=0,asc,0&o=json"
     )
-    payload = _get_json(url, timeout=TPEX_WWW_TIMEOUT, retries=TPEX_ST41_RETRIES)
+    payload = _get_json(url, timeout=TPEX_WWW_TIMEOUT, retries=TPEX_BACKUP_RETRIES)
     table = _tpex_first_table(payload)
     fields = table.get("fields") if table else None
     rows = table.get("data") if table else None
@@ -522,7 +524,7 @@ def tpex_turnover_st41(roc: str) -> dict:
 
 def tpex_margin(roc: str) -> dict:
     out = {"bal": None, "chg": None, "sbal": None, "schg": None, "date_ok": False}
-    j = _get_json(f"{TPEX_API}/tpex_mainboard_margin_balance", timeout=TPEX_WWW_TIMEOUT, retries=TPEX_WWW_RETRIES)
+    j = _get_json(f"{TPEX_API}/tpex_mainboard_margin_balance", timeout=TPEX_WWW_TIMEOUT, retries=TPEX_BACKUP_RETRIES)
     if not isinstance(j, list):
         return out
     fields = ("MarginPurchaseBalance", "MarginPurchase", "MarginSales",
@@ -549,7 +551,7 @@ def tpex_sbl(roc: str, timeout: int = TPEX_WWW_TIMEOUT) -> dict:
         return out
     date_iso = f"{date8[:4]}/{date8[4:6]}/{date8[6:8]}"
     url = f"https://www.tpex.org.tw/www/zh-tw/margin/sbl?response=json&date={date_iso}"
-    j = _get_json(url, timeout=timeout, retries=TPEX_WWW_RETRIES)
+    j = _get_json(url, timeout=timeout, retries=TPEX_BACKUP_RETRIES)
     if not isinstance(j, dict):
         print(f"[WARN] TPEX margin_sbl invalid response type: {type(j).__name__}")
         return out
