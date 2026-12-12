@@ -6,8 +6,8 @@
   inst {foreign, trust, dealer, total} 單位億元
   margin {fin_yi, fin_chg_yi, s_bal, s_chg, ratio} 上市+上櫃合計；融資億元、融券張、維持率%
     (HiStock 金額口徑為主；失敗則官方逐股張數備援 → 融資改 unavailable)
-  sbl {bal, sale_bal, sale_chg}；借券餘額 TWT72U，借券賣出餘額 TWT93U（上市）+ TPEx S47（上櫃）
-  turnover {listed, otc, total} 單位億元
+  sbl {bal, sale_bal, sale_chg}；借券餘額 TWT72U，借券賣出餘額 TWT93U（上市）+ TPEx S47（上櫃，OpenAPI tpex_margin_sbl 備援）
+  turnover {listed, otc, total} 單位億元 (上櫃 highlight www 主、OpenAPI 備援、st41 精確日期備援)
   unavailable[] / notes[] / sources{}
 """
 from __future__ import annotations
@@ -102,6 +102,27 @@ def _optional_float(value):
         return float(str(value).replace(",", ""))
     except (TypeError, ValueError):
         return None
+
+
+_OTC_BREADTH_FIELDS = {
+    "up": "PriceRiseCompanyNumbers",
+    "down": "PriceDeclineCompanyNumbers",
+    "flat": "PriceFlatCompanyNumbers",
+    "limit_up": "LimitUpCompanyNumbers",
+    "limit_down": "LimitDownCompanyNumbers",
+}
+
+
+def _otc_highlight_values(row: dict) -> tuple[dict, float | None]:
+    """Breadth + turnover （億元） from a TPEx highlight row.
+
+    www highlight_result.php and OpenAPI tpex_mainborad_highlight rows
+    share this shape; DailyTradingValue is 百萬元 in both.
+    """
+    breadth = {key: _optional_float(row.get(field))
+               for key, field in _OTC_BREADTH_FIELDS.items()}
+    value = _optional_float(row.get("DailyTradingValue"))
+    return breadth, (value / 100 if value is not None else None)
 
 
 def _margin_market_totals(listed: dict | None, otc: dict | None) -> tuple[dict, dict]:
@@ -339,28 +360,61 @@ def build(t0: str) -> dict:
     otc_turnover_source = None
     hl = spot_raw.tpex_highlight(roc)
     if hl["row"] is not None and hl["date_ok"]:
-        row = hl["row"]
-        ob = {"up": _optional_float(row.get("PriceRiseCompanyNumbers")),
-              "down": _optional_float(row.get("PriceDeclineCompanyNumbers")),
-              "flat": _optional_float(row.get("PriceFlatCompanyNumbers")),
-              "limit_up": _optional_float(row.get("LimitUpCompanyNumbers")),
-              "limit_down": _optional_float(row.get("LimitDownCompanyNumbers"))}
+        ob, otc_turnover_yi = _otc_highlight_values(hl["row"])
         otc_breadth_source = "TPEx 歷史市場現況 highlight_result.php"
-        otc_turnover_value = _optional_float(row.get("DailyTradingValue"))
-        if otc_turnover_value is not None:
-            otc_turnover_yi = otc_turnover_value / 100  # 百萬元→億元
+        if otc_turnover_yi is not None:
             otc_turnover_source = "TPEx 歷史市場現況 highlight_result.php"
     else:
         notes.append(f"上櫃 highlight 日期不符或缺值 (回傳 {(hl['row'] or {}).get('Date')}, T0={roc})")
 
-    # 成交金額獨立備援：即使市場現況端點失敗，也從 TPEx 日成交量值月資料取指定日期。
-    if otc_turnover_yi is None:
-        st41 = spot_raw.tpex_turnover_st41(roc)
-        if st41.get("date_ok") and st41.get("value") is not None:
-            otc_turnover_yi = st41["value"] / 100000  # 仟元→億元
-            otc_turnover_source = "TPEx 日成交量值 st41_result.php"
+    # OpenAPI 備援：www highlight 未取得時改走 TPEx OpenAPI 不同路徑
+    # (2026-12-12 www 全掛時 OpenAPI 正常)。OpenAPI 僅最新交易日，
+    # spot_raw 已嚴格驗 Date==T0；日期不符 (歷史重跑) 才輪到 st41
+    # 精確日期備援，OpenAPI 連線失敗則視為 TPEx 整體異常、跳過 st41
+    # 以保留 3 分鐘時間預算。
+    openapi_status = None
+    if any(ob[k] is None for k in _OTC_BREADTH_FIELDS) or otc_turnover_yi is None:
+        oa = spot_raw.tpex_highlight_openapi(roc)
+        openapi_status = oa["status"]
+        if oa["status"] == "ok":
+            oa_breadth, oa_turnover_yi = _otc_highlight_values(oa["row"])
+            filled = []
+            for k in _OTC_BREADTH_FIELDS:
+                if ob[k] is None and oa_breadth[k] is not None:
+                    ob[k] = oa_breadth[k]
+                    filled.append(k)
+            if filled:
+                openapi_label = "TPEx OpenAPI tpex_mainborad_highlight"
+                otc_breadth_source = (
+                    f"{otc_breadth_source} + {openapi_label}"
+                    if otc_breadth_source else openapi_label
+                )
+            if otc_turnover_yi is None and oa_turnover_yi is not None:
+                otc_turnover_yi = oa_turnover_yi
+                otc_turnover_source = "TPEx OpenAPI tpex_mainborad_highlight"
+                filled.append("turnover")
+            if filled:
+                notes.append(
+                    "上櫃欄位由 TPEx OpenAPI tpex_mainborad_highlight "
+                    f"備援補齊：{', '.join(filled)}"
+                )
+        elif oa["status"] == "date_mismatch":
+            notes.append(f"上櫃 OpenAPI 備援最新交易日非 T0 (T0={roc})；拒絕採用非 T0 資料")
         else:
-            notes.append(f"上櫃成交金額歷史備援缺值或日期不符 (T0={roc})")
+            notes.append("上櫃 OpenAPI 備援未取得 (連線/格式失敗)")
+
+    # 成交金額精確日期備援：僅在 OpenAPI 日期不符 (歷史重跑) 時才跑 st41；
+    # OpenAPI 連線失敗代表 TPEx 整體異常，再燒 www 預算意義不大。
+    if otc_turnover_yi is None:
+        if openapi_status == "date_mismatch":
+            st41 = spot_raw.tpex_turnover_st41(roc)
+            if st41.get("date_ok") and st41.get("value") is not None:
+                otc_turnover_yi = st41["value"] / 100000  # 仟元→億元
+                otc_turnover_source = "TPEx 日成交量值 st41_result.php"
+            else:
+                notes.append(f"上櫃成交金額歷史備援缺值或日期不符 (T0={roc})")
+        elif openapi_status == "failed":
+            notes.append("上櫃成交金額 st41 備援因 TPEx OpenAPI 連線失敗而跳過 (TPEx 整體異常，保留時間預算)")
 
     if otc_breadth_source:
         sources["otc_breadth"] = otc_breadth_source
@@ -441,6 +495,21 @@ def build(t0: str) -> dict:
         tw72 = f_tw72.result()
         tw93 = f_tw93.result()
         tp_sbl = f_tpex.result()
+    # 上櫃借券 OpenAPI 備援：S47 (www) 未取得時改走 tpex_margin_sbl
+    # 不同路徑；嚴格驗 Date==T0，日期不符/連線失敗維持 partial 誠實標示。
+    tp_sbl_source = "TPEx S47（上櫃）"
+    tp_sbl_scope_label = "TPEX S47（上櫃）"
+    if tp_sbl["sale_bal"] is None or tp_sbl["sale_chg"] is None:
+        oa_sbl = spot_raw.tpex_sbl_openapi(roc)
+        if oa_sbl["date_ok"]:
+            tp_sbl = oa_sbl
+            tp_sbl_source = "TPEx OpenAPI tpex_margin_sbl（上櫃）"
+            tp_sbl_scope_label = tp_sbl_source
+            notes.append("上櫃借券賣出由 TPEx OpenAPI tpex_margin_sbl 備援補齊 (S47 未取得)")
+        elif oa_sbl["status"] == "date_mismatch":
+            notes.append(f"上櫃借券 OpenAPI 備援最新交易日非 T0 (T0={roc})；拒絕採用非 T0 資料")
+        else:
+            notes.append("上櫃借券 OpenAPI 備援未取得 (連線/格式失敗)")
     sbl_bal = _shares_to_lots(tw72["bal"])
     _tw_sale = _shares_to_lots(tw93["sale_bal"])
     _tp_sale = _shares_to_lots(tp_sbl["sale_bal"])
@@ -460,13 +529,13 @@ def build(t0: str) -> dict:
         return " + ".join(available) if available else "unavailable"
     sources["sbl_bal"] = "TWSE TWT72U（SLBNLB；上市+上櫃）" if sbl_bal is not None else "unavailable"
     sources["sbl_sale_bal_listed"] = "TWSE TWT93U（上市）" if _tw_sale is not None else "unavailable"
-    sources["sbl_sale_bal_otc"] = "TPEx S47（上櫃）" if _tp_sale is not None else "unavailable"
+    sources["sbl_sale_bal_otc"] = tp_sbl_source if _tp_sale is not None else "unavailable"
     sources["sbl_sale_chg_listed"] = "TWSE TWT93U（上市）" if _tw_schg is not None else "unavailable"
-    sources["sbl_sale_chg_otc"] = "TPEx S47（上櫃）" if _tp_schg is not None else "unavailable"
+    sources["sbl_sale_chg_otc"] = tp_sbl_source if _tp_schg is not None else "unavailable"
     sources["sbl_sale_bal"] = _sbl_scope(
-        ("TWSE TWT93U（上市）", _tw_sale), ("TPEX S47（上櫃）", _tp_sale))
+        ("TWSE TWT93U（上市）", _tw_sale), (tp_sbl_scope_label, _tp_sale))
     sources["sbl_sale_chg"] = _sbl_scope(
-        ("TWSE TWT93U（上市）", _tw_schg), ("TPEX S47（上櫃）", _tp_schg))
+        ("TWSE TWT93U（上市）", _tw_schg), (tp_sbl_scope_label, _tp_schg))
     if sbl_bal is None:
         unavailable.append("sbl.bal")
         notes.append("借券餘額未取得：TWSE TWT72U（SLBNLB）資料日期或欄位驗證失敗")

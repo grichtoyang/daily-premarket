@@ -201,9 +201,11 @@ class TPExWwwRetryTests(unittest.TestCase):
         self._assert_backup_policy(get, sleep)
 
     def test_retry_budget_fits_three_minute_runtime_cap(self):
-        # highlight and st41 run sequentially; sbl overlaps in a thread pool.
+        # Sequential TPEx stages: www highlight -> OpenAPI highlight ->
+        # st41 (only when OpenAPI answered with a wrong date); SBL pool
+        # overlaps, then OpenAPI sbl stacks after it if S47 is missing.
         # Normal fetch is roughly a minute, so the sequential TPEx worst
-        # case must stay well under the remaining ~2 minutes.
+        # case must stay under the remaining ~2 minutes.
         backoff = spot_raw.RETRY_BACKOFF_SECONDS
         highlight_worst = (spot_raw.TPEX_WWW_RETRIES + 1) * spot_raw.TPEX_WWW_TIMEOUT \
             + sum(backoff[:spot_raw.TPEX_WWW_RETRIES])
@@ -211,8 +213,18 @@ class TPExWwwRetryTests(unittest.TestCase):
             + sum(backoff[:spot_raw.TPEX_BACKUP_RETRIES])
         self.assertEqual(highlight_worst, 37)
         self.assertEqual(backup_worst, 22)
-        # highlight + st41 + sbl stages stack sequentially if TPEx is down.
-        self.assertLessEqual(highlight_worst + 2 * backup_worst, 85)
+        # Pure-outage path: OpenAPI fetch fails, st41 is skipped.
+        # www highlight + OpenAPI highlight + OpenAPI sbl.
+        outage_worst = highlight_worst + 2 * backup_worst
+        self.assertEqual(outage_worst, 81)
+        # Date-mismatch path (historical re-run): st41 also runs.
+        # www highlight + OpenAPI highlight + st41 + OpenAPI sbl.
+        mismatch_worst = highlight_worst + 3 * backup_worst
+        self.assertEqual(mismatch_worst, 103)
+        # On top of the ~1-minute normal fetch, both paths stay under
+        # the 3-minute total runtime cap.
+        self.assertLess(60 + outage_worst, 180)
+        self.assertLess(60 + mismatch_worst, 180)
 
     def test_persistent_failure_stays_unavailable_after_bounded_attempts(self):
         cases = [

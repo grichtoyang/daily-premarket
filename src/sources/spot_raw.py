@@ -32,8 +32,20 @@ BREADTH_SOURCE_TIMEOUT = 15
 # - st41 (sequential backup after highlight), sbl (thread pool parallel
 #   to the TWSE SBL fetches) and margin (fallback only) get one retry:
 #   2 * 10s + 2s = 22s worst case each.
-# All-TPEx-down worst case: 37 + 22 + 22 = 81s of TPEx timeouts on top of
-# the non-TPEx fetch, keeping the total comfortably under 3 minutes.
+# TPEx OpenAPI (tpex_mainborad_highlight / tpex_margin_sbl) is a second,
+# independent-enough path: on 2026-12-12 it answered while every www
+# endpoint timed out. It is latest-trading-day only, so callers must
+# strictly verify Date == T0 and reject mismatches (historical re-runs).
+# OpenAPI stages get the backup budget (22s worst each) and stack as:
+# - breadth/turnover: www highlight 37s -> OpenAPI highlight 22s ->
+#   st41 22s ONLY when OpenAPI answered with a wrong date (historical
+#   re-run); if OpenAPI fetch itself fails, st41 is skipped because a
+#   TPEx-wide outage makes another www attempt a poor budget spend.
+# - SBL: pool stage (parallel) -> OpenAPI sbl 22s only if S47 missing.
+# Worst sequential TPEx timeout stacking: 37 + 22 + 22 (breadth chain,
+# date-mismatch path) + 22 (OpenAPI sbl) = 103s; the pure-outage path
+# (OpenAPI fetch fails, st41 skipped) is 37 + 22 + 22 = 81s. On top of
+# the ~1-minute normal fetch both stay under the 3-minute cap.
 # After the bounded attempts, fields stay honest unavailable.
 TPEX_WWW_TIMEOUT = 10
 TPEX_WWW_RETRIES = 2  # highlight: retries after first attempt (3 total)
@@ -481,6 +493,65 @@ def tpex_highlight(roc: str) -> dict:
     return {"row": row, "date_ok": True}
 
 
+# OpenAPI highlight row keys are identical to the www highlight mapping
+# targets, so both sources feed spot.py through the same row shape.
+_TPEX_HIGHLIGHT_FIELDS = (
+    "PriceRiseCompanyNumbers",
+    "PriceDeclineCompanyNumbers",
+    "PriceFlatCompanyNumbers",
+    "LimitUpCompanyNumbers",
+    "LimitDownCompanyNumbers",
+    "DailyTradingValue",
+)
+
+
+def tpex_highlight_openapi(roc: str) -> dict:
+    """TPEx OpenAPI 上櫃市場現況備援 (tpex_mainborad_highlight; 官方拼字即 mainborad)。
+
+    OpenAPI 只回最新交易日單列、忽略日期參數，因此嚴格驗證 Date == roc：
+    歷史重跑時日期不符必須拒絕，絕不以非 T0 資料充數。
+    回傳 {"row", "date_ok", "status"}，row 形狀與 tpex_highlight 相同
+    (Date 為西元 YYYYMMDD，DailyTradingValue 單位佰萬元)。status:
+    - "ok": row 已接受
+    - "date_mismatch": 端點有回應但最新交易日非 roc；呼叫端可再試
+      精確日期備援 (st41)
+    - "failed": 無可用回應 (逾時/HTTP/格式)；呼叫端不應再燒 TPEx 預算
+    """
+    out = {"row": None, "date_ok": False, "status": "failed"}
+    if len(roc) != 7 or not roc.isdigit():
+        print(f"[WARN] TPEx OpenAPI highlight invalid ROC date: {roc}")
+        return out
+
+    payload = _get_json(
+        f"{TPEX_API}/tpex_mainborad_highlight",
+        timeout=TPEX_WWW_TIMEOUT, retries=TPEX_BACKUP_RETRIES,
+    )
+    if not isinstance(payload, list) or not payload or not isinstance(payload[0], dict):
+        print(f"[WARN] TPEx OpenAPI highlight invalid payload type: {type(payload).__name__}")
+        return out
+    source_row = payload[0]
+    actual_roc = str(source_row.get("Date", "")).strip()
+    if len(actual_roc) != 7 or not actual_roc.isdigit():
+        print(f"[WARN] TPEx OpenAPI highlight malformed Date: {source_row.get('Date')!r}")
+        return out
+    if actual_roc != roc:
+        print(
+            f"[WARN] TPEx OpenAPI highlight date mismatch: "
+            f"requested_roc={roc}, actual_roc={actual_roc} (latest-day only endpoint)"
+        )
+        return {"row": None, "date_ok": False, "status": "date_mismatch"}
+
+    row = {"Date": f"{int(roc[:3]) + 1911}{roc[3:]}"}
+    for field in _TPEX_HIGHLIGHT_FIELDS:
+        row[field] = source_row.get(field)
+    missing = [field for field in _TPEX_HIGHLIGHT_FIELDS if _num(row.get(field)) is None]
+    if missing:
+        print(f"[WARN] TPEx OpenAPI highlight fields missing/invalid: {missing}")
+        return out
+    print(f"[INFO] TPEx OpenAPI highlight accepted date={roc}")
+    return {"row": row, "date_ok": True, "status": "ok"}
+
+
 def tpex_turnover_st41(roc: str) -> dict:
     """Parse TPEx monthly st41 tables and find the exact date; source amount is thousand NTD."""
     out = {"value": None, "date_ok": False}
@@ -603,3 +674,67 @@ def tpex_sbl(roc: str, timeout: int = TPEX_WWW_TIMEOUT) -> dict:
         return out
     print(f"[INFO] TPEX margin_sbl parsed rows={parsed}/{len(data)} date={date8}")
     return {"bal": None, "sale_bal": total_bal, "sale_chg": total_bal - total_prev, "date_ok": True, "publication": _sbl_publication_metadata(roc, "22:30", data_available=True)}
+
+
+def tpex_sbl_openapi(roc: str) -> dict:
+    """TPEx OpenAPI tpex_margin_sbl 上櫃借券賣出備援 (最新交易日逐股列)。
+
+    回傳形狀與 tpex_sbl 相同，另加 "status" ("ok" / "date_mismatch" /
+    "failed"，語意同 tpex_highlight_openapi)。OpenAPI 只回最新交易日，
+    嚴格驗證每列 Date == roc；逐股恆等式 前日+賣出-還券+調整=當日餘額
+    與完整性規則同 S47：任一股票列畸形或恆等式不符即拒絕整個加總。
+    單位：股數 (API 原值)。
+    """
+    out = {"bal": None, "sale_bal": None, "sale_chg": None, "date_ok": False,
+           "status": "failed", "publication": _sbl_publication_metadata(roc, "22:30")}
+    if len(roc) != 7 or not roc.isdigit():
+        print(f"[WARN] TPEX OpenAPI margin_sbl invalid ROC date: {roc!r}")
+        return out
+
+    payload = _get_json(
+        f"{TPEX_API}/tpex_margin_sbl",
+        timeout=TPEX_WWW_TIMEOUT, retries=TPEX_BACKUP_RETRIES,
+    )
+    if not isinstance(payload, list) or not payload:
+        print(f"[WARN] TPEX OpenAPI margin_sbl invalid payload type: {type(payload).__name__}")
+        return out
+
+    dates = [str(row.get("Date", "")).strip() if isinstance(row, dict) else ""
+             for row in payload]
+    if any(len(d) != 7 or not d.isdigit() for d in dates):
+        print("[WARN] TPEX OpenAPI margin_sbl malformed row Date values")
+        return out
+    if any(d != roc for d in dates):
+        print(
+            f"[WARN] TPEX OpenAPI margin_sbl date mismatch: "
+            f"requested_roc={roc}, actual_roc={sorted(set(dates))} (latest-day only endpoint)"
+        )
+        return {**out, "status": "date_mismatch"}
+
+    import re
+    total_prev = total_bal = 0.0
+    parsed = invalid = 0
+    for row in payload:
+        code = str(row.get("SecuritiesCompanyCode") or "").strip().upper()
+        if not re.fullmatch(r"[0-9A-Z]{4,6}", code):
+            # Summary/non-stock rows are excluded, same rule as S47.
+            continue
+        prev = _num(row.get("SecuritiesBorrowingBalancePreviousDay"))
+        sold = _num(row.get("SecuritiesBorrowingSale"))
+        returned = _num(row.get("SecuritiesBorrowingReturn"))
+        adjusted = _num(row.get("SecuritiesBorrowingAdjustment"))
+        bal = _num(row.get("SecuritiesBorrowingBalanceOfTheMarketDay"))
+        if prev is None or sold is None or returned is None or adjusted is None or bal is None \
+                or abs((prev + sold - returned + adjusted) - bal) > 1e-6:
+            invalid += 1
+            continue
+        total_prev += prev
+        total_bal += bal
+        parsed += 1
+    if not parsed or invalid:
+        print(f"[WARN] TPEX OpenAPI margin_sbl rejected incomplete stock rows: date={roc} parsed={parsed} total={len(payload)} invalid={invalid}")
+        return out
+    print(f"[INFO] TPEX OpenAPI margin_sbl parsed rows={parsed}/{len(payload)} date={roc}")
+    return {"bal": None, "sale_bal": total_bal, "sale_chg": total_bal - total_prev,
+            "date_ok": True, "status": "ok",
+            "publication": _sbl_publication_metadata(roc, "22:30", data_available=True)}
