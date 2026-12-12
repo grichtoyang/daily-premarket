@@ -7,7 +7,7 @@ V9 Pro Builder - 17因子 + VIX動態 + RSI/MACD + SQLite真DB + 42個可見區�
 Skill: daily-premarket-analysis-v9-pro (參考 v8 pro skill 2026-10-28)
 - 17因子：基礎15因子 + RSI 3% + MACD 3% = 17F，VIX動態，基差過大假多 7%->2%
 - 方案C：Yahoo ^TWII 3個月 → FinMind 4個月 → SQLite DB 3層備援（歷史深度需≥26日供MACD)，全失敗 weight 0% 15因子運算
-- SQLite真DB：v9_pro_history + factor_performance，真勝率10天回測，歷史相似度
+- SQLite真DB：v9_pro_history，真勝率10天回測，歷史相似度
 - 42個可見區塊全動態 + 20模板輪替 + 權重回測，20句型 day_hash%20避免重複
 - 6頁結構：總覽/現貨/重要市場/期貨/選擇權/綜合分析，按 DATA_REPORT 四大類對位
 - 每區塊 圖表 + 分析→判斷→操作，機構級 Donut/Lollipop/Gauge/SparklineTable/Candlestick/Butterfly/Mountain/Depth/Ladder/Heatmap/Gauge (Bias半圓儀表仿附圖)
@@ -322,16 +322,10 @@ def init_db(db_path="dashboards/v9_pro_history.db"):
         pathlib.Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         conn=sqlite3.connect(db_path)
         _ensure_history_table(conn,'v9_pro_history')
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS factor_performance (
-                factor TEXT PRIMARY KEY,
-                wins INTEGER DEFAULT 0,
-                total INTEGER DEFAULT 0,
-                win_rate REAL DEFAULT 0.5,
-                weight REAL DEFAULT 0,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
+        # factor_performance was dead schema (created, never written; the
+        # optimizer computes live from v9_pro_history). Drop it from DBs
+        # created before 2026-12-12 so the file matches the live schema.
+        conn.execute("DROP TABLE IF EXISTS factor_performance")
         conn.commit()
         return conn
     except (sqlite3.Error, OSError) as e:
@@ -452,9 +446,121 @@ def calculate_historical_correlation(db_path="dashboards/v9_pro_history.db", min
             conn.close()
 
 
+# ===== TWSE trading-calendar gate for history labels / ingestion =====
+# next_day_pct must mean "return to the NEXT TRADING DAY's close". Before
+# 2026-12-12 it meant "return to the next available report's close", so
+# labels spanning report gaps covered 2/5/8 sessions (2026-11-30 was
+# labeled -5.45% over 8 sessions; the true next day was +1.02%) and the
+# similarity / win-rate consumers ate those wrong labels. Labeling is now
+# adjacency-gated against the src/t0.py TWSE calendar, and seeding skips
+# reports dated on confirmed non-trading days.
+#
+# Calendar-unavailable behavior follows the user's governing rule (honest
+# missing over wrong data): labeling is skipped (rows stay NULL) rather
+# than writing a possibly-wrong label; ingestion proceeds as before (do
+# not silently drop data on an unknown calendar). load_closed failures are
+# memoized per process: src.t0 does not cache failures, and re-trying two
+# dead endpoints for every seeded row would stall the build. The timeout
+# is short because this gate is advisory — a slow calendar means skipped
+# labels, never a blocked dashboard.
+_CALENDAR_TIMEOUT_SECONDS = 5
+_calendar_closed_cache = {}  # year -> set[str] | None (None = unavailable)
+# Test/self-test hook: {year: set[str] | None}; a year absent from the dict
+# is treated as calendar-unavailable. None (default) = live calendar.
+_CALENDAR_CLOSED_OVERRIDE = None
+
+def _trading_calendar_closed(year):
+    """Closed-day ISO set for `year`, or None when the calendar is unavailable."""
+    if _CALENDAR_CLOSED_OVERRIDE is not None:
+        return _CALENDAR_CLOSED_OVERRIDE.get(year)
+    if year in _calendar_closed_cache:
+        return _calendar_closed_cache[year]
+    closed = None
+    try:
+        _repo_root = str(pathlib.Path(__file__).resolve().parent.parent)
+        if _repo_root not in sys.path:
+            sys.path.insert(0, _repo_root)
+        from src import t0 as _t0
+        result = _t0.load_closed(year, timeout=_CALENDAR_TIMEOUT_SECONDS)
+        # load_closed returns an empty set on total failure and records the
+        # reason in _LAST_CAL_ERROR; the empty set alone must never be read
+        # as "no holidays this year".
+        if _t0._LAST_CAL_ERROR:
+            print(f"[V9-17F] trading calendar {year} unavailable: {_t0._LAST_CAL_ERROR}")
+        else:
+            closed = set(result)
+    except Exception as e:
+        print(f"[V9-17F] trading calendar {year} unavailable: {type(e).__name__}: {e}")
+    _calendar_closed_cache[year] = closed
+    return closed
+
+def _is_trading_day_iso(iso):
+    """True/False for a confirmed trading/non-trading day; None if unknown."""
+    day = datetime.strptime(iso, '%Y-%m-%d').date()
+    if day.weekday() >= 5:
+        return False
+    closed = _trading_calendar_closed(day.year)
+    if closed is None:
+        return None
+    return iso not in closed
+
+def _prev_trading_day_iso(iso):
+    """ISO date of the trading day before `iso`; None if calendar unknown."""
+    cursor = datetime.strptime(iso, '%Y-%m-%d').date()
+    for _ in range(31):  # longest TWSE closure (Lunar New Year) is ~11 days
+        cursor -= timedelta(days=1)
+        status = _is_trading_day_iso(cursor.isoformat())
+        if status is None:
+            return None
+        if status:
+            return cursor.isoformat()
+    return None
+
+def _session_gap(row_iso, label_iso):
+    """Trading sessions from row_iso (exclusive) to label_iso (inclusive).
+
+    1 means adjacent. None when the calendar cannot answer.
+    """
+    cursor = datetime.strptime(row_iso, '%Y-%m-%d').date()
+    end = datetime.strptime(label_iso, '%Y-%m-%d').date()
+    gap = 0
+    while cursor < end:
+        cursor += timedelta(days=1)
+        status = _is_trading_day_iso(cursor.isoformat())
+        if status is None:
+            return None
+        if status:
+            gap += 1
+        if gap > 366:
+            return None
+    return gap
+
+def _next_day_label_gate(row_iso, label_iso):
+    """(allowed, reason): may label_iso's close label row_iso's next_day_pct?
+
+    Allowed only when label_iso is the next TWSE trading day after row_iso
+    (prev_trading_day(label_iso) == row_iso). Calendar unavailable -> not
+    allowed: an honest NULL beats a possibly-wrong label.
+    """
+    prev = _prev_trading_day_iso(label_iso)
+    if prev is None:
+        return False, "trading calendar unavailable"
+    if prev == row_iso:
+        return True, ""
+    gap = _session_gap(row_iso, label_iso)
+    gap_text = f"{gap} sessions" if gap is not None else "unknown session gap"
+    return False, f"not adjacent trading days ({gap_text})"
+
 def save_today_to_db(bias, signals, tech, t0_date, db_path="dashboards/v9_pro_history.db"):
     try:
         date_str=_normalize_t0_date(t0_date)
+        # Non-trading-day guard: a report dated on a confirmed TWSE closure
+        # (e.g. a duplicate of the prior day) must not become a history row.
+        # Calendar unknown (None) proceeds as before; seeding/main log that
+        # case, so stay silent here to avoid per-row warning spam.
+        if _is_trading_day_iso(date_str) is False:
+            print(f"[V9-17F] DB save skipped: {date_str} is not a TWSE trading day")
+            return False
         conn=init_db(db_path)
         if not conn: return False
         # T0 report date is authoritative; do not use runner's wall-clock date.
@@ -491,7 +597,13 @@ def save_today_to_db(bias, signals, tech, t0_date, db_path="dashboards/v9_pro_hi
         return False
 
 def update_next_day_pct(t0_date, t0_spot_close, db_path="dashboards/v9_pro_history.db"):
-    """Use the current T0 report close to label the latest earlier trading row."""
+    """Label the latest earlier row with T0's close, adjacency-gated.
+
+    Writes next_day_pct only when T0 is the next TWSE trading day after
+    that row; across a report gap (or with the calendar unavailable) the
+    row stays NULL instead of receiving a multi-session return mislabeled
+    as next-day.
+    """
     try:
         t0_iso=_normalize_t0_date(t0_date)
         current_close=float(t0_spot_close)
@@ -512,6 +624,10 @@ def update_next_day_pct(t0_date, t0_spot_close, db_path="dashboards/v9_pro_histo
         table='v9_pro_history'
         if already_labeled is not None:
             print(f"[V9-17F] update_next_day skipped: latest prior row {previous_date} is already labeled")
+            conn.close(); return False
+        allowed,reason=_next_day_label_gate(previous_date,t0_iso)
+        if not allowed:
+            print(f"[V9-17F] update_next_day skipped: {previous_date} -> {t0_iso} {reason}; label stays NULL")
             conn.close(); return False
         next_pct=(current_close-float(previous_close))/float(previous_close)*100
         conn.execute(f"UPDATE {table} SET next_day_pct=? WHERE date=?", (next_pct,previous_date))
@@ -2198,6 +2314,13 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
 def run_17f_self_tests():
     """Fast offline tests; no network calls, report files, or SQLite writes."""
     import traceback
+    # Pin the trading calendar offline: history label/ingestion gates must
+    # not fetch the TWSE calendar during self-test. 2026-10-26 (Mon) and
+    # 2026-12-25 (Fri) are TWSE closures; fixture dates below are trading
+    # days adjacent to each other under this calendar.
+    global _CALENDAR_CLOSED_OVERRIDE
+    _saved_calendar_override=_CALENDAR_CLOSED_OVERRIDE
+    _CALENDAR_CLOSED_OVERRIDE={2026: {"2026-10-26", "2026-12-25"}}
     try:
         clean_warnings=validate_data_report_consistency(
             {'open':100,'high':110,'low':90,'close':105},
@@ -2392,7 +2515,7 @@ def run_17f_self_tests():
             v9_conn.close()
             required_columns={'date','bias','spot_close','spot_pct','foreign_spot','next_day_pct','factor_wins','created_at'}
             assert 'v9_pro_history' in table_names
-            assert 'factor_performance' in table_names
+            assert 'factor_performance' not in table_names
             assert 'v8_pro_history' not in table_names
             assert required_columns <= v9_columns
         with tempfile.TemporaryDirectory() as tmp:
@@ -2561,21 +2684,22 @@ def run_17f_self_tests():
         down_analyzer = V9Analyzer(_copy.deepcopy(down_parsed), _tech3)
         down_analyzer.calculate_bias()
         assert next(f for f in down_analyzer.factor_details if f['key'] == 'yield')['score'] == 0.5
-        # Step 2 Fix C: seeding must label next-day returns from consecutive
-        # report closes, so historical similarity (needs >=3 labeled rows)
-        # is live instead of filled=1.
+        # Step 2 Fix C: seeding must label next-day returns for adjacent
+        # trading-day report pairs, so historical similarity (needs >=3
+        # labeled rows) is live instead of filled=1. Fixture dates are
+        # Tue-Fri trading days (2026-10-26 Mon is a TWSE closure).
         with tempfile.TemporaryDirectory() as tmp:
             label_db = str(pathlib.Path(tmp) / "label-test.db")
             label_conn = init_db(label_db)
             assert label_conn is not None
-            for day, close in (("2026-10-26", 100.0), ("2026-10-27", 102.0),
-                               ("2026-10-28", 101.0), ("2026-10-29", 105.0)):
+            for day, close in (("2026-10-27", 100.0), ("2026-10-28", 102.0),
+                               ("2026-10-29", 101.0), ("2026-10-30", 105.0)):
                 label_conn.execute(
                     "INSERT INTO v9_pro_history (date,spot_close) VALUES (?,?)", (day, close))
             label_conn.commit(); label_conn.close()
             labeled = label_seeded_next_day_returns(
-                {"2026-10-26": 100.0, "2026-10-27": 102.0,
-                 "2026-10-28": 101.0, "2026-10-29": 105.0}, label_db)
+                {"2026-10-27": 100.0, "2026-10-28": 102.0,
+                 "2026-10-29": 101.0, "2026-10-30": 105.0}, label_db)
             assert labeled == 3
             label_conn = sqlite3.connect(label_db)
             label_rows = label_conn.execute(
@@ -2587,7 +2711,9 @@ def run_17f_self_tests():
             assert label_rows[3][1] is None
         # Guard: seeding the real report set (small lookback, tech fetch
         # stubbed for offline determinism) yields filled >= 3, so the
-        # similarity path is live.
+        # similarity path is live. Lookback 6 (2026-11-24..12-10): the
+        # 11-30 -> 12-10 pair spans a report gap and stays NULL under the
+        # adjacency gate; the other four pairs are adjacent.
         with tempfile.TemporaryDirectory() as tmp:
             guard_db = str(pathlib.Path(tmp) / "guard-test.db")
             _orig_fetch = fetch_technical_indicators_with_fallback
@@ -2596,27 +2722,30 @@ def run_17f_self_tests():
                     'rsi': 50.0, 'macd': 0.0, 'macd_hist': 0.0, 'k': 50.0, 'd': 50.0,
                     'closes': [100.0 + i for i in range(25)], 'valid': True}
                 seed_correlation_history_for_dashboard(
-                    '20261210', db_path=guard_db, lookback=4)
+                    '20261210', db_path=guard_db, lookback=6)
             finally:
                 globals()['fetch_technical_indicators_with_fallback'] = _orig_fetch
             guard_status = get_db_status(guard_db)
-            assert guard_status['rows'] == 4 and guard_status['filled'] >= 3, guard_status
+            assert guard_status['rows'] == 6 and guard_status['filled'] == 4, guard_status
         print("[17F SELF-TEST] PASS: full, sparse, empty-data, normalization, optimizer-before-score, T0-sqlite-date, v9-only-schema, invalid-schema-rejection, data-report-consistency, data-ui-05-correlation, yield-label, seeded-next-day-returns")
+        _CALENDAR_CLOSED_OVERRIDE=_saved_calendar_override
         return 0
     except Exception:
         traceback.print_exc()
+        _CALENDAR_CLOSED_OVERRIDE=_saved_calendar_override
         return 1
 
 def label_seeded_next_day_returns(closes_by_date, db_path="dashboards/v9_pro_history.db"):
-    """Label next_day_pct for seeded rows from consecutive report closes.
+    """Label next_day_pct for seeded rows, adjacency-gated.
 
     closes_by_date: {ISO date: spot close} for the reports just seeded.
-    Each row except the latest gets (close[next] - close[row]) / close[row]
-    * 100, where 'next' is the next available report in the set. The latest
-    row has no next report yet and stays NULL until a later build labels it
-    via update_next_day_pct. A gap in the report set means the label spans
-    to the next available report's close — the same definition
-    update_next_day_pct already uses (latest prior row vs current close).
+    A row gets (close[next] - close[row]) / close[row] * 100 only when
+    'next' (the next report in the set) is the next TWSE trading day after
+    the row. Across a report gap the row stays NULL — a multi-session
+    return must not be mislabeled as next-day (the pre-2026-12-12
+    definition). The latest row has no next report yet and stays NULL
+    until a later build labels it via update_next_day_pct, under the same
+    gate. Calendar unavailable -> nothing is labeled.
     Returns the number of rows labeled.
     """
     dates = sorted(closes_by_date)
@@ -2634,6 +2763,10 @@ def label_seeded_next_day_returns(closes_by_date, db_path="dashboards/v9_pro_his
             except (TypeError, ValueError):
                 continue
             if not (math.isfinite(prev_close) and math.isfinite(next_close)) or prev_close <= 0:
+                continue
+            allowed, reason = _next_day_label_gate(current, nxt)
+            if not allowed:
+                print(f"[CORRELATION SEED] next-day label skipped: {current} -> {nxt} {reason}; label stays NULL")
                 continue
             next_pct = (next_close - prev_close) / prev_close * 100
             conn.execute("UPDATE v9_pro_history SET next_day_pct=? WHERE date=?", (next_pct, current))
@@ -2659,7 +2792,25 @@ def seed_correlation_history_for_dashboard(as_of_date, report_dir="data_reports"
         report_date=_t0_iso_date(match.group(1))
         if report_date and report_date<=cutoff:
             selected.append((report_date,path))
-    selected=selected[-max(1,min(60,int(lookback))):]
+    # Non-trading-day ingestion guard: a report dated on a confirmed TWSE
+    # closure (e.g. 2026-10-23, a duplicate of 10/22) must not become a
+    # history row. Filter before the lookback slice so the window counts
+    # trading-day reports. Calendar unknown -> keep the report (never
+    # silently drop data) and warn once.
+    trading_selected=[]
+    unknown_calendar=[]
+    for report_date,path in selected:
+        status=_is_trading_day_iso(report_date)
+        if status is False:
+            print(f"[CORRELATION SEED] skipped non-trading-day report {path.name} ({report_date})")
+        else:
+            if status is None:
+                unknown_calendar.append(report_date)
+            trading_selected.append((report_date,path))
+    if unknown_calendar:
+        print(f"[CORRELATION SEED] WARNING: trading calendar unavailable; "
+              f"kept {len(unknown_calendar)} report(s) without non-trading-day check: {unknown_calendar}")
+    selected=trading_selected[-max(1,min(60,int(lookback))):]
     if not selected:
         raise FileNotFoundError(f"No dated DATA_REPORTs found in {report_dir} up to {cutoff}")
     closes_by_date = {}
@@ -2692,10 +2843,11 @@ def seed_correlation_history_for_dashboard(as_of_date, report_dir="data_reports"
         if not save_today_to_db(bias,analyzer.signals,tech,report_date.replace("-",""),db_path):
             raise RuntimeError(f"Could not seed correlation history from {path}")
         print(f"[CORRELATION SEED] {report_date}: saved/verified")
-    # Seed rows are inserted with next_day_pct NULL; label them from the
-    # consecutive report closes now, or filled stays 1 (only the main build's
-    # update_next_day_pct labels a single latest prior row) and historical
-    # similarity (needs >=3 labeled rows) never activates.
+    # Seed rows are inserted with next_day_pct NULL; label the
+    # trading-day-adjacent pairs now, or filled stays 1 (only the main
+    # build's update_next_day_pct labels a single latest prior row) and
+    # historical similarity (needs >=3 labeled rows) never activates.
+    # Pairs spanning a report gap stay NULL (adjacency gate).
     label_seeded_next_day_returns(closes_by_date, db_path)
     corr=calculate_historical_correlation(db_path,min_samples=30,lookback=lookback,as_of_date=cutoff)
     print(f"[CORRELATION SEED] Dashboard history: {corr['desc']}")
