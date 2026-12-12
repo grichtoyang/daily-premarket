@@ -3,7 +3,7 @@
 - 報告日期：`2026-12-12`
 - T0 交易日期：`2026-12-11`
 - 首次資料產出時間：`2026-12-12 08:33:12`
-- 本次更新開始時間：`2026-12-12 08:33:12`
+- 本次更新開始時間：`2026-12-12 08:54:27`
 - 時區：`Asia/Taipei`
 - 產出盤別：`全日`
 - 產出者：`actions`
@@ -44,15 +44,15 @@
 
 #### 2.2 上櫃公司
 
-**資料來源：** `TPEX`
+**資料來源：** `漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php`
 
 | 項目 | 家數 | 資料來源 |
 |---|---|---|
-| 上漲家數 | unavailable | unavailable |
-| 下跌家數 | unavailable | unavailable |
-| 平盤家數 | unavailable | unavailable |
-| 漲停家數 | unavailable | unavailable |
-| 跌停家數 | unavailable | unavailable |
+| 上漲家數 | 99 | 漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php |
+| 下跌家數 | 725 | 漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php |
+| 平盤家數 | 39 | 漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php |
+| 漲停家數 | 7 | 漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php |
+| 跌停家數 | 63 | 漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php |
 
 ### 3. 三大法人現貨買賣超
 
@@ -87,25 +87,25 @@
 
 | 項目 | 上市 | 上櫃 | 兩者合計 | 單位 |
 |---|---|---|---|---|
-| 借券賣出餘額 | 17,623,088.476 | unavailable | unavailable | 張 |
-| 借券賣出增減 | +45,884.18 | unavailable | unavailable | 張 |
+| 借券賣出餘額 | 17,623,088.476 | 2,000,269.123 | 19,623,357.599 | 張 |
+| 借券賣出增減 | +45,884.18 | -6,114.417 | +39,769.763 | 張 |
 
 - 上市來源：TWSE TWT93U（上市）；增減來源：TWSE TWT93U（上市）
-- 上櫃來源：unavailable；增減來源：unavailable
-- 借券賣出餘額完整性：`partial`
-- 借券賣出增減完整性：`partial`
-- TWSE TWT93U（上市）：資料日期：`20261211`；最後預定更新：`23:30`；來源回報產製時間：`不適用（來源未發布）`；本次查詢時間：`2026-12-12T08:34:03+08:00`；狀態：`available_after_schedule`
-- TPEx S47（上櫃）：資料日期：`20261211`；最後預定更新：`22:30`；來源回報產製時間：`不適用（來源未發布）`；本次查詢時間：`2026-12-12T08:34:01+08:00`；狀態：`unknown`
+- 上櫃來源：TPEx S47（上櫃）；增減來源：TPEx S47（上櫃）
+- 借券賣出餘額完整性：`complete`
+- 借券賣出增減完整性：`complete`
+- TWSE TWT93U（上市）：資料日期：`20261211`；最後預定更新：`23:30`；來源回報產製時間：`不適用（來源未發布）`；本次查詢時間：`2026-12-12T08:54:36+08:00`；狀態：`available_after_schedule`
+- TPEx S47（上櫃）：資料日期：`20261211`；最後預定更新：`22:30`；來源回報產製時間：`不適用（來源未發布）`；本次查詢時間：`2026-12-12T08:54:35+08:00`；狀態：`available_after_schedule`
 
 ### 6. 市場成交結構
 
-**資料來源：** 上市 `twse-proxy market_statistics`、上櫃 `unavailable`
+**資料來源：** 上市 `twse-proxy market_statistics`、上櫃 `漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php`
 
 | 項目 | 成交金額 | 單位 | 資料來源 |
 |---|---|---|---|
 | 上市成交金額 | 6,196.8 | 億元 | twse-proxy market_statistics |
-| 上櫃成交金額 | unavailable | 億元 | unavailable |
-| 上市櫃成交金額合計 | unavailable | 億元 | unavailable |
+| 上櫃成交金額 | 851.6 | 億元 | 漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php |
+| 上市櫃成交金額合計 | 7,048.4 | 億元 | twse-proxy market_statistics／漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php |
 
 ## 二、重要市場
 
@@ -151,9 +151,9 @@
 
 | 項目 | API 資料欄位／識別 | 殖利率（%） | 日變化（百分點） | 資料日期 | 擷取時間（UTC） | 資料來源 |
 |---|---|---|---|---|---|---|
-| 美國 2 年期殖利率 | 2 Yr | 4.74 | -0.04 | 11-DEC-26 | 2026-12-12T00:34:38+00:00 | U.S. Treasury yield.xml（BC_2YEAR 備援） |
+| 美國 2 年期殖利率 | 2 Yr | 4.74 | -0.04 | 11-DEC-26 | 2026-12-12T00:54:43+00:00 | U.S. Treasury yield.xml（BC_2YEAR 備援） |
 | 美國 10 年期殖利率 | 10 Yr | 4.88 | -0.05 | 2026-12-11 | 2026-12-12T00:34:39+00:00 | Yahoo Finance (備援) |
-| 美國 20 年期殖利率 | 20 Yr | 5.30 | -0.05 | 11-DEC-26 | 2026-12-12T00:34:38+00:00 | U.S. Treasury yield.xml（BC_20YEAR 備援） |
+| 美國 20 年期殖利率 | 20 Yr | 5.30 | -0.05 | 11-DEC-26 | 2026-12-12T00:54:43+00:00 | U.S. Treasury yield.xml（BC_20YEAR 備援） |
 | 美國 30 年期殖利率 | 30 Yr | 5.27 | -0.04 | 2026-12-11 | 2026-12-12T00:34:39+00:00 | Yahoo Finance (備援) |
 
 ### 5. 主要匯率
@@ -186,7 +186,7 @@
 |---|---|---|---|---|---|---|---|---|
 | WTI原油期貨 | CL=F | 76.95 | -4.96 | -6.06 | 2026-12-11 | 2026-12-12T00:34:37+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
 | 黃金期貨 | GC=F | 3,753.40 | 7.60 | +0.20 | 2026-12-11 | 2026-12-12T00:34:37+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Bitcoin | BTC-USD | 47,194.01 | 317.38 | +0.68 | 2026-12-12 | 2026-12-12T00:34:37+00:00 | UTC | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Bitcoin | BTC-USD | 47,185.75 | 309.12 | +0.66 | 2026-12-12 | 2026-12-12T00:54:41+00:00 | UTC | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 8. 重大經濟數據、央行事件與重大市場新聞
 
@@ -392,7 +392,7 @@
 |---|---|---|
 | 交易日期 | 2026-12-11 | TAIFEX Proxy |
 | 到期月份／到期日 | 202612F2 | TAIFEX Proxy |
-| 本次報告產製時間 | 2026-12-12 08:33:12 | 本機 |
+| 本次報告產製時間 | 2026-12-12 08:54:27 | 本機 |
 | 日盤／夜盤標記 | 日盤收盤後資料 | TAIFEX Proxy |
 
 ### 2．Call 總成交量、OI、OI 增減
@@ -671,15 +671,16 @@
 ### 18．資料來源、時間、時區與狀態
 
 - 資料來源：TAIFEX 經 Cloudflare Worker Proxy
-- 資料日期：2026-12-11；本次報告產製時間：2026-12-12 08:33:12；時區：`Asia/Taipei`
+- 資料日期：2026-12-11；本次報告產製時間：2026-12-12 08:54:27；時區：`Asia/Taipei`
 - 日盤／夜盤標記：日盤收盤後 + 夜盤盤後
 - Worker KV 快照：日期 `2026-12-11`；collection_status `complete`；coverage.complete `true`
 - Worker KV Bundle：available `top10fut, top10opt, chain, fut_trade_day, fut_trade_night, opt_pos_day, walls`；missing `無`
 - Worker KV 選擇權前十大診斷：source `openapi`；found `True`；date `2026-12-10`；rows `2`；call/put `1/1`
 - Worker KV 前日快照（T-1 2026-12-10）：日期 `2026-12-10`；collection_status `complete`；coverage.complete `true`
 - Worker KV 前日快照：available `top10fut, top10opt, chain, fut_trade_day, fut_trade_night, opt_pos_day, walls`；missing `無`
-- 部分取得欄位 (3)：sbl.sale_bal, sbl.sale_chg, turnover.total
-- 未取得欄位 (6)：otc_breadth.up, otc_breadth.down, otc_breadth.flat, otc_breadth.limit_up, otc_breadth.limit_down, turnover.otc
+- 部分取得欄位 (0)：無
+- 註記：同 T0 穩定：26 格新舊皆有值，沿用前版（不再靜默覆寫）；涉及資料列：二、重要市場／1. 美股指數／S&P 500、二、重要市場／1. 美股指數／Nasdaq Composite、二、重要市場／1. 美股指數／Nasdaq 100、二、重要市場／1. 美股指數／Dow Jones、二、重要市場／1. 美股指數／費城半導體 SOX、二、重要市場／1. 美股指數／VIX、二、重要市場／2. 亞洲主要指數／日經225、二、重要市場／2. 亞洲主要指數／韓國KOSPI、二、重要市場／2. 亞洲主要指數／香港恆生、二、重要市場／2. 亞洲主要指數／上海綜合、二、重要市場／2. 亞洲主要指數／深圳成分、二、重要市場／3. 美股指數期貨／S&P500期貨、二、重要市場／3. 美股指數期貨／Nasdaq100期貨、二、重要市場／3. 美股指數期貨／道瓊期貨、二、重要市場／3. 美股指數期貨／Russell2000期貨、二、重要市場／4. 美國國債殖利率／美國 10 年期殖利率、二、重要市場／4. 美國國債殖利率／美國 30 年期殖利率、二、重要市場／5. 主要匯率／USD/TWD、二、重要市場／5. 主要匯率／DXY美元指數、二、重要市場／5. 主要匯率／USD/JPY、二、重要市場／5. 主要匯率／USD/KRW、二、重要市場／6. 台灣相關ADR／台積電ADR、二、重要市場／6. 台灣相關ADR／聯電ADR、二、重要市場／6. 台灣相關ADR／日月光ADR、二、重要市場／7. 原油黃金Bitcoin／WTI原油期貨、二、重要市場／7. 原油黃金Bitcoin／黃金期貨
+- 未取得欄位 (0)：無
 
 ## 五、資料來源、時間與完整性
 
@@ -688,28 +689,24 @@
 - taiex_ohlc：`FinMind TaiwanStockPrice TAIEX`
 - listed_breadth：`twse-proxy`
 - listed_turnover：`twse-proxy market_statistics`
+- otc_breadth：`TPEx 歷史市場現況 highlight_result.php`
+- otc_turnover：`TPEx 歷史市場現況 highlight_result.php`
+- otc：`漲跌家數：TPEx 歷史市場現況 highlight_result.php；成交金額：TPEx 歷史市場現況 highlight_result.php`
 - institutional：`twse-proxy /institutional`
 - margin：`HiStock 上市+上櫃融資融券 (金額口徑；合計需雙市場欄位完整)`
 - margin_ratio：`TWSE 上市自建估算（當日暫估；資料日期：2026-12-11；估值 1253 檔；3 檔採最近有效收盤價（價格日期 20261202 至 20261211）；Blave 同 T0 交叉驗證 150.4010%；差異 0.028 個百分點；門檻 <1.00 個百分點；PASS）`
 - sbl_bal：`TWSE TWT72U（SLBNLB；上市+上櫃）`
 - sbl_sale_bal_listed：`TWSE TWT93U（上市）`
-- sbl_sale_bal_otc：`unavailable`
+- sbl_sale_bal_otc：`TPEx S47（上櫃）`
 - sbl_sale_chg_listed：`TWSE TWT93U（上市）`
-- sbl_sale_chg_otc：`unavailable`
-- sbl_sale_bal：`TWSE TWT93U（上市）`
-- sbl_sale_chg：`TWSE TWT93U（上市）`
+- sbl_sale_chg_otc：`TPEx S47（上櫃）`
+- sbl_sale_bal：`TWSE TWT93U（上市） + TPEX S47（上櫃）`
+- sbl_sale_chg：`TWSE TWT93U（上市） + TPEX S47（上櫃）`
 - 期貨選擇權：`TAIFEX Proxy`
 - 新聞：台股 Yahoo／國際 Fed＋CNBC＋MarketWatch；台股 Yahoo（不足時財訊快報備援）/ 國際 Fed 公告＋CNBC＋MarketWatch RSS；Fed 無摘要；investing 港股為主已退役；cnyes CSR、wantgoo JS 算繪、中央社/台灣央行路徑待查，未採用
 - 美股/亞股/期貨/匯率/ADR/商品：`Yahoo Finance Chart API`；美債：`Yahoo Finance (備援)`
-- 註記：上櫃 highlight 日期不符或缺值 (回傳 None, T0=1151211)
-- 註記：上櫃成交金額歷史備援缺值或日期不符 (T0=1151211)
 - 註記：上市市場維持率為當日暫估，以 TWSE 自建計算為主；3 檔採最近有效收盤價（價格日期 20261202 至 20261211）。Blave 同 T0 交叉驗證 150.4010%；差異 0.028 個百分點；門檻 <1.00 個百分點；PASS。Blave 不可用不影響 DATA_REPORT 產出。
 - 註記：上市 MI_MARGN 無日期欄，採用最新可得
-- 註記：借券賣出餘額市場覆蓋不完整；來源欄已明確標示實際取得市場
-- 註記：借券賣出增減市場覆蓋不完整；來源欄已明確標示實際取得市場
-- 註記：[partial] 借券賣出餘額僅取得單一市場；不提供不完整的合計數值
-- 註記：[partial] 借券賣出增減僅取得單一市場；不提供不完整的合計數值
-- 註記：[partial] 成交金額合計僅取得單一市場；不提供不完整的合計數值
 - TAIFEX 註記：futures-price-after-hours 回傳資料日期 2026-12-11 與預期夜盤交易日 2026-12-14 不一致，視為非本次夜盤節次，不採用
 - TAIFEX 註記：法人交易量未提供前日變化端點；日盤、夜盤交易量及日夜淨額差仍照常列示
 - TAIFEX 註記：Gamma GEX 實際使用到期月份 202612（到期日 2026-12-16）與 Options Key Levels 主到期月份 202612F2 不同；GEX 數值應以實際使用到期月份為準；當日 Chain/Delta 無共同到期日，依最早未來共同到期日規則選用 202612；Key Levels 主到期月份仍獨立呈現
