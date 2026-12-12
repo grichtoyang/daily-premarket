@@ -795,34 +795,6 @@ def get_all(expected_date: str | None = None) -> dict:
         out["台灣相關ADR"] = _apply_adr_freshness(out["台灣相關ADR"], expected_us_session)
     return out
 
-def ohlc(sym: str) -> dict:
-    """最近一根日K的 open/high/low/close/date。失敗回 ok=False。"""
-    out = {"open": None, "high": None, "low": None, "close": None, "date": None,
-           "exchange_timezone": None, "ok": False}
-    try:
-        r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?interval=1d&range=5d",
-                         headers={**HEADERS, "Accept": "application/json"}, timeout=20)
-        r.raise_for_status()
-        res = (r.json().get("chart", {}).get("result") or [None])[0]
-        if not res:
-            return out
-        ts = res.get("timestamp") or []
-        meta = res.get("meta") or {}
-        exchange_timezone = meta.get("exchangeTimezoneName")
-        q = ((res.get("indicators") or {}).get("quote") or [{}])[0]
-        n = len(ts)
-        for i in range(n - 1, -1, -1):
-            c = (q.get("close") or [None] * n)[i]
-            if c is None:
-                continue
-            out = {"open": (q.get("open") or [None] * n)[i], "high": (q.get("high") or [None] * n)[i],
-                   "low": (q.get("low") or [None] * n)[i], "close": c,
-                   "date": _exchange_date(ts[i], exchange_timezone),
-                   "exchange_timezone": exchange_timezone, "ok": True}
-            break
-    except Exception as e:  # noqa: BLE001
-        print(f"[WARN] yahoo ohlc {sym} failed: {e}")
-    return out
 # ---- 相容舊介面 (分析層/舊報表用) ----
 _LEGACY = {"SP500": "^GSPC", "Nasdaq": "^IXIC", "DOW": "^DJI", "SOX": "^SOX", "VIX": "^VIX",
            "TSM_ADR": "TSM", "US10Y": "^TNX", "DXY": "DX-Y.NYB", "USDTWD": "TWD=X",

@@ -421,15 +421,6 @@ class YahooExchangeTimezoneTests(unittest.TestCase):
         self.assertEqual(result["date"], "2026-11-04")
         self.assertEqual(result["exchange_timezone"], "America/New_York")
 
-    def test_ohlc_uses_exchange_timezone_not_utc_date(self):
-        timestamp = int(datetime(2026, 11, 5, 0, 30, tzinfo=timezone.utc).timestamp())
-        with patch("src.sources.us_market.requests.get",
-                   return_value=_Response(yahoo_payload(timestamp, "America/New_York"))):
-            result = us_market.ohlc("^GSPC")
-        self.assertTrue(result["ok"])
-        self.assertEqual(result["date"], "2026-11-04")
-        self.assertEqual(result["exchange_timezone"], "America/New_York")
-
     def test_unknown_exchange_timezone_falls_back_to_utc(self):
         timestamp = int(datetime(2026, 11, 5, 0, 30, tzinfo=timezone.utc).timestamp())
         with patch("src.sources.us_market.requests.get",
