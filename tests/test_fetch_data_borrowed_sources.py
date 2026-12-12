@@ -46,9 +46,67 @@ class BorrowedSecuritiesSourceContractTests(unittest.TestCase):
         self.assertIn('sb.get("otc_sale_chg")', source)
         self.assertIn('sb.get("sale_chg")', source)
         self.assertIn('("項目", "上市", "上櫃", "兩者合計", "單位")', source)
-        self.assertIn("上市 TWSE TWT93U 與上櫃 TPEx S47", source)
+        # Section header and publication labels are wired from the actual
+        # per-market source labels spot.py resolved, never static text that
+        # would mislabel an OpenAPI-backup day as S47.
+        self.assertIn('SRC_SBL_LISTED = _src.get("sbl_sale_bal_listed"', source)
+        self.assertIn('SRC_SBL_OTC = _src.get("sbl_sale_bal_otc"', source)
+        self.assertIn("A(_sbl_source_header(SRC_SBL_LISTED, SRC_SBL_OTC))", source)
+        self.assertIn('_sbl_publication_label(SRC_SBL_OTC, "TPEx S47", "上櫃")', source)
+        self.assertNotIn("上市 TWSE TWT93U 與上櫃 TPEx S47", source)
+        self.assertNotIn('_sbl_publication_line("TPEx S47（上櫃）"', source)
         self.assertNotIn("上市 TWT93U 與上櫃 tpex_margin_sbl", source)
         self.assertNotIn("SRC_SBL)", source)
+
+    def test_sbl_header_and_publication_labels_follow_actual_source(self):
+        from src.fetch_data import (
+            _sbl_publication_label,
+            _sbl_publication_line,
+            _sbl_source_header,
+        )
+        meta = {"data_date": "20261211", "expected_time": "22:30",
+                "checked_at": "2026-12-12T08:34:01+08:00",
+                "status": "available_after_schedule"}
+        # S47 day: labels unchanged from the pre-backup rendering.
+        self.assertEqual(
+            _sbl_source_header("TWSE TWT93U（上市）", "TPEx S47（上櫃）"),
+            "**資料來源：** 各欄位依實際取得市場分別標示；"
+            "借券賣出餘額／增減使用 TWSE TWT93U（上市）與 TPEx S47（上櫃），"
+            "缺值市場不納入加總。")
+        self.assertTrue(_sbl_publication_line(
+            _sbl_publication_label("TPEx S47（上櫃）", "TPEx S47", "上櫃"), meta
+        ).startswith("- TPEx S47（上櫃）：資料日期：`20261211`"))
+        # OpenAPI-backup day: header and publication line name OpenAPI.
+        self.assertEqual(
+            _sbl_source_header("TWSE TWT93U（上市）",
+                               "TPEx OpenAPI tpex_margin_sbl（上櫃）"),
+            "**資料來源：** 各欄位依實際取得市場分別標示；"
+            "借券賣出餘額／增減使用 TWSE TWT93U（上市）與 "
+            "TPEx OpenAPI tpex_margin_sbl（上櫃），缺值市場不納入加總。")
+        self.assertTrue(_sbl_publication_line(
+            _sbl_publication_label("TPEx OpenAPI tpex_margin_sbl（上櫃）",
+                                   "TPEx S47", "上櫃"), meta
+        ).startswith("- TPEx OpenAPI tpex_margin_sbl（上櫃）：資料日期：`20261211`"))
+        # Unavailable OTC: header claims no source; publication line names
+        # the attempted primary endpoint and marks the market unobtained.
+        self.assertEqual(
+            _sbl_source_header("TWSE TWT93U（上市）", "unavailable"),
+            "**資料來源：** 各欄位依實際取得市場分別標示；"
+            "借券賣出餘額／增減使用 TWSE TWT93U（上市）與上櫃（unavailable），"
+            "缺值市場不納入加總。")
+        self.assertTrue(_sbl_publication_line(
+            _sbl_publication_label("unavailable", "TPEx S47", "上櫃"),
+            {**meta, "status": "unknown"},
+        ).startswith("- TPEx S47（上櫃，未取得）：資料日期：`20261211`"))
+        # Both markets unavailable: neither side claims a source.
+        self.assertEqual(
+            _sbl_source_header("unavailable", "unavailable"),
+            "**資料來源：** 各欄位依實際取得市場分別標示；"
+            "借券賣出餘額／增減使用上市（unavailable）與上櫃（unavailable），"
+            "缺值市場不納入加總。")
+        self.assertEqual(
+            _sbl_publication_label("unavailable", "TWSE TWT93U", "上市"),
+            "TWSE TWT93U（上市，未取得）")
 
 
     def test_market_quote_table_includes_data_and_retrieval_metadata(self):

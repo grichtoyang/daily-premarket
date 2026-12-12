@@ -340,6 +340,42 @@ def _sbl_status_line(label: str, status: str | None) -> str:
     value = status if status in {"complete", "partial", "unavailable"} else "unavailable"
     return f"- {label}完整性：`{value}`"
 
+def _sbl_market_source(label: str | None, market: str) -> str:
+    """Per-market SBL source descriptor from the label spot.py resolved.
+
+    The label already names the path that actually supplied the data
+    (e.g. TPEx S47 vs TPEx OpenAPI tpex_margin_sbl); when nothing was
+    obtained it is "unavailable" and rendering must say so instead of
+    restating a static source name.
+    """
+    if label and label != MISSING:
+        return label
+    return f"{market}（unavailable）"
+
+def _sbl_source_header(listed_label: str | None, otc_label: str | None) -> str:
+    """SBL section source header naming each market's actual supplying path."""
+    # A space separates 使用/與 from a Latin source label; the CJK
+    # unavailable descriptor joins without one.
+    listed = _sbl_market_source(listed_label, "上市")
+    otc = _sbl_market_source(otc_label, "上櫃")
+    if listed_label and listed_label != MISSING:
+        listed = f" {listed}"
+    if otc_label and otc_label != MISSING:
+        otc = f" {otc}"
+    return ("**資料來源：** 各欄位依實際取得市場分別標示；"
+            f"借券賣出餘額／增減使用{listed}與{otc}，缺值市場不納入加總。")
+
+def _sbl_publication_label(label: str | None, attempted: str, market: str) -> str:
+    """Label for a market's SBL publication-metadata line.
+
+    When data was obtained, the label is the supplying path. When it was
+    not, the metadata still describes the primary endpoint attempt, so
+    name that endpoint and mark the market unobtained.
+    """
+    if label and label != MISSING:
+        return label
+    return f"{attempted}（{market}，未取得）"
+
 def _sbl_market_table(sb: dict) -> str:
     """Render listed, OTC, and combined borrowed-short figures without hiding market splits."""
     return _tbl([
@@ -1202,6 +1238,8 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     SRC_SBL_BAL = _src.get("sbl_bal", "端點未提供")
     SRC_SBL_SALE_BAL = _src.get("sbl_sale_bal", "端點未提供")
     SRC_SBL_SALE_CHG = _src.get("sbl_sale_chg", "端點未提供")
+    SRC_SBL_LISTED = _src.get("sbl_sale_bal_listed", "unavailable")
+    SRC_SBL_OTC = _src.get("sbl_sale_bal_otc", "unavailable")
 
     L: list[str] = []
     A = L.append
@@ -1283,7 +1321,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A("")
     A("### 5. 借券資料")
     A("")
-    A("**資料來源：** 各欄位依實際取得市場分別標示；借券賣出餘額／增減使用上市 TWSE TWT93U 與上櫃 TPEx S47，缺值市場不納入加總。")
+    A(_sbl_source_header(SRC_SBL_LISTED, SRC_SBL_OTC))
     A("")
     A(_tbl([("整體市場借券餘額", _f3(sb["bal"]), "張", _source_if_available(sb["bal"], SRC_SBL_BAL))],
            ("項目", "數值", "單位", "資料來源")))
@@ -1294,8 +1332,8 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A(f"- 上櫃來源：{_src.get('sbl_sale_bal_otc', 'unavailable')}；增減來源：{_src.get('sbl_sale_chg_otc', 'unavailable')}")
     A(_sbl_status_line("借券賣出餘額", (sb.get("status") or {}).get("sale_bal")))
     A(_sbl_status_line("借券賣出增減", (sb.get("status") or {}).get("sale_chg")))
-    A(_sbl_publication_line("TWSE TWT93U（上市）", (sb.get("publication") or {}).get("twse_twt93u")))
-    A(_sbl_publication_line("TPEx S47（上櫃）", (sb.get("publication") or {}).get("tpex_s47")))
+    A(_sbl_publication_line(_sbl_publication_label(SRC_SBL_LISTED, "TWSE TWT93U", "上市"), (sb.get("publication") or {}).get("twse_twt93u")))
+    A(_sbl_publication_line(_sbl_publication_label(SRC_SBL_OTC, "TPEx S47", "上櫃"), (sb.get("publication") or {}).get("tpex_s47")))
     A("")
     A("### 6. 市場成交結構")
     A("")
