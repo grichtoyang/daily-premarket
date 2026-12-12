@@ -22,6 +22,13 @@ TPEX_API = "https://www.tpex.org.tw/openapi/v1"
 RAW_SOURCE_TIMEOUT = 20
 SBL_SOURCE_TIMEOUT = 15
 BREADTH_SOURCE_TIMEOUT = 15
+# TPEx www endpoints (highlight / st41 / margin sbl) have shown transient
+# unresponsiveness windows; give them a bounded retry policy so a brief
+# hiccup does not blank all OTC fields. Worst case per call:
+# 3 attempts * 25s + 3s + 8s backoff = 86s, then honest unavailable.
+TPEX_WWW_TIMEOUT = 25
+TPEX_WWW_RETRIES = 2  # retries after the first attempt (3 attempts total)
+RETRY_BACKOFF_SECONDS = (3, 8)
 
 def _num(v):
     if v is None:
@@ -65,7 +72,7 @@ def _get_json(url: str, timeout: int = RAW_SOURCE_TIMEOUT, retries: int = 0):
             last_error = exc
             if attempt < max(0, retries):
                 print(f"[WARN] raw fetch retry {attempt + 1}/{retries} {url}: {exc}")
-                time.sleep(0.5)
+                time.sleep(RETRY_BACKOFF_SECONDS[min(attempt, len(RETRY_BACKOFF_SECONDS) - 1)])
     print(f"[WARN] raw fetch failed {url}: {last_error}")
     return None
 
@@ -425,7 +432,7 @@ def tpex_highlight(roc: str) -> dict:
         "https://www.tpex.org.tw/web/stock/aftertrading/market_highlight/"
         f"highlight_result.php?l=zh-tw&o=json&d={roc_date}"
     )
-    payload = _get_json(url)
+    payload = _get_json(url, timeout=TPEX_WWW_TIMEOUT, retries=TPEX_WWW_RETRIES)
     table = _tpex_first_table(payload)
     actual_date = str(payload.get("date", "")).replace("/", "") if isinstance(payload, dict) else ""
     expected_gregorian = f"{int(roc[:3]) + 1911}{roc[3:]}"
@@ -477,7 +484,7 @@ def tpex_turnover_st41(roc: str) -> dict:
         "https://www.tpex.org.tw/web/stock/aftertrading/daily_trading_index/"
         f"st41_result.php?l=zh-tw&d={month}&s=0,asc,0&o=json"
     )
-    payload = _get_json(url)
+    payload = _get_json(url, timeout=TPEX_WWW_TIMEOUT, retries=TPEX_WWW_RETRIES)
     table = _tpex_first_table(payload)
     fields = table.get("fields") if table else None
     rows = table.get("data") if table else None
@@ -507,7 +514,7 @@ def tpex_turnover_st41(roc: str) -> dict:
 
 def tpex_margin(roc: str) -> dict:
     out = {"bal": None, "chg": None, "sbal": None, "schg": None, "date_ok": False}
-    j = _get_json(f"{TPEX_API}/tpex_mainboard_margin_balance")
+    j = _get_json(f"{TPEX_API}/tpex_mainboard_margin_balance", retries=TPEX_WWW_RETRIES)
     if not isinstance(j, list):
         return out
     fields = ("MarginPurchaseBalance", "MarginPurchase", "MarginSales",
@@ -525,7 +532,7 @@ def tpex_margin(roc: str) -> dict:
         }
     return out
 
-def tpex_sbl(roc: str, timeout: int = SBL_SOURCE_TIMEOUT) -> dict:
+def tpex_sbl(roc: str, timeout: int = TPEX_WWW_TIMEOUT) -> dict:
     """TPEx 官方信用額度總量管制餘額：依 S47 欄名取借券賣出前日／當日餘額。"""
     out = {"bal": None, "sale_bal": None, "sale_chg": None, "date_ok": False, "publication": _sbl_publication_metadata(roc, "22:30")}
     date8 = _twse_date8(roc)
@@ -534,7 +541,7 @@ def tpex_sbl(roc: str, timeout: int = SBL_SOURCE_TIMEOUT) -> dict:
         return out
     date_iso = f"{date8[:4]}/{date8[4:6]}/{date8[6:8]}"
     url = f"https://www.tpex.org.tw/www/zh-tw/margin/sbl?response=json&date={date_iso}"
-    j = _get_json(url, timeout=timeout, retries=1)
+    j = _get_json(url, timeout=timeout, retries=TPEX_WWW_RETRIES)
     if not isinstance(j, dict):
         print(f"[WARN] TPEX margin_sbl invalid response type: {type(j).__name__}")
         return out

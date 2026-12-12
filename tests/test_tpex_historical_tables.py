@@ -1,7 +1,68 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
+
+import requests
 
 from src.sources import spot_raw
+
+
+class _Response:
+    def __init__(self, payload):
+        self._payload = payload
+
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return self._payload
+
+
+_HIGHLIGHT_PAYLOAD = {
+    "tables": [{
+        "fields": [
+            "上櫃家數", "總資本額(佰萬元)", "總市值(佰萬元)",
+            "本日總成交值(佰萬元)", "本日總成交股數(張數)",
+            "收市指數", "指數漲跌", "上漲家數", "漲停家數",
+            "下跌家數", "跌停家數", "平盤家數", "未成交(含暫停交易)家數",
+        ],
+        "data": [[
+            "900", "848,213", "8,153,266", "85,157", "602,178",
+            "290.70", "-19.57", "99", "7", "725", "63", "39", "37",
+        ]],
+    }],
+    "date": "20261211",
+    "stat": "ok",
+}
+
+_ST41_PAYLOAD = {
+    "tables": [{
+        "fields": ["日期", "成交張數", "金額（仟元）", "筆數", "櫃買指數", "漲/跌"],
+        "data": [["115/12/11", "602,178", "85,157,000", "600,000", 290.70, -19.57]],
+    }],
+    "date": "20261201",
+    "stat": "ok",
+}
+
+_SBL_PAYLOAD = {
+    "date": "2026/12/11",
+    "tables": [{
+        "date": "2026/12/11",
+        "fields": [
+            "股票代號", "前日餘額", "當日賣出", "當日還券",
+            "借券賣出當日調整", "當日餘額",
+        ],
+        "data": [
+            ["2330", "1000", "200", "100", "0", "1100"],
+            ["0050", "500", "100", "50", "0", "550"],
+        ],
+    }],
+}
+
+_MARGIN_PAYLOAD = [{
+    "Date": "1151211",
+    "MarginPurchaseBalance": "1000", "MarginPurchase": "100", "MarginSales": "40",
+    "ShortSaleBalance": "500", "ShortSale": "30", "ShortConvering": "10",
+}]
 
 
 class TPExHistoricalTablesTests(unittest.TestCase):
@@ -71,6 +132,93 @@ class TPExHistoricalTablesTests(unittest.TestCase):
             result = spot_raw.tpex_turnover_st41("1151116")
         self.assertFalse(result["date_ok"])
         self.assertIsNone(result["value"])
+
+
+class TPExWwwRetryTests(unittest.TestCase):
+    """TPEx www endpoints must ride out a brief unresponsiveness window
+    (2026-12-12 morning: all three timed out, blanking every OTC field),
+    but stay bounded and honest-unavailable if the outage persists."""
+
+    def _flaky_then_ok(self, payload):
+        return [
+            requests.Timeout("read timed out"),
+            requests.ConnectionError("connection reset"),
+            _Response(payload),
+        ]
+
+    def _assert_policy(self, get, sleep):
+        self.assertEqual(get.call_count, 3)
+        for kwargs in (c.kwargs for c in get.call_args_list):
+            self.assertEqual(kwargs["timeout"], spot_raw.TPEX_WWW_TIMEOUT)
+        self.assertEqual(sleep.call_args_list, [call(3), call(8)])
+
+    def test_highlight_retries_then_recovers(self):
+        with patch("src.sources.spot_raw.requests.get",
+                   side_effect=self._flaky_then_ok(_HIGHLIGHT_PAYLOAD)) as get, \
+                patch("src.sources.spot_raw.time.sleep") as sleep:
+            result = spot_raw.tpex_highlight("1151211")
+        self.assertTrue(result["date_ok"], result)
+        self.assertEqual(result["row"]["PriceRiseCompanyNumbers"], "99")
+        self.assertEqual(result["row"]["DailyTradingValue"], "85,157")
+        self._assert_policy(get, sleep)
+
+    def test_st41_retries_then_recovers(self):
+        with patch("src.sources.spot_raw.requests.get",
+                   side_effect=self._flaky_then_ok(_ST41_PAYLOAD)) as get, \
+                patch("src.sources.spot_raw.time.sleep") as sleep:
+            result = spot_raw.tpex_turnover_st41("1151211")
+        self.assertTrue(result["date_ok"], result)
+        self.assertEqual(result["value"], 85157000.0)
+        self._assert_policy(get, sleep)
+
+    def test_sbl_retries_then_recovers(self):
+        with patch("src.sources.spot_raw.requests.get",
+                   side_effect=self._flaky_then_ok(_SBL_PAYLOAD)) as get, \
+                patch("src.sources.spot_raw.time.sleep") as sleep:
+            result = spot_raw.tpex_sbl("1151211")
+        self.assertTrue(result["date_ok"], result)
+        self.assertEqual(result["sale_bal"], 1650)
+        self.assertEqual(result["sale_chg"], 150)
+        self._assert_policy(get, sleep)
+
+    def test_margin_retries_then_recovers(self):
+        with patch("src.sources.spot_raw.requests.get",
+                   side_effect=self._flaky_then_ok(_MARGIN_PAYLOAD)) as get, \
+                patch("src.sources.spot_raw.time.sleep") as sleep:
+            result = spot_raw.tpex_margin("1151211")
+        self.assertTrue(result["date_ok"], result)
+        self.assertEqual(result["bal"], 1000)
+        self.assertEqual(get.call_count, 3)
+        self.assertEqual(sleep.call_args_list, [call(3), call(8)])
+
+    def test_persistent_failure_stays_unavailable_after_bounded_attempts(self):
+        cases = [
+            ("highlight", lambda: spot_raw.tpex_highlight("1151211"),
+             {"row": None, "date_ok": False}),
+            ("st41", lambda: spot_raw.tpex_turnover_st41("1151211"),
+             {"value": None, "date_ok": False}),
+            ("margin", lambda: spot_raw.tpex_margin("1151211"),
+             {"bal": None, "chg": None, "sbal": None, "schg": None, "date_ok": False}),
+        ]
+        for name, fetch, expected in cases:
+            with self.subTest(endpoint=name), \
+                    patch("src.sources.spot_raw.requests.get",
+                          side_effect=requests.Timeout("read timed out")) as get, \
+                    patch("src.sources.spot_raw.time.sleep") as sleep:
+                result = fetch()
+            self.assertEqual(result, expected)
+            self.assertEqual(get.call_count, 3)
+            self.assertEqual(sleep.call_args_list, [call(3), call(8)])
+
+        with patch("src.sources.spot_raw.requests.get",
+                   side_effect=requests.Timeout("read timed out")) as get, \
+                patch("src.sources.spot_raw.time.sleep") as sleep:
+            result = spot_raw.tpex_sbl("1151211")
+        self.assertFalse(result["date_ok"])
+        self.assertIsNone(result["sale_bal"])
+        self.assertIsNone(result["sale_chg"])
+        self.assertEqual(get.call_count, 3)
+        self.assertEqual(sleep.call_args_list, [call(3), call(8)])
 
 
 if __name__ == "__main__":
