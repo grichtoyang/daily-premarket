@@ -6,7 +6,7 @@ V9 Pro Builder - 17因子 + VIX動態 + RSI/MACD + SQLite真DB + 42個可見區�
 
 Skill: daily-premarket-analysis-v9-pro (參考 v8 pro skill 2026-10-28)
 - 17因子：基礎15因子 + RSI 3% + MACD 3% = 17F，VIX動態，基差過大假多 7%->2%
-- 方案C：Yahoo ^TWII 30天 → FinMind → SQLite DB 3層備援，全失敗 weight 0% 15因子運算
+- 方案C：Yahoo ^TWII 3個月 → FinMind 4個月 → SQLite DB 3層備援（歷史深度需≥26日供MACD)，全失敗 weight 0% 15因子運算
 - SQLite真DB：v9_pro_history + factor_performance，真勝率10天回測，歷史相似度
 - 42個可見區塊全動態 + 20模板輪替 + 權重回測，20句型 day_hash%20避免重複
 - 6頁結構：總覽/現貨/重要市場/期貨/選擇權/綜合分析，按 DATA_REPORT 四大類對位
@@ -105,12 +105,16 @@ def fetch_yahoo_twii_30d(t0_date=None):
         print(f"[V9-17F] Yahoo exception: {e}")
         return None
 
-def fetch_finmind_twii_14d(t0_date=None):
+def fetch_finmind_twii_history(t0_date=None):
     try:
         import requests
         end = _t0_iso_date(t0_date) or datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d')
         end_dt=datetime.strptime(end,'%Y-%m-%d')
-        start = (end_dt - timedelta(days=30)).strftime('%Y-%m-%d')
+        # 120 calendar days ≈ 80+ trading sessions: comparable depth to the
+        # Yahoo 3mo primary so EMA26/signal9 are converged on fallback days.
+        # (The old 30-day window returned ~23 sessions < calc_macd's 26-close
+        # minimum, silently disabling the MACD factor whenever Yahoo failed.)
+        start = (end_dt - timedelta(days=120)).strftime('%Y-%m-%d')
         url = f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=TAIEX&start_date={start}&end_date={end}"
         resp = requests.get(url, timeout=10)
         if resp.status_code != 200:
@@ -126,7 +130,7 @@ def fetch_finmind_twii_14d(t0_date=None):
                 valid.append({'date': str(d.get('date',''))[:10], 'close': float(d['close']), 'high': float(d['max']) if d.get('max') not in (None,'') else None, 'low': float(d['min']) if d.get('min') not in (None,'') else None, 'volume': float(d['Trading_Volume']) if d.get('Trading_Volume') not in (None,'') else None, 'ts': None})
             except (TypeError, ValueError, KeyError):
                 continue
-        valid=_filter_history_to_t0(valid,t0_date)[-30:]
+        valid=_filter_history_to_t0(valid,t0_date)[-90:]
         if len(valid) < 14:
             print(f"[V9-17F] FinMind insufficient after T0 filter: {len(valid)}/14")
             return None
@@ -139,16 +143,18 @@ def fetch_finmind_twii_14d(t0_date=None):
         print(f"[V9-17F] FinMind exception: {e}")
         return None
 
-def fetch_db_history_14d(t0_date=None):
+def fetch_db_history(t0_date=None):
     try:
         for p in [pathlib.Path("dashboards/v9_pro_history.db"), pathlib.Path("/tmp/dashboards/v9_pro_history.db")]:
             if p.exists():
                 conn = sqlite3.connect(str(p))
                 t0_iso=_t0_iso_date(t0_date)
+                # LIMIT 90 (was 30): use the full stored history so EMA26 is
+                # converged for MACD on DB-fallback days, same as other layers.
                 if t0_iso:
-                    rows = conn.execute("SELECT date,spot_close FROM v9_pro_history WHERE date<=? ORDER BY date DESC LIMIT 30",(t0_iso,)).fetchall()
+                    rows = conn.execute("SELECT date,spot_close FROM v9_pro_history WHERE date<=? ORDER BY date DESC LIMIT 90",(t0_iso,)).fetchall()
                 else:
-                    rows = conn.execute("SELECT date,spot_close FROM v9_pro_history ORDER BY date DESC LIMIT 30").fetchall()
+                    rows = conn.execute("SELECT date,spot_close FROM v9_pro_history ORDER BY date DESC LIMIT 90").fetchall()
                 conn.close()
                 if len(rows) >=14:
                     valid = [{'date': r[0], 'close': float(r[1]), 'high': None, 'low': None, 'ts': None} for r in reversed(rows)]
@@ -237,10 +243,10 @@ def fetch_technical_indicators_with_fallback(t0_date=None):
     data=fetch_yahoo_twii_30d(t0_date)
     if data: source="yahoo"
     else:
-        data=fetch_finmind_twii_14d(t0_date)
+        data=fetch_finmind_twii_history(t0_date)
         if data: source="finmind"
         else:
-            data=fetch_db_history_14d(t0_date)
+            data=fetch_db_history(t0_date)
             if data: source="db"
     if not data:
         print("[V9-17F] All 3 layers failed, RSI/MACD weight 0% -> 15 factors")
