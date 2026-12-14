@@ -10,7 +10,10 @@ import unittest
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
-from scripts.v9_pro_builder import fetch_yahoo_twii_30d
+from scripts.v9_pro_builder import (
+    fetch_technical_indicators_with_fallback,
+    fetch_yahoo_twii_30d,
+)
 
 
 T0 = "2026-12-11"  # Friday
@@ -122,6 +125,51 @@ class YahooTwiiRetryTests(unittest.TestCase):
         self.assertEqual([c.args[0] for c in sleep.call_args_list], [2, 5])
         for call in get.call_args_list:
             self.assertEqual(call.kwargs.get("timeout"), 10)
+
+    def test_single_attempt_insufficient_no_retry(self):
+        # Seeding path: deterministic insufficiency must not burn retries.
+        with patch("requests.get",
+                   return_value=_Resp(200, _payload_ending(T0, 5))) as get, \
+                patch("time.sleep") as sleep:
+            records = fetch_yahoo_twii_30d(T0, attempts=1)
+        self.assertIsNone(records)
+        self.assertEqual(_hosts_called(get), ["query1.finance.yahoo.com"])
+        sleep.assert_not_called()
+
+    def test_seeding_fetch_single_yahoo_then_finmind(self):
+        # yahoo_attempts=1: one Yahoo request, then FinMind fallback.
+        finmind_rows = []
+        cursor = date.fromisoformat(T0)
+        days = []
+        while len(days) < 30:
+            if cursor.weekday() < 5:
+                days.append(cursor)
+            cursor -= timedelta(days=1)
+        for i, d in enumerate(reversed(days)):
+            close = 36000.0 + i * 10.0
+            finmind_rows.append({
+                "date": d.isoformat(), "close": close,
+                "max": close + 100.0, "min": close - 100.0,
+                "Trading_Volume": 5_000_000_000,
+            })
+
+        def fake_get(url, **kwargs):
+            if "finance.yahoo.com" in url:
+                return _Resp(200, _payload_ending(T0, 5))  # insufficient
+            return _Resp(200, {"data": finmind_rows})
+
+        with patch("requests.get", side_effect=fake_get) as get, \
+                patch("time.sleep") as sleep:
+            tech = fetch_technical_indicators_with_fallback(
+                T0, yahoo_attempts=1)
+        urls = [call.args[0] for call in get.call_args_list]
+        self.assertEqual(
+            sum("finance.yahoo.com" in u for u in urls), 1, urls)
+        self.assertEqual(
+            sum("finmindtrade.com" in u for u in urls), 1, urls)
+        sleep.assert_not_called()
+        self.assertEqual(tech["source"], "finmind")
+        self.assertEqual(tech["latest_date"], T0)
 
 
 if __name__ == "__main__":

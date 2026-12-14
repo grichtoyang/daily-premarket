@@ -155,7 +155,7 @@ class HistoryLabelGateTests(unittest.TestCase):
         with patch.object(builder, "parse_data_report",
                           lambda path: _stub_parse(path, spots)), \
                 patch.object(builder, "fetch_technical_indicators_with_fallback",
-                             lambda t0: tech), \
+                             lambda t0, **kw: tech), \
                 patch.object(builder, "V9Analyzer", _StubAnalyzer):
             builder.seed_correlation_history_for_dashboard(
                 as_of, report_dir=str(report_dir), db_path=self.db, lookback=60)

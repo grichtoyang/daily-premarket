@@ -66,23 +66,27 @@ def _history_matches_t0(records, t0_date):
     return bool(records and t0_iso and _history_record_date(records[-1]) == t0_iso)
 
 
-def fetch_yahoo_twii_30d(t0_date=None):
+def fetch_yahoo_twii_30d(t0_date=None, attempts=3):
     # Bounded retries alternating query1/query2 hosts (same pattern as
     # us_market._quote_chart_meta): Yahoo ^TWII failed outright in both
     # 2026-12-12 Actions builds, and a stale/insufficient payload from one
     # host may be fresh from the other. Worst case 3 attempts x 10s +
     # 2s/5s backoff = 37s, then the FinMind fallback takes over unchanged.
+    # Seeding passes attempts=1: for old seed dates the range=3mo window
+    # (anchored to today) deterministically holds <14 sessions before T0,
+    # so retries can never succeed and only burn ~8s per date before the
+    # FinMind fallback (run #824 seed step 10s -> 1m31s).
     import requests
     headers = {"User-Agent": "Mozilla/5.0"}
     hosts = ("query1.finance.yahoo.com", "query2.finance.yahoo.com",
-             "query1.finance.yahoo.com")
+             "query1.finance.yahoo.com")[:max(1, min(3, int(attempts)))]
     backoff = (2, 5)
     for attempt, host in enumerate(hosts, 1):
         try:
             url = f"https://{host}/v8/finance/chart/^TWII?range=3mo&interval=1d"
             resp = requests.get(url, headers=headers, timeout=10)
             if resp.status_code != 200:
-                print(f"[V9-17F] Yahoo ^TWII failed {resp.status_code} (attempt {attempt}/3 {host})")
+                print(f"[V9-17F] Yahoo ^TWII failed {resp.status_code} (attempt {attempt}/{len(hosts)} {host})")
             else:
                 data = resp.json()
                 result = ((data.get('chart') or {}).get('result') or [{}])[0] or {}
@@ -103,14 +107,14 @@ def fetch_yahoo_twii_30d(t0_date=None):
                         valid.append(record)
                 valid=_filter_history_to_t0(valid,t0_date)
                 if len(valid) < 14:
-                    print(f"[V9-17F] Yahoo insufficient {len(valid)}/14 (attempt {attempt}/3 {host})")
+                    print(f"[V9-17F] Yahoo insufficient {len(valid)}/14 (attempt {attempt}/{len(hosts)} {host})")
                 elif t0_date and not _history_matches_t0(valid, t0_date):
-                    print(f"[V9-17F] Yahoo stale: latest={valid[-1].get('date') if valid else None}, required T0={_t0_iso_date(t0_date)} (attempt {attempt}/3 {host})")
+                    print(f"[V9-17F] Yahoo stale: latest={valid[-1].get('date') if valid else None}, required T0={_t0_iso_date(t0_date)} (attempt {attempt}/{len(hosts)} {host})")
                 else:
-                    print(f"[V9-17F] Yahoo fetched {len(valid)} days through T0={_t0_iso_date(t0_date) or 'latest'} (attempt {attempt}/3 {host})")
+                    print(f"[V9-17F] Yahoo fetched {len(valid)} days through T0={_t0_iso_date(t0_date) or 'latest'} (attempt {attempt}/{len(hosts)} {host})")
                     return valid
         except Exception as e:
-            print(f"[V9-17F] Yahoo exception: {e} (attempt {attempt}/3 {host})")
+            print(f"[V9-17F] Yahoo exception: {e} (attempt {attempt}/{len(hosts)} {host})")
         if attempt < len(hosts):
             time.sleep(backoff[attempt - 1])
     return None
@@ -247,10 +251,10 @@ def _calc_volume_ratio(volumes):
     return round(today / baseline, 4)
 
 
-def fetch_technical_indicators_with_fallback(t0_date=None):
+def fetch_technical_indicators_with_fallback(t0_date=None, yahoo_attempts=3):
     print("[V9-17F] Fetching technical indicators 3-layer fallback...")
     data=None; source="none"
-    data=fetch_yahoo_twii_30d(t0_date)
+    data=fetch_yahoo_twii_30d(t0_date, attempts=yahoo_attempts)
     if data: source="yahoo"
     else:
         data=fetch_finmind_twii_history(t0_date)
@@ -2763,7 +2767,7 @@ def run_17f_self_tests():
             guard_db = str(pathlib.Path(tmp) / "guard-test.db")
             _orig_fetch = fetch_technical_indicators_with_fallback
             try:
-                globals()['fetch_technical_indicators_with_fallback'] = lambda t0: {
+                globals()['fetch_technical_indicators_with_fallback'] = lambda t0, **kw: {
                     'rsi': 50.0, 'macd': 0.0, 'macd_hist': 0.0, 'k': 50.0, 'd': 50.0,
                     'closes': [100.0 + i for i in range(25)], 'valid': True}
                 seed_correlation_history_for_dashboard(
@@ -2891,7 +2895,10 @@ def seed_correlation_history_for_dashboard(as_of_date, report_dir="data_reports"
         if actual!=report_date:
             raise ValueError(f"DATA_REPORT date mismatch: {path} declares {actual}")
         closes_by_date[report_date]=parsed['spot']['close']
-        tech=fetch_technical_indicators_with_fallback(parsed["meta"]["t0_date"])
+        # Single Yahoo attempt when seeding history: old seed dates are
+        # deterministically insufficient in the range=3mo window, so
+        # retries only delay the FinMind fallback (run #824: +81s).
+        tech=fetch_technical_indicators_with_fallback(parsed["meta"]["t0_date"], yahoo_attempts=1)
         analyzer=V9Analyzer(parsed,tech)
         bias,_,_=analyzer.calculate_bias()
         corr_values = {
@@ -2940,7 +2947,8 @@ def run_historical_correlation_replay(report_dir="data_reports", dates=None):
             report_date=str(parsed.get("meta",{}).get("t0_date") or "").replace("-","")
             if report_date!=date:
                 raise ValueError(f"Report date mismatch: requested {date}, report T0={report_date}")
-            tech=fetch_technical_indicators_with_fallback(parsed["meta"]["t0_date"])
+            # Historical replay: same single-attempt rule as seeding.
+            tech=fetch_technical_indicators_with_fallback(parsed["meta"]["t0_date"], yahoo_attempts=1)
             analyzer=V9Analyzer(parsed,tech)
             bias,_,_=analyzer.calculate_bias()
             if not save_today_to_db(bias,analyzer.signals,tech,date,db_path):
