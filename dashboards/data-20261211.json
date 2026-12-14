@@ -4738,41 +4738,172 @@
       "basis_text": "最大負貢獻 現貨趨勢 -5.05；最大正貢獻 美股費半 +4.40",
       "anchor": 37301.0,
       "anchor_label": "夜盤收",
+      "gap_pts": 487,
+      "gap_pct": 1.32,
+      "atr14": 1648,
       "levels": [
         {
           "label": "前日高",
           "price": 37758.85,
+          "sources": [
+            {
+              "label": "前日高",
+              "kind": "prev_high",
+              "price": 37758.85
+            }
+          ],
           "dist_pts": 458,
           "dist_pct": 1.23,
-          "side": "resistance"
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": true
         },
         {
-          "label": "夜盤高",
+          "label": "夜盤高＋日盤高＋Max Pain",
           "price": 37499.0,
+          "sources": [
+            {
+              "label": "夜盤高",
+              "kind": "night_high",
+              "price": 37499.0
+            },
+            {
+              "label": "日盤高",
+              "kind": "day_high",
+              "price": 37584.0
+            },
+            {
+              "label": "Max Pain",
+              "kind": "max_pain",
+              "price": 37400.0
+            }
+          ],
           "dist_pts": 198,
           "dist_pct": 0.53,
-          "side": "resistance"
+          "side": "resistance",
+          "strength": "強",
+          "strength_note": "3來源重合",
+          "plan_trigger": true
         },
         {
-          "label": "Put Wall",
+          "label": "Put Wall＋前日收",
           "price": 36900.0,
+          "sources": [
+            {
+              "label": "Put Wall",
+              "kind": "put_wall",
+              "price": 36900.0
+            },
+            {
+              "label": "前日收",
+              "kind": "prev_close",
+              "price": 36814.39
+            }
+          ],
           "dist_pts": -401,
           "dist_pct": -1.08,
-          "side": "support"
+          "side": "support",
+          "strength": "強",
+          "strength_note": "OI佔比9.1%；2來源重合",
+          "plan_trigger": true
         },
         {
-          "label": "Gamma Wall",
+          "label": "Gamma Wall＋前日低＋日盤低",
           "price": 36600.0,
+          "sources": [
+            {
+              "label": "Gamma Wall",
+              "kind": "gamma_wall",
+              "price": 36600.0
+            },
+            {
+              "label": "前日低",
+              "kind": "prev_low",
+              "price": 36743.82
+            },
+            {
+              "label": "日盤低",
+              "kind": "day_low",
+              "price": 36480.0
+            }
+          ],
           "dist_pts": -701,
           "dist_pct": -1.88,
-          "side": "support"
+          "side": "support",
+          "strength": "強",
+          "strength_note": "GEX佔比10.6%；3來源重合",
+          "plan_trigger": true
         },
         {
           "label": "夜盤低",
           "price": 36180.0,
+          "sources": [
+            {
+              "label": "夜盤低",
+              "kind": "night_low",
+              "price": 36180.0
+            }
+          ],
           "dist_pts": -1121,
           "dist_pct": -3.01,
-          "side": "support"
+          "side": "support",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": true
+        }
+      ],
+      "far_levels": [
+        {
+          "label": "Call Wall",
+          "price": 42000.0,
+          "sources": [
+            {
+              "label": "Call Wall",
+              "kind": "call_wall",
+              "price": 42000.0
+            }
+          ],
+          "dist_pts": 4699,
+          "dist_pct": 12.6,
+          "side": "resistance",
+          "strength": "中",
+          "strength_note": "OI佔比5.1%",
+          "plan_trigger": false
+        },
+        {
+          "label": "20MA",
+          "price": 39424.29,
+          "sources": [
+            {
+              "label": "20MA",
+              "kind": "ma20",
+              "price": 39424.29
+            }
+          ],
+          "dist_pts": 2123,
+          "dist_pct": 5.69,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "Gamma Flip",
+          "price": 35190.46,
+          "sources": [
+            {
+              "label": "Gamma Flip",
+              "kind": "flip",
+              "price": 35190.46
+            }
+          ],
+          "dist_pts": -2111,
+          "dist_pct": -5.66,
+          "side": "support",
+          "strength": "中",
+          "strength_note": "Gamma regime分界",
+          "plan_trigger": false
         }
       ],
       "scenarios": [
@@ -4780,7 +4911,7 @@
           "type": "main",
           "title": "主情境",
           "direction": "做空",
-          "trigger": "反彈至 夜盤高 37,499 附近不過（站不穩該價位）",
+          "trigger": "反彈至 夜盤高＋日盤高＋Max Pain 37,499 附近不過（站不穩該價位）",
           "entry": 37499.0,
           "stop": 37758.85,
           "target": 36900.0,
@@ -4791,7 +4922,7 @@
           "type": "breakdown",
           "title": "跌破情境",
           "direction": "做空",
-          "trigger": "跌破 Put Wall 36,900 且站不回",
+          "trigger": "跌破 Put Wall＋前日收 36,900 且站不回",
           "entry": 36900.0,
           "stop": 37301.0,
           "target": 36600.0,
@@ -4802,7 +4933,7 @@
           "type": "invalidation",
           "title": "失效",
           "direction": "觀望",
-          "trigger": "站穩 夜盤高 37,499 上方 → 弱空失效，觀望不追空",
+          "trigger": "站穩 夜盤高＋日盤高＋Max Pain 37,499 上方 → 弱空失效，觀望不追空",
           "entry": null,
           "stop": null,
           "target": null,
@@ -4812,7 +4943,214 @@
       ],
       "risks": [
         "夜盤振幅 3.5%，停損距離需放大",
-        "期現基差 -0.71%，期現背離，留意收斂方向"
+        "期現基差 -0.71%，期現背離，留意收斂方向",
+        "ATR14 約 1,648 點，停損距離需與波動匹配"
+      ]
+    },
+    "level_ladder": {
+      "anchor": 37301.0,
+      "anchor_label": "夜盤收",
+      "gap_pts": 487,
+      "gap_pct": 1.32,
+      "atr14": 1648,
+      "levels": [
+        {
+          "label": "5MA",
+          "price": 38438.18,
+          "sources": [
+            {
+              "label": "5MA",
+              "kind": "ma5",
+              "price": 38438.18
+            }
+          ],
+          "dist_pts": 1137,
+          "dist_pct": 3.05,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "前日高",
+          "price": 37758.85,
+          "sources": [
+            {
+              "label": "前日高",
+              "kind": "prev_high",
+              "price": 37758.85
+            }
+          ],
+          "dist_pts": 458,
+          "dist_pct": 1.23,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": true
+        },
+        {
+          "label": "夜盤高＋日盤高＋Max Pain",
+          "price": 37499.0,
+          "sources": [
+            {
+              "label": "夜盤高",
+              "kind": "night_high",
+              "price": 37499.0
+            },
+            {
+              "label": "日盤高",
+              "kind": "day_high",
+              "price": 37584.0
+            },
+            {
+              "label": "Max Pain",
+              "kind": "max_pain",
+              "price": 37400.0
+            }
+          ],
+          "dist_pts": 198,
+          "dist_pct": 0.53,
+          "side": "resistance",
+          "strength": "強",
+          "strength_note": "3來源重合",
+          "plan_trigger": true
+        },
+        {
+          "label": "P 樞紐",
+          "price": 37105.69,
+          "sources": [
+            {
+              "label": "P 樞紐",
+              "kind": "pivot",
+              "price": 37105.69
+            }
+          ],
+          "dist_pts": -195,
+          "dist_pct": -0.52,
+          "side": "support",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "Put Wall＋前日收",
+          "price": 36900.0,
+          "sources": [
+            {
+              "label": "Put Wall",
+              "kind": "put_wall",
+              "price": 36900.0
+            },
+            {
+              "label": "前日收",
+              "kind": "prev_close",
+              "price": 36814.39
+            }
+          ],
+          "dist_pts": -401,
+          "dist_pct": -1.08,
+          "side": "support",
+          "strength": "強",
+          "strength_note": "OI佔比9.1%；2來源重合",
+          "plan_trigger": true
+        },
+        {
+          "label": "Gamma Wall＋前日低＋日盤低",
+          "price": 36600.0,
+          "sources": [
+            {
+              "label": "Gamma Wall",
+              "kind": "gamma_wall",
+              "price": 36600.0
+            },
+            {
+              "label": "前日低",
+              "kind": "prev_low",
+              "price": 36743.82
+            },
+            {
+              "label": "日盤低",
+              "kind": "day_low",
+              "price": 36480.0
+            }
+          ],
+          "dist_pts": -701,
+          "dist_pct": -1.88,
+          "side": "support",
+          "strength": "強",
+          "strength_note": "GEX佔比10.6%；3來源重合",
+          "plan_trigger": true
+        },
+        {
+          "label": "夜盤低",
+          "price": 36180.0,
+          "sources": [
+            {
+              "label": "夜盤低",
+              "kind": "night_low",
+              "price": 36180.0
+            }
+          ],
+          "dist_pts": -1121,
+          "dist_pct": -3.01,
+          "side": "support",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": true
+        }
+      ],
+      "far_levels": [
+        {
+          "label": "Call Wall",
+          "price": 42000.0,
+          "sources": [
+            {
+              "label": "Call Wall",
+              "kind": "call_wall",
+              "price": 42000.0
+            }
+          ],
+          "dist_pts": 4699,
+          "dist_pct": 12.6,
+          "side": "resistance",
+          "strength": "中",
+          "strength_note": "OI佔比5.1%",
+          "plan_trigger": false
+        },
+        {
+          "label": "20MA",
+          "price": 39424.29,
+          "sources": [
+            {
+              "label": "20MA",
+              "kind": "ma20",
+              "price": 39424.29
+            }
+          ],
+          "dist_pts": 2123,
+          "dist_pct": 5.69,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "Gamma Flip",
+          "price": 35190.46,
+          "sources": [
+            {
+              "label": "Gamma Flip",
+              "kind": "flip",
+              "price": 35190.46
+            }
+          ],
+          "dist_pts": -2111,
+          "dist_pct": -5.66,
+          "side": "support",
+          "strength": "中",
+          "strength_note": "Gamma regime分界",
+          "plan_trigger": false
+        }
       ]
     },
     "cards": {
