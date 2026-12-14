@@ -2278,6 +2278,189 @@ def build_41_cards(analyzer, parsed, historical, db_status):
     }
     return cards
 
+def _tp_num(value):
+    try:
+        v=float(value)
+    except (TypeError,ValueError):
+        return None
+    return v if math.isfinite(v) and v>0 else None
+
+def _tp_fmt(value):
+    return f"{value:,.0f}" if value is not None else "unavailable"
+
+# Bias bucket -> (direction, label, calibration confidence). Calibration from
+# 2026-12-12 offline study (n=45): next-session mean return per bucket.
+_TRADE_PLAN_BUCKETS=(
+    (30,"strong_short","強空","Bias <30 區間歷史隔天平均 -2.20%（n=10），校準訊號最強；歷史樣本有限"),
+    (40,"weak_short","弱空","Bias 30–40 區間歷史隔天平均 -0.24%（n=14），訊號弱，不追空；歷史樣本有限"),
+    (50,"neutral","中性等待","Bias 40–50 區間歷史隔天平均 -0.04%（n=7），接近無訊號；歷史樣本有限"),
+    (None,"long","偏多","Bias >=50 區間歷史隔天平均 +0.60%、勝率 79%（n=14）；歷史樣本有限"),
+)
+
+def build_trade_plan(parsed, analyzer):
+    """Rule-based pre-market trade plan from existing parsed fields only.
+
+    Every sentence is generated from the day's numbers; missing inputs
+    degrade gracefully (fewer levels/scenarios, never fabricated values).
+    """
+    bias=analyzer.bias_score
+    direction=label=confidence=None
+    for cap,code,lab,conf in _TRADE_PLAN_BUCKETS:
+        if cap is None or bias<cap:
+            direction,label,confidence=code,lab,conf
+            break
+    spot=parsed.get('spot',{}) or {}; tx=parsed.get('tx',{}) or {}
+    night=tx.get('night',{}) or {}; day=tx.get('day',{}) or {}
+    options=parsed.get('options',{}) or {}
+    anchor=_tp_num(night.get('c')); anchor_label="夜盤收"
+    if anchor is None:
+        anchor=_tp_num(day.get('c')); anchor_label="日盤收"
+    if anchor is None:
+        anchor=_tp_num(spot.get('close')); anchor_label="前日收"
+    details=[d for d in (analyzer.factor_details or []) if d.get('status')=='active' and d.get('contribution') is not None]
+    basis_text=""
+    if details:
+        top_pos=max(details,key=lambda d:d['contribution'])
+        top_neg=min(details,key=lambda d:d['contribution'])
+        parts=[]
+        if top_neg['contribution']<0:
+            parts.append(f"最大負貢獻 {top_neg['name']} {top_neg['contribution']:+.2f}")
+        if top_pos['contribution']>0:
+            parts.append(f"最大正貢獻 {top_pos['name']} {top_pos['contribution']:+.2f}")
+        basis_text="；".join(parts)
+    plan={'direction':direction,'direction_label':label,'bias':bias,
+          'confidence_text':confidence,'basis_text':basis_text,
+          'anchor':anchor,'anchor_label':anchor_label if anchor is not None else None,
+          'levels':[],'scenarios':[],'risks':[]}
+    if anchor is None:
+        plan['scenarios'].append({'type':'wait','title':'等待','direction':'等待',
+            'trigger':'錨點價位缺值（夜盤／日盤／現貨收盤皆 unavailable），不設定操作計畫',
+            'entry':None,'stop':None,'target':None,'rr':None,'rr_flag':None})
+        return plan
+    # Candidate levels with priority: option walls/flip > night H/L > prior spot.
+    candidates=[
+        ("Put Wall",_tp_num(options.get('putWall')),0),
+        ("Call Wall",_tp_num(options.get('callWall')),0),
+        ("Gamma Wall",_tp_num(options.get('gammaWall')),0),
+        ("Gamma Flip",_tp_num(options.get('flip')),0),
+        ("夜盤高",_tp_num(night.get('h')),1),
+        ("夜盤低",_tp_num(night.get('l')),1),
+        ("前日高",_tp_num(spot.get('high')),2),
+        ("前日低",_tp_num(spot.get('low')),2),
+        ("前日收",_tp_num(spot.get('close')),2),
+    ]
+    merge=anchor*0.005
+    kept=[]
+    for name,price,prio in sorted((c for c in candidates if c[1] is not None),key=lambda c:c[2]):
+        # ±3% band judged on pct rounded to 1 decimal (2026-12-11 night low
+        # is -3.005% and belongs in the ladder per the approved example).
+        if abs(round((price-anchor)/anchor*100,1))>3.0:
+            continue
+        if any(abs(price-k['price'])<=merge for k in kept):
+            continue
+        kept.append({'label':name,'price':price})
+    levels=[]
+    for k in sorted(kept,key=lambda k:-k['price']):
+        dist=k['price']-anchor
+        levels.append({'label':k['label'],'price':k['price'],
+                       'dist_pts':round(dist),'dist_pct':round(dist/anchor*100,2),
+                       'side':'resistance' if dist>0 else ('support' if dist<0 else 'anchor')})
+    plan['levels']=levels
+    res=[l for l in levels if l['side']=='resistance']  # nearest last? sorted desc
+    sup=[l for l in levels if l['side']=='support']
+    R=res[-1] if res else None; R2=res[-2] if len(res)>1 else None
+    S=sup[0] if sup else None; S2=sup[1] if len(sup)>1 else None
+    def scenario(stype,title,dir_text,trigger,entry,stop,target):
+        rr=None; flag=None
+        if entry is not None and stop is not None and target is not None:
+            risk=abs(stop-entry); reward=abs(target-entry)
+            if risk>0:
+                rr=round(reward/risk,2)
+                if rr<1:
+                    flag="風報比 <1，不划算"
+        return {'type':stype,'title':title,'direction':dir_text,'trigger':trigger,
+                'entry':entry,'stop':stop,'target':target,'rr':rr,'rr_flag':flag}
+    def px(level):
+        return level['price'] if level else None
+    if direction in ("strong_short","weak_short"):
+        if R is not None:
+            plan['scenarios'].append(scenario(
+                'main','主情境','做空',
+                f"反彈至 {R['label']} {_tp_fmt(R['price'])} 附近不過（站不穩該價位）",
+                R['price'],px(R2),px(S)))
+        if S is not None:
+            plan['scenarios'].append(scenario(
+                'breakdown','跌破情境','做空',
+                f"跌破 {S['label']} {_tp_fmt(S['price'])} 且站不回",
+                S['price'],anchor,px(S2)))
+        if R is not None:
+            plan['scenarios'].append(scenario(
+                'invalidation','失效','觀望',
+                f"站穩 {R['label']} {_tp_fmt(R['price'])} 上方 → {label}失效，觀望不追空",
+                None,None,None))
+        if not plan['scenarios']:
+            plan['scenarios'].append(scenario(
+                'wait','等待','等待',
+                f"錨點 ±3% 內無關鍵位，等待價格接近可辨識支撐／壓力再評估{label}計畫",
+                None,None,None))
+    elif direction=="long":
+        if S is not None:
+            plan['scenarios'].append(scenario(
+                'main','主情境','做多',
+                f"回檔至 {S['label']} {_tp_fmt(S['price'])} 附近有撐（跌不破該價位）",
+                S['price'],px(S2),px(R)))
+        if R is not None:
+            plan['scenarios'].append(scenario(
+                'breakout','突破情境','做多',
+                f"突破 {R['label']} {_tp_fmt(R['price'])} 且站穩",
+                R['price'],anchor,px(R2)))
+        if S is not None:
+            plan['scenarios'].append(scenario(
+                'invalidation','失效','觀望',
+                f"跌破 {S['label']} {_tp_fmt(S['price'])} 且站不回 → 偏多失效，觀望不接刀",
+                None,None,None))
+        if not plan['scenarios']:
+            plan['scenarios'].append(scenario(
+                'wait','等待','等待',
+                "錨點 ±3% 內無關鍵位，等待價格接近可辨識支撐／壓力再評估偏多計畫",
+                None,None,None))
+    else:  # neutral
+        wait_parts=[]
+        if R is not None:
+            wait_parts.append(f"突破 {R['label']} {_tp_fmt(R['price'])} 再偏多評估")
+        if S is not None:
+            wait_parts.append(f"跌破 {S['label']} {_tp_fmt(S['price'])} 再偏空評估")
+        plan['scenarios'].append(scenario(
+            'wait','等待','等待',
+            "今日無明確機會，等待："+"；".join(wait_parts) if wait_parts else
+            "今日無明確機會，錨點 ±3% 內無關鍵位，等待價格接近可辨識支撐／壓力",
+            None,None,None))
+        if R is not None:
+            plan['scenarios'].append(scenario(
+                'breakout','突破情境','做多',
+                f"突破 {R['label']} {_tp_fmt(R['price'])} 且站穩",
+                R['price'],anchor,px(R2)))
+        if S is not None:
+            plan['scenarios'].append(scenario(
+                'breakdown','跌破情境','做空',
+                f"跌破 {S['label']} {_tp_fmt(S['price'])} 且站不回",
+                S['price'],anchor,px(S2)))
+    # Risk notes from actual numbers only.
+    nh,nl=_tp_num(night.get('h')),_tp_num(night.get('l'))
+    if nh is not None and nl is not None:
+        rng=(nh-nl)/anchor*100
+        if rng>=2:
+            plan['risks'].append(f"夜盤振幅 {rng:.1f}%，停損距離需放大")
+        else:
+            plan['risks'].append(f"夜盤振幅 {rng:.1f}%")
+    prem=day.get('prem')
+    if isinstance(prem,(int,float)) and math.isfinite(prem) and abs(prem)>=0.5:
+        plan['risks'].append(f"期現基差 {prem:+.2f}%，期現背離，留意收斂方向")
+    vix=(analyzer.signals or {}).get('vix')
+    if isinstance(vix,(int,float)) and math.isfinite(vix) and vix>=25:
+        plan['risks'].append(f"VIX {vix:.2f} 高檔，波動風險高")
+    return plan
+
 def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_str):
     spot=parsed['spot']; closes=tech.get('closes',[]); spot5=[]; spot5Dates=[]
     raw_history=_filter_history_to_t0(tech.get('raw',[]) or [],parsed.get('meta',{}).get('t0_date'))
@@ -2346,6 +2529,7 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
             'factor_details': analyzer.factor_details, 'factor_quality': analyzer.factor_quality,
             'regime': analyzer.gen_bias_card()['regime'], 'factor_str': analyzer.gen_bias_card()['factor_str'],
             'look': analyzer.gen_bias_card()['look'], 'compass': analyzer.gen_bias_card()['compass'], 'target': analyzer.gen_bias_card()['target'],
+            'trade_plan': build_trade_plan(parsed, analyzer),
             'cards': cards_41,
             'cards_41_count': len(cards_41),  # Legacy alias: internal narrative card count, not visible block count.
             'analysis_card_count': len(cards_41),

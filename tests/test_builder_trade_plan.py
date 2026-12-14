@@ -1,0 +1,164 @@
+"""Trade-plan card rule engine (approved design 2026-12-14).
+
+Direction by Bias bucket with calibration confidence, key-level ladder
+anchored at TX night close (±3% band), scenarios with stop/target/RR,
+risk notes. All narrative generated from the day's numbers; missing
+inputs degrade gracefully, never fabricated.
+"""
+import unittest
+
+from scripts.v9_pro_builder import build_trade_plan
+
+
+class _Analyzer:
+    def __init__(self, bias, details=None, vix=None):
+        self.bias_score = bias
+        self.factor_details = details or [
+            {"name": "現貨趨勢", "status": "active", "contribution": -5.05},
+            {"name": "美股費半", "status": "active", "contribution": 3.20},
+        ]
+        self.signals = {"vix": vix}
+
+
+def _parsed_20261211():
+    return {
+        "spot": {"close": 36814.39, "open": 37758.85, "high": 37758.85, "low": 36743.82},
+        "tx": {
+            "day": {"o": 37500.0, "h": 37584.0, "l": 36480.0, "c": 36554.0,
+                    "basis": -260.39, "prem": -0.71},
+            "night": {"o": 36659.0, "h": 37499.0, "l": 36180.0, "c": 37301.0},
+        },
+        "options": {"putWall": 36900.0, "callWall": 42000.0,
+                    "gammaWall": 36600.0, "flip": 35190.46},
+    }
+
+
+class TradePlanBucketTests(unittest.TestCase):
+    def test_bucket_boundaries(self):
+        cases = [(29, "strong_short", "強空"), (30, "weak_short", "弱空"),
+                 (39, "weak_short", "弱空"), (40, "neutral", "中性等待"),
+                 (49, "neutral", "中性等待"), (50, "long", "偏多"),
+                 (80, "long", "偏多")]
+        for bias, code, label in cases:
+            plan = build_trade_plan(_parsed_20261211(), _Analyzer(bias))
+            self.assertEqual(plan["direction"], code, bias)
+            self.assertEqual(plan["direction_label"], label, bias)
+            self.assertIn("歷史樣本有限", plan["confidence_text"], bias)
+
+    def test_confidence_carries_calibration_numbers(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(36))
+        self.assertIn("-0.24%", plan["confidence_text"])
+        self.assertIn("n=14", plan["confidence_text"])
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(20))
+        self.assertIn("-2.20%", plan["confidence_text"])
+
+
+class TradePlanLadderTests(unittest.TestCase):
+    def test_20261211_ladder_matches_design_example(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(36))
+        self.assertEqual(plan["anchor"], 37301.0)
+        self.assertEqual(plan["anchor_label"], "夜盤收")
+        got = [(l["label"], l["price"], l["dist_pts"]) for l in plan["levels"]]
+        self.assertEqual(got, [
+            ("前日高", 37758.85, 458),
+            ("夜盤高", 37499.0, 198),
+            ("Put Wall", 36900.0, -401),
+            ("Gamma Wall", 36600.0, -701),
+            ("夜盤低", 36180.0, -1121),
+        ])
+
+    def test_far_walls_and_flip_excluded_by_band(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(36))
+        labels = [l["label"] for l in plan["levels"]]
+        self.assertNotIn("Call Wall", labels)   # +14% from anchor
+        self.assertNotIn("Gamma Flip", labels)  # -5.7% from anchor
+
+    def test_missing_walls_flip_degrade_gracefully(self):
+        parsed = _parsed_20261211()
+        parsed["options"] = {"putWall": None, "callWall": None,
+                             "gammaWall": None, "flip": None}
+        plan = build_trade_plan(parsed, _Analyzer(36))
+        labels = [l["label"] for l in plan["levels"]]
+        self.assertIn("夜盤高", labels)
+        self.assertNotIn("Put Wall", labels)
+        # Breakdown scenario needs a support level; night low still serves.
+        types = [s["type"] for s in plan["scenarios"]]
+        self.assertIn("main", types)
+
+
+class TradePlanScenarioTests(unittest.TestCase):
+    def test_weak_short_scenarios_and_rr_flag(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(36))
+        by_type = {s["type"]: s for s in plan["scenarios"]}
+        main = by_type["main"]
+        self.assertEqual(main["direction"], "做空")
+        self.assertEqual(main["entry"], 37499.0)
+        self.assertEqual(main["stop"], 37758.85)
+        self.assertEqual(main["target"], 36900.0)
+        self.assertGreater(main["rr"], 1)
+        self.assertIsNone(main["rr_flag"])
+        breakdown = by_type["breakdown"]
+        self.assertEqual(breakdown["entry"], 36900.0)
+        self.assertEqual(breakdown["target"], 36600.0)
+        self.assertLess(breakdown["rr"], 1)
+        self.assertIn("不划算", breakdown["rr_flag"])
+        self.assertIn("失效", by_type["invalidation"]["trigger"])
+
+    def test_neutral_waits_with_triggers(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(45))
+        wait = plan["scenarios"][0]
+        self.assertEqual(wait["type"], "wait")
+        self.assertIn("今日無明確機會", wait["trigger"])
+        self.assertIn("37,499", wait["trigger"])
+        self.assertIn("36,900", wait["trigger"])
+
+    def test_long_mirror_scenarios(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(60))
+        by_type = {s["type"]: s for s in plan["scenarios"]}
+        self.assertEqual(by_type["main"]["direction"], "做多")
+        self.assertEqual(by_type["main"]["entry"], 36900.0)
+        self.assertEqual(by_type["main"]["target"], 37499.0)
+        self.assertIn("breakout", by_type)
+        self.assertIn("invalidation", by_type)
+
+    def test_no_levels_waits_without_fabrication(self):
+        parsed = {"spot": {"close": None, "high": None, "low": None},
+                  "tx": {"day": {}, "night": {"c": 37000.0}},
+                  "options": {}}
+        plan = build_trade_plan(parsed, _Analyzer(36))
+        self.assertEqual(plan["levels"], [])
+        self.assertEqual(plan["scenarios"][0]["type"], "wait")
+        self.assertIsNone(plan["scenarios"][0]["entry"])
+
+    def test_no_anchor_waits(self):
+        parsed = {"spot": {}, "tx": {"day": {}, "night": {}}, "options": {}}
+        plan = build_trade_plan(parsed, _Analyzer(36))
+        self.assertIsNone(plan["anchor"])
+        self.assertEqual(plan["scenarios"][0]["type"], "wait")
+
+
+class TradePlanRiskTests(unittest.TestCase):
+    def test_risks_from_numbers(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(36, vix=23.25))
+        joined = "；".join(plan["risks"])
+        self.assertIn("夜盤振幅 3.5%", joined)
+        self.assertIn("停損距離需放大", joined)
+        self.assertIn("基差 -0.71%", joined)
+        self.assertNotIn("VIX", joined)
+
+    def test_vix_high_flagged(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(36, vix=31.5))
+        self.assertTrue(any("VIX 31.50" in r for r in plan["risks"]))
+
+    def test_basis_text_follows_contributions(self):
+        details = [{"name": "外資現貨", "status": "active", "contribution": 4.0},
+                   {"name": "PCR", "status": "active", "contribution": -1.0},
+                   {"name": "MACD", "status": "disabled", "contribution": -9.0}]
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(60, details))
+        self.assertIn("最大正貢獻 外資現貨 +4.00", plan["basis_text"])
+        self.assertIn("最大負貢獻 PCR -1.00", plan["basis_text"])
+        self.assertNotIn("MACD", plan["basis_text"])
+
+
+if __name__ == "__main__":
+    unittest.main()
