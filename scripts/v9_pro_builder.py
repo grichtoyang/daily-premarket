@@ -1379,6 +1379,12 @@ def parse_data_report(report_path):
     dealer_fut_oi=must_get(r"自營商多空淨 OI \| ([-\+0-9,]+|unavailable) \|","自營OI"); top10_oi=must_get(r"前十大交易人多空淨 OI \| ([-\+0-9,]+|unavailable) \|","前十大OI")
     institutional_oi_total=calculate_institutional_oi_total([foreign_fut_oi,trust_fut_oi,dealer_fut_oi])
     foreign_day_net=optional_get(r"外資日盤多空淨交易量 \| ([-\+0-9,]+) \|"); foreign_night_net=optional_get(r"外資夜盤多空淨交易量 \| ([-\+0-9,]+) \|")
+    contract_month_match=re.search(r"近月契約月份：(\d{6})", text)
+    contract_month=contract_month_match.group(1) if contract_month_match else None
+    expiry_code_match=re.search(r"\| 到期月份／到期日 \| ([0-9A-Za-z]+) \|", text)
+    options_expiry_code=expiry_code_match.group(1) if expiry_code_match else None
+    gamma_expiry_match=re.search(r"\| Gamma Wall 來源到期日 \| (\d{4}-\d{2}-\d{2}) \|", text)
+    gamma_expiry_date=gamma_expiry_match.group(1) if gamma_expiry_match else None
     call_vol=must_get(r"Call 總成交量 \| ([0-9,]+|unavailable) \|","Call成交"); call_oi=must_get(r"Call 總未平倉量 OI \| ([0-9,]+|unavailable) \|","Call OI")
     put_vol=must_get(r"Put 總成交量 \| ([0-9,]+|unavailable) \|","Put成交"); put_oi=must_get(r"Put 總未平倉量 OI \| ([0-9,]+|unavailable) \|","Put OI")
     pcr=optional_get(r"Put／Call Ratio \| ([0-9.]+) \|")
@@ -1493,8 +1499,8 @@ def parse_data_report(report_path):
         'turnover': {'listed': listed_turnover, 'otc': otc_turnover, 'total': total_turnover},
         'inst': {'foreign': foreign_inst, 'trust': trust_inst, 'dealer': dealer_inst, 'all': all_inst},
         'tx': {'day': {'o': fut_day_o, 'h': fut_day_h, 'l': fut_day_l, 'c': fut_day_c, 'diff': fut_day_diff, 'pct': fut_day_pct, 'vol': fut_day_vol, 'basis': basis, 'prem': basis_pct}, 'night': {'o': fut_night_o, 'h': fut_night_h, 'l': fut_night_l, 'c': fut_night_c, 'diff': fut_night_diff, 'pct': fut_night_pct, 'vol': fut_night_vol, 'change': night_change}},
-        'futures': {'foreign_oi': foreign_fut_oi, 'trust_oi': trust_fut_oi, 'dealer_oi': dealer_fut_oi, 'institutional_oi_total': institutional_oi_total, 'top10': top10_oi, 'top10_change_note': futures_rollover_note, 'foreign_day': foreign_day_net, 'foreign_night': foreign_night_net},
-        'options': {'callVol': call_vol, 'callOi': call_oi, 'putVol': put_vol, 'putOi': put_oi, 'pcr': pcr, 'callWall': call_wall, 'putWall': put_wall, 'gammaWall': gamma_wall, 'flip': gamma_flip, 'flipDate': gamma_flip_date if not gamma_flip_is_stale else None, 'flipSource': gamma_flip_source if not gamma_flip_is_stale else None, 'flipStatus': 'stale_proxy' if gamma_flip_is_stale else ('current_day' if gamma_flip is not None and gamma_flip_date==t0_date else 'missing'), 'referenceFlip': gamma_flip_reference, 'referenceFlipDate': gamma_flip_reference_date, 'referenceFlipSource': gamma_flip_reference_source, 'extendedFlip': extended_flip, 'maxPain': max_pain, 'netGex1pct': gex_payload.get('net_gex_1pct'), 'grossGex1pct': gex_payload.get('gross_gex_1pct'), 'gexLevels': gex_levels, 'gexDate': gex_payload.get('date'), 'gexStatus': gex_status, 'callOiDist': call_oi_table, 'putOiDist': put_oi_table, 'instOpt': opt_inst_table, 'instOptForce': opt_inst_force_table, 'instOptForceAnalysis': build_option_force_analysis(opt_inst_force_table, opt_inst_table), 'top10Call': opt_top10_call, 'top10Put': opt_top10_put, 'top10ChangeNote': options_rollover_note},
+        'futures': {'foreign_oi': foreign_fut_oi, 'trust_oi': trust_fut_oi, 'dealer_oi': dealer_fut_oi, 'institutional_oi_total': institutional_oi_total, 'top10': top10_oi, 'top10_change_note': futures_rollover_note, 'foreign_day': foreign_day_net, 'foreign_night': foreign_night_net, 'contract_month': contract_month},
+        'options': {'callVol': call_vol, 'callOi': call_oi, 'putVol': put_vol, 'putOi': put_oi, 'pcr': pcr, 'callWall': call_wall, 'putWall': put_wall, 'gammaWall': gamma_wall, 'flip': gamma_flip, 'flipDate': gamma_flip_date if not gamma_flip_is_stale else None, 'flipSource': gamma_flip_source if not gamma_flip_is_stale else None, 'flipStatus': 'stale_proxy' if gamma_flip_is_stale else ('current_day' if gamma_flip is not None and gamma_flip_date==t0_date else 'missing'), 'referenceFlip': gamma_flip_reference, 'referenceFlipDate': gamma_flip_reference_date, 'referenceFlipSource': gamma_flip_reference_source, 'extendedFlip': extended_flip, 'maxPain': max_pain, 'netGex1pct': gex_payload.get('net_gex_1pct'), 'grossGex1pct': gex_payload.get('gross_gex_1pct'), 'gexLevels': gex_levels, 'gexDate': gex_payload.get('date'), 'gexStatus': gex_status, 'callOiDist': call_oi_table, 'putOiDist': put_oi_table, 'instOpt': opt_inst_table, 'instOptForce': opt_inst_force_table, 'instOptForceAnalysis': build_option_force_analysis(opt_inst_force_table, opt_inst_table), 'top10Call': opt_top10_call, 'top10Put': opt_top10_put, 'top10ChangeNote': options_rollover_note, 'expiry_code': options_expiry_code, 'gamma_expiry_date': gamma_expiry_date},
         'news': rank_news_events(news_events),
     }
 
@@ -2541,7 +2547,279 @@ def _night_scenario_consideration(parsed, night, day, anchor, R, S, direction, l
             'nearest_support':S['label'] if S else None,
             'text':text}
 
-def build_trade_plan(parsed, analyzer, ladder=None):
+# ===== Phase 3: multi-day institutional / OI series + settlement =====
+# Historical DATA_REPORTs already in the repo are the source; no new fetch.
+# Honesty rules: missing days/fields stay gaps (never interpolated/carried),
+# suspect-duplicate and confirmed non-trading-day reports are excluded with
+# the same discipline as seeding, streaks break across report gaps, and
+# implausible historical values (old-report basis blowups, partial-scope
+# SBL) are excluded and counted rather than presented as trend.
+
+def _series_num(value):
+    try:
+        v=float(value)
+    except (TypeError,ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+def _series_row(parsed):
+    inst=parsed.get('inst',{}) or {}; fut=parsed.get('futures',{}) or {}
+    margin=parsed.get('margin',{}) or {}; options=parsed.get('options',{}) or {}
+    day=(parsed.get('tx',{}) or {}).get('day',{}) or {}
+    basis=_series_num(day.get('basis')); prem=_series_num(day.get('prem'))
+    basis_excluded=False
+    if basis is not None and prem is not None and abs(prem)>3:
+        # Old reports contain basis blowups (e.g. +9.54% on 2026-11-23)
+        # that cannot be a real TX basis; exclude, never chart as trend.
+        basis=None; basis_excluded=True
+    sbl_balance=_series_num(margin.get('borrowed_sell'))
+    sbl_change=_series_num(margin.get('borrowed_sell_diff'))
+    sbl_excluded=False
+    if margin.get('borrowed_sell_diff_scope')!="上市+上櫃":
+        # Partial-scope SBL (OTC-only early reports) is a different series;
+        # mixing scopes fabricates a 500x jump. Keep only full scope.
+        if sbl_balance is not None or sbl_change is not None:
+            sbl_excluded=True
+        sbl_balance=None; sbl_change=None
+    return {
+        'foreign_spot':_series_num(inst.get('foreign')),
+        'trust_spot':_series_num(inst.get('trust')),
+        'dealer_spot':_series_num(inst.get('dealer')),
+        'inst_all':_series_num(inst.get('all')),
+        'foreign_fut_oi':_series_num(fut.get('foreign_oi')),
+        'top10_oi':_series_num(fut.get('top10')),
+        'margin_finance':_series_num(margin.get('finance')),
+        'margin_finance_diff':_series_num(margin.get('finance_diff')),
+        'margin_short':_series_num(margin.get('short')),
+        'margin_ratio':_series_num(margin.get('ratio')),
+        'sbl_sold_balance':sbl_balance,
+        'sbl_sold_change':sbl_change,
+        'pcr':_series_num(options.get('pcr')),
+        'basis':basis,'basis_pct':prem if basis is not None else None,
+        '_basis_excluded':basis_excluded,'_sbl_excluded':sbl_excluded,
+    }
+
+_SERIES_FIELDS=(
+    ('foreign_spot','外資現貨','億元'),('trust_spot','投信','億元'),
+    ('dealer_spot','自營商','億元'),('inst_all','三大法人合計','億元'),
+    ('foreign_fut_oi','外資期貨淨OI','口'),('top10_oi','前十大淨OI','口'),
+    ('margin_finance','融資餘額','億元'),('margin_finance_diff','融資增減','億元'),
+    ('margin_short','融券餘額','張'),('margin_ratio','融資維持率','%'),
+    ('sbl_sold_balance','借券賣出餘額','張'),('sbl_sold_change','借券賣出增減','張'),
+    ('pcr','PCR','倍'),('basis','日盤基差','點'),
+)
+
+def _series_streak(rows, field):
+    """(sign, length) of same-sign run ending at latest row.
+
+    Breaks on missing/zero values and on report gaps (non-adjacent
+    sessions per _session_gap; unknown calendar also breaks, honest).
+    """
+    if not rows:
+        return None,0
+    latest=rows[-1].get(field)
+    if latest is None or latest==0:
+        return None,0
+    sign=1 if latest>0 else -1; length=0
+    for i in range(len(rows)-1,-1,-1):
+        value=rows[i].get(field)
+        if value is None or value==0 or (value>0)!=(sign>0):
+            break
+        if i<len(rows)-1 and _session_gap(rows[i]['date'],rows[i+1]['date'])!=1:
+            break
+        length+=1
+    return sign,length
+
+def _series_cum(rows, field, n):
+    """Sum of last n rows; (total, present_count, span_dates) honest gaps."""
+    window=rows[-n:]
+    values=[r.get(field) for r in window if r.get(field) is not None]
+    if not values:
+        return None,0,None
+    return round(sum(values),1),len(values),(window[0]['date'],window[-1]['date'])
+
+def build_institutional_series(as_of_iso, report_dir="data_reports", window=20,
+                               parse_fn=None, current_parsed=None):
+    """Multi-day series from committed DATA_REPORTs up to as_of (inclusive)."""
+    parse_fn=parse_fn or parse_data_report
+    cutoff=_t0_iso_date(as_of_iso)
+    result={'window':window,'as_of':cutoff,'rows':[],'facts':[],
+            'excluded':{'non_trading_day':[],'suspect_duplicate':[],
+                        'implausible_basis':0,'partial_scope_sbl':0},
+            'calendar_unknown':False,'note':None}
+    if not cutoff:
+        result['note']='as_of 日期無效，連續序列 unavailable'
+        return result
+    paths=[]
+    for path in sorted(pathlib.Path(report_dir).glob("DATA_REPORT_*.md")):
+        match=re.search(r"DATA_REPORT_(\d{8})\.md$",path.name)
+        if not match:
+            continue
+        report_date=_t0_iso_date(match.group(1))
+        if report_date and report_date<=cutoff:
+            paths.append((report_date,path))
+    kept=[]; previous_kept=None
+    for report_date,path in paths:
+        status=_is_trading_day_iso(report_date)
+        if status is False:
+            result['excluded']['non_trading_day'].append(report_date)
+            continue
+        if status is None:
+            result['calendar_unknown']=True
+        if current_parsed is not None and report_date==cutoff:
+            parsed=current_parsed
+        else:
+            try:
+                parsed=parse_fn(path)
+            except Exception:
+                continue  # unparseable historical report = honest gap
+        spot=parsed.get('spot') or {}
+        if previous_kept is not None:
+            suspect,_evidence=_suspect_duplicate_spot(spot,previous_kept[1])
+            if suspect:
+                result['excluded']['suspect_duplicate'].append(report_date)
+                continue
+        kept.append((report_date,parsed))
+        previous_kept=(report_date,spot)
+    kept=kept[-max(1,int(window)):]
+    rows=[]
+    for report_date,parsed in kept:
+        row={'date':report_date}
+        row.update(_series_row(parsed))
+        if row.pop('_basis_excluded'):
+            result['excluded']['implausible_basis']+=1
+        if row.pop('_sbl_excluded'):
+            result['excluded']['partial_scope_sbl']+=1
+        rows.append(row)
+    # OI day change only across adjacent sessions; gaps stay None.
+    for i,row in enumerate(rows):
+        change=None
+        if i>0 and row.get('foreign_fut_oi') is not None \
+                and rows[i-1].get('foreign_fut_oi') is not None \
+                and _session_gap(rows[i-1]['date'],row['date'])==1:
+            change=row['foreign_fut_oi']-rows[i-1]['foreign_fut_oi']
+        row['foreign_fut_oi_change']=change
+    result['rows']=rows
+    if len(rows)<2:
+        result['note']='歷史報告不足，僅單日快照，連續序列 unavailable'
+        return result
+    # Derived facts, generated from the numbers only.
+    facts=[]
+    for field,label,unit in _SERIES_FIELDS[:4]:
+        sign,length=_series_streak(rows,field)
+        cum5,present5,_span=_series_cum(rows,field,5)
+        cum10,present10,_span10=_series_cum(rows,field,10)
+        if sign is not None and length>=2:
+            facts.append(f"{label}連續{length}日{'買超' if sign>0 else '賣超'}")
+        if cum5 is not None and present5>=3:
+            facts.append(f"{label}近{present5}日累計{cum5:+,.1f}億元")
+        if field=='foreign_spot' and cum10 is not None and present10>=5:
+            facts.append(f"外資現貨近{present10}日累計{cum10:+,.1f}億元")
+    oi_rows=[r for r in rows if r.get('foreign_fut_oi') is not None]
+    if oi_rows:
+        latest=oi_rows[-1]['foreign_fut_oi']
+        change=rows[-1].get('foreign_fut_oi_change')
+        text=f"外資期貨淨OI {latest:+,.0f}口"
+        if change is not None:
+            text+=f"，單日變化{change:+,.0f}口（{'空單回補' if latest<0 and change>0 else '空單增加' if latest<0 and change<0 else '多單增加' if change>0 else '多單減少' if change<0 else '持平'}）"
+        facts.append(text)
+        sign,length=_series_streak(rows,'foreign_fut_oi_change')
+        if sign is not None and length>=2:
+            facts.append(f"外資期貨OI連續{length}日{'增加' if sign>0 else '減少'}")
+    pcr_values=[r['pcr'] for r in rows[-5:] if r.get('pcr') is not None]
+    if rows[-1].get('pcr') is not None and len(pcr_values)>=3:
+        facts.append(f"PCR {rows[-1]['pcr']:.2f}，近{len(pcr_values)}日均值{sum(pcr_values)/len(pcr_values):.2f}")
+    basis_values=[r['basis'] for r in rows[-5:] if r.get('basis') is not None]
+    if rows[-1].get('basis') is not None and len(basis_values)>=3:
+        facts.append(f"日盤基差{rows[-1]['basis']:+,.0f}點，近{len(basis_values)}日均值{sum(basis_values)/len(basis_values):+,.0f}點")
+    if rows[-1].get('margin_ratio') is not None:
+        facts.append(f"融資維持率{rows[-1]['margin_ratio']:.1f}%")
+    # Report-gap honesty: missing sessions inside the window.
+    gaps=[]
+    for i in range(1,len(rows)):
+        gap=_session_gap(rows[i-1]['date'],rows[i]['date'])
+        if gap is not None and gap>1:
+            gaps.append(f"{rows[i-1]['date']}→{rows[i]['date']}缺{gap-1}個交易日報告")
+    if gaps:
+        facts.append("報告缺口："+"；".join(gaps)+"（累計與連續天數僅計已取得報告）")
+    result['facts']=facts
+    return result
+
+def _third_wednesday(year, month):
+    first=datetime(year,month,1).date()
+    offset=(2-first.weekday())%7  # Wednesday == 2
+    return first+timedelta(days=offset+14)
+
+def build_settlement_info(parsed, as_of_iso, anchor=None):
+    """TX monthly settlement countdown from the report's contract month.
+
+    Settlement = third Wednesday of the contract month, shifted forward
+    to the next trading day when it falls on a TWSE closure. Calendar
+    unknown -> unadjusted date flagged, trading-day count unavailable.
+    Missing contract month -> unavailable, never guessed. The weekly
+    options expiry code (e.g. 202612F2) is shown as-is, not decoded.
+    """
+    fut=parsed.get('futures',{}) or {}; options=parsed.get('options',{}) or {}
+    info={'contract_month':fut.get('contract_month'),
+          'options_expiry_code':options.get('expiry_code'),
+          'gamma_expiry_date':options.get('gamma_expiry_date'),
+          'settlement_date':None,'adjusted':False,'calendar_unknown':False,
+          'calendar_days':None,'trading_days':None,'status':'unavailable',
+          'max_pain':_series_num(options.get('maxPain')),
+          'max_pain_dist_pts':None,'max_pain_dist_pct':None,'text':None}
+    if anchor is not None and info['max_pain'] is not None:
+        info['max_pain_dist_pts']=round(info['max_pain']-anchor)
+        info['max_pain_dist_pct']=round((info['max_pain']-anchor)/anchor*100,2)
+    month=str(fut.get('contract_month') or '')
+    as_of=_t0_iso_date(as_of_iso)
+    if not re.fullmatch(r"\d{6}",month) or not as_of:
+        info['text']='結算日 unavailable（報告未提供近月契約月份，不推估）'
+        return info
+    settle=_third_wednesday(int(month[:4]),int(month[4:6]))
+    cursor=settle
+    for _ in range(15):
+        status=_is_trading_day_iso(cursor.isoformat())
+        if status is None:
+            info['calendar_unknown']=True
+            break
+        if status:
+            break
+        cursor+=timedelta(days=1)
+    info['adjusted']=cursor!=settle and not info['calendar_unknown']
+    settle=cursor
+    info['settlement_date']=settle.isoformat()
+    as_of_date=datetime.strptime(as_of,'%Y-%m-%d').date()
+    info['calendar_days']=(settle-as_of_date).days
+    if info['calendar_days']<0:
+        info['status']='past'
+    elif info['calendar_days']==0:
+        info['status']='today'
+    else:
+        info['status']='upcoming'
+        gap=_session_gap(as_of,settle.isoformat())
+        info['trading_days']=gap  # sessions after as_of up to settlement
+    parts=[f"台指期{month}月結算日 {info['settlement_date']}"]
+    if info['adjusted']:
+        parts.append("（第三週三遇休市順延）")
+    if info['calendar_unknown']:
+        parts.append("（交易日曆 unavailable，未做休市調整確認）")
+    if info['status']=='today':
+        parts.append("即今日結算")
+    elif info['status']=='upcoming':
+        if info['trading_days'] is not None:
+            parts.append(f"距今{info['trading_days']}個交易日")
+        else:
+            parts.append(f"距今{info['calendar_days']}個日曆日（交易日數 unavailable）")
+    else:
+        parts.append("已過（近月契約月份可能已換月，留意）")
+    if info['max_pain'] is not None and info['max_pain_dist_pts'] is not None:
+        parts.append(f"Max Pain {info['max_pain']:,.0f}（距錨點{info['max_pain_dist_pts']:+,.0f}點）")
+    if info['options_expiry_code']:
+        parts.append(f"選擇權主到期 {info['options_expiry_code']}")
+    info['text']="；".join(parts)
+    return info
+
+def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None):
     """Rule-based pre-market trade plan from existing parsed fields only.
 
     Key levels come from the single level_ladder (Phase 1); scenario
@@ -2706,6 +2984,20 @@ def build_trade_plan(parsed, analyzer, ladder=None):
         plan['risks'].append(f"VIX {vix:.2f} 高檔，波動風險高")
     if plan.get('atr14'):
         plan['risks'].append(f"ATR14 約 {plan['atr14']:,} 點，停損距離需與波動匹配")
+    # Phase 3 evidence: multi-day series facts + settlement. Evidence only;
+    # direction/scenarios above are unchanged (no new instruction logic).
+    _facts=list((series or {}).get('facts') or [])
+    plan['series_evidence']=([f for f in _facts if f.startswith('外資')]
+                             +[f for f in _facts if not f.startswith('外資')])[:4]
+    plan['settlement']=settlement
+    if settlement and settlement.get('text'):
+        trading_days=settlement.get('trading_days')
+        if settlement.get('status')=='today':
+            plan['risks'].append("今日月結算：結算價與 Max Pain 引力主導，方向計畫權重降低")
+        elif trading_days is not None and trading_days<=3:
+            plan['risks'].append(
+                f"距月結算 {settlement['settlement_date']} 僅{trading_days}個交易日，"
+                "結算前波動與部位調整風險高")
     return plan
 
 def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_str):
@@ -2742,6 +3034,13 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
     if 'flip' in _ladder_sources:
         key_levels.append({'t':f"Flip {int(_ladder_sources['flip'])//1000}K", 'v': int(_ladder_sources['flip']), 'type':"F"})
 
+    # Phase 3: multi-day series from committed reports (parse ~0.3s for
+    # the full archive; window 20 sessions) + settlement countdown.
+    institutional_series=build_institutional_series(
+        parsed['meta'].get('t0_date'), current_parsed=parsed)
+    settlement_info=build_settlement_info(
+        parsed, parsed['meta'].get('t0_date'), anchor=level_ladder.get('anchor'))
+
     final={
         'meta': {
             'version': 'v9-pro-17F',
@@ -2775,7 +3074,7 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
             'pcr': parsed['options']['pcr'], 'callWall': parsed['options']['callWall'], 'putWall': parsed['options']['putWall'], 'gammaWall': parsed['options']['gammaWall'], 'flip': parsed['options']['flip'], 'flipDate': parsed['options']['flipDate'], 'flipSource': parsed['options']['flipSource'], 'flipStatus': parsed['options']['flipStatus'], 'referenceFlip': parsed['options']['referenceFlip'], 'referenceFlipDate': parsed['options']['referenceFlipDate'], 'referenceFlipSource': parsed['options']['referenceFlipSource'], 'extendedFlip': parsed['options']['extendedFlip'], 'maxPain': parsed['options']['maxPain'],
             'netGex1pct': parsed['options']['netGex1pct'], 'grossGex1pct': parsed['options']['grossGex1pct'], 'gexLevels': parsed['options']['gexLevels'], 'gexDate': parsed['options']['gexDate'], 'gexStatus': parsed['options']['gexStatus'],
             'callOiDist': parsed['options']['callOiDist'], 'putOiDist': parsed['options']['putOiDist'], 'instOpt': parsed['options']['instOpt'],
-            'instOptForce': parsed['options']['instOptForce'], 'instOptForceAnalysis': parsed['options']['instOptForceAnalysis'], 'top10Call': parsed['options']['top10Call'], 'top10Put': parsed['options']['top10Put'], 'top10ChangeNote': parsed['options'].get('top10ChangeNote')
+            'instOptForce': parsed['options']['instOptForce'], 'instOptForceAnalysis': parsed['options']['instOptForceAnalysis'], 'top10Call': parsed['options']['top10Call'], 'top10Put': parsed['options']['top10Put'], 'top10ChangeNote': parsed['options'].get('top10ChangeNote'), 'expiryCode': parsed['options'].get('expiry_code'), 'gammaExpiryDate': parsed['options'].get('gamma_expiry_date')
         },
         'markets': markets, 'marketPct': marketPct,
         'technical': {'rsi': tech.get('rsi'), 'macd': tech.get('macd'), 'macd_signal': tech.get('macd_signal'), 'macd_hist': tech.get('macd_hist'), 'k': tech.get('k'), 'd': tech.get('d'), 'source': tech.get('source'), 'valid': tech.get('valid'), 'latest_date': tech.get('latest_date'), 'dates': tech.get('dates',[])[-30:], 'closes': tech.get('closes',[])[-30:], 'highs': tech.get('highs',[])[-30:], 'lows': tech.get('lows',[])[-30:], 'volumes': tech.get('volumes',[])[-30:], 'volume_ratio': tech.get('volume_ratio')},
@@ -2784,8 +3083,11 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
             'factor_details': analyzer.factor_details, 'factor_quality': analyzer.factor_quality,
             'regime': analyzer.gen_bias_card()['regime'], 'factor_str': analyzer.gen_bias_card()['factor_str'],
             'look': analyzer.gen_bias_card()['look'], 'compass': analyzer.gen_bias_card()['compass'], 'target': analyzer.gen_bias_card()['target'],
-            'trade_plan': build_trade_plan(parsed, analyzer, level_ladder),
+            'trade_plan': build_trade_plan(parsed, analyzer, level_ladder,
+                                          institutional_series, settlement_info),
             'level_ladder': level_ladder,
+            'institutional_series': institutional_series,
+            'settlement': settlement_info,
             'cards': cards_41,
             'cards_41_count': len(cards_41),  # Legacy alias: internal narrative card count, not visible block count.
             'analysis_card_count': len(cards_41),

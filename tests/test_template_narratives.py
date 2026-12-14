@@ -179,7 +179,7 @@ if(out.target.includes("偏空觸發")) throw Error("above pivot trend target mu
         compass = extract(
             self.html,
             "compass:`現貨外資${o.foreign==null",
-            "不能宣稱外資正在連續加碼或減碼。`",
+            "連續加碼或減碼判讀以序列卡為準。`",
         )
         target = extract(
             self.html,
