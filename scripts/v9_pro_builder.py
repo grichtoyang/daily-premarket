@@ -3000,6 +3000,283 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
                 "結算前波動與部位調整風險高")
     return plan
 
+# ===== Phase 5: forward plan-vs-actual review loop =====
+# Each build archives that day's trade plan to dashboards/plan_history.json
+# (bot-committed with the other dashboard artifacts) and settles earlier
+# plans against the true next trading session's TX day OHLC. Forward-only:
+# no replay backfill is mixed in (Phase 4 replay stays a separate offline
+# report). Settlement never fabricates intraday order: stop+target both
+# touched in one session is "ambiguous" with conservative/optimistic point
+# bounds. Archive failure must never break the dashboard build.
+PLAN_HISTORY_PATH = "dashboards/plan_history.json"
+_PLAN_REVIEW_CAVEAT = ("前瞻實盤累積中，樣本小；停損與目標同日觸及時先後不可知"
+                       "（無盤中路徑），點數以保守～樂觀上下限呈現，不給單一勝率；"
+                       "未計交易成本與滑價。")
+
+def _next_trading_day_iso(iso):
+    """ISO date of the trading day after `iso`; None if calendar unknown."""
+    cursor = datetime.strptime(iso, '%Y-%m-%d').date()
+    for _ in range(31):
+        cursor += timedelta(days=1)
+        status = _is_trading_day_iso(cursor.isoformat())
+        if status is None:
+            return None
+        if status:
+            return cursor.isoformat()
+    return None
+
+def _plan_archive_entry(plan, t0_iso):
+    ns = plan.get('night_scenario') or {}
+    return {
+        'date': t0_iso,
+        'source': 'forward',
+        'direction': plan.get('direction'),
+        'direction_label': plan.get('direction_label'),
+        'bias': plan.get('bias'),
+        'anchor': plan.get('anchor'),
+        'anchor_label': plan.get('anchor_label'),
+        'night_relation': ns.get('relation'),
+        'night_classification': ns.get('classification'),
+        'levels': [{'label': l.get('label'), 'price': l.get('price'),
+                    'side': l.get('side'), 'strength': l.get('strength')}
+                   for l in (plan.get('levels') or [])],
+        'scenarios': [{'type': s.get('type'), 'title': s.get('title'),
+                       'direction': s.get('direction'), 'entry': s.get('entry'),
+                       'stop': s.get('stop'), 'target': s.get('target'),
+                       'rr': s.get('rr')}
+                      for s in (plan.get('scenarios') or [])],
+        'outcome': None,
+    }
+
+def _settle_scenario(scenario, ohlc):
+    """Settle one scenario against next-session TX day OHLC.
+
+    Returns dict with triggered/status/points bounds. Points are signed
+    in the scenario direction; ambiguous (stop and target both touched)
+    gives conservative=stop points, optimistic=target points.
+    """
+    stype = scenario.get('type')
+    direction = scenario.get('direction')
+    entry = _tp_num(scenario.get('entry'))
+    stop = _tp_num(scenario.get('stop'))
+    target = _tp_num(scenario.get('target'))
+    o, h, l, c = (_tp_num(ohlc.get(k)) for k in ('o', 'h', 'l', 'c'))
+    base = {'type': stype, 'triggered': False, 'status': 'not_triggered',
+            'points_conservative': 0, 'points_optimistic': 0,
+            'gap_through_stop': False}
+    if entry is None or h is None or l is None or c is None:
+        base['status'] = 'unavailable'
+        base['points_conservative'] = None
+        base['points_optimistic'] = None
+        return base
+    short = direction == '做空'
+    if stype == 'breakdown':
+        triggered = l <= entry
+    elif stype == 'breakout':
+        triggered = h >= entry
+    elif short:  # main short: rally reaches resistance entry
+        triggered = h >= entry
+    else:  # main long: pullback reaches support entry
+        triggered = l <= entry
+    if not triggered:
+        return base
+    base['triggered'] = True
+    def pts(price):
+        return round((entry - price) if short else (price - entry), 1)
+    stop_hit = stop is not None and (h >= stop if short else l <= stop)
+    target_hit = target is not None and (l <= target if short else h >= target)
+    if o is not None and stop is not None:
+        base['gap_through_stop'] = bool(o >= stop if short else o <= stop)
+    if stop_hit and target_hit:
+        base['status'] = 'ambiguous'
+        base['points_conservative'] = pts(stop)
+        base['points_optimistic'] = pts(target)
+    elif stop_hit:
+        base['status'] = 'stop'
+        base['points_conservative'] = base['points_optimistic'] = pts(stop)
+    elif target_hit:
+        base['status'] = 'target'
+        base['points_conservative'] = base['points_optimistic'] = pts(target)
+    else:
+        base['status'] = 'close'
+        base['points_conservative'] = base['points_optimistic'] = pts(c)
+    return base
+
+def _settle_plan_entry(entry, session_date, ohlc):
+    """Outcome dict for an archived plan settled on `session_date` OHLC."""
+    scenarios = [_settle_scenario(s, ohlc)
+                 for s in (entry.get('scenarios') or [])
+                 if s.get('type') in ('main', 'breakdown', 'breakout')]
+    main = next((s for s in scenarios if s['type'] == 'main'), None)
+    anchor = _tp_num(entry.get('anchor'))
+    close = _tp_num(ohlc.get('c'))
+    direction = entry.get('direction')
+    direction_hit = None
+    anchor_move = None
+    if anchor is not None and close is not None:
+        anchor_move = round(close - anchor, 1)
+        if direction in ('strong_short', 'weak_short'):
+            direction_hit = close < anchor
+        elif direction == 'long':
+            direction_hit = close > anchor
+    return {
+        'status': 'settled',
+        'session_date': session_date,
+        'ohlc': {k: _tp_num(ohlc.get(k)) for k in ('o', 'h', 'l', 'c')},
+        'scenarios': scenarios,
+        'main_status': main['status'] if main else None,
+        'main_triggered': bool(main and main['triggered']),
+        'points_conservative': main['points_conservative'] if main else None,
+        'points_optimistic': main['points_optimistic'] if main else None,
+        'direction_hit': direction_hit,
+        'anchor_move_pts': anchor_move,
+    }
+
+def _plan_review_stats(entries, key):
+    """Cumulative stats grouped by entry[key]; settled entries only."""
+    groups = {}
+    for e in entries:
+        outcome = e.get('outcome') or {}
+        if outcome.get('status') != 'settled':
+            continue
+        g = groups.setdefault(e.get(key) or 'unknown', {
+            'n_settled': 0, 'n_main': 0, 'n_triggered': 0, 'target': 0,
+            'stop': 0, 'ambiguous': 0, 'close': 0, 'not_triggered': 0,
+            'direction_hit': 0, 'direction_n': 0,
+            '_cons': 0.0, '_opt': 0.0})
+        g['n_settled'] += 1
+        if outcome.get('direction_hit') is not None:
+            g['direction_n'] += 1
+            g['direction_hit'] += 1 if outcome['direction_hit'] else 0
+        if outcome.get('main_status') is not None:
+            g['n_main'] += 1
+            status = outcome['main_status']
+            if status in ('target', 'stop', 'ambiguous', 'close',
+                          'not_triggered'):
+                g[status] += 1
+            if outcome.get('main_triggered'):
+                g['n_triggered'] += 1
+            if outcome.get('points_conservative') is not None:
+                g['_cons'] += outcome['points_conservative']
+                g['_opt'] += outcome['points_optimistic']
+    for g in groups.values():
+        cons, opt = g.pop('_cons'), g.pop('_opt')
+        g['ev_per_settled_day'] = ([round(cons / g['n_main'], 1),
+                                    round(opt / g['n_main'], 1)]
+                                   if g['n_main'] else None)
+        g['ev_per_triggered_day'] = ([round(cons / g['n_triggered'], 1),
+                                      round(opt / g['n_triggered'], 1)]
+                                     if g['n_triggered'] else None)
+    return groups
+
+def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
+                        report_dir="data_reports"):
+    """Archive today's plan, settle prior plans, return review summary.
+
+    Idempotent per T0 date: rebuilding the same date overwrites only that
+    date's plan fields and preserves its settled outcome. Settlement uses
+    the true next trading session only (calendar adjacency); a missing
+    next-session report or unknown calendar leaves the entry pending with
+    an honest status. Raises on unexpected errors; caller guards so the
+    dashboard build never breaks.
+    """
+    t0_iso = _t0_iso_date(parsed.get('meta', {}).get('t0_date'))
+    path = pathlib.Path(archive_path)
+    archive = {'version': 1, 'entries': []}
+    archive_note = None
+    if path.exists():
+        try:
+            loaded = json.loads(path.read_text(encoding='utf-8'))
+            if isinstance(loaded, dict) and isinstance(
+                    loaded.get('entries'), list):
+                archive = loaded
+            else:
+                archive_note = 'plan_history 格式異常，重新建立（舊檔未覆寫前已備份於 git 歷史）'
+        except Exception as e:
+            archive_note = f'plan_history 讀取失敗（{type(e).__name__}），重新建立'
+    entries = [e for e in archive['entries']
+               if isinstance(e, dict) and e.get('date')]
+    by_date = {e['date']: e for e in entries}
+
+    # Upsert today's plan (preserve any settled outcome for same date).
+    if t0_iso and plan and plan.get('direction'):
+        fresh = _plan_archive_entry(plan, t0_iso)
+        existing = by_date.get(t0_iso)
+        if existing and existing.get('outcome'):
+            fresh['outcome'] = existing['outcome']
+        by_date[t0_iso] = fresh
+
+    # Settle unsettled entries whose true next session report exists.
+    current_day = (parsed.get('tx', {}) or {}).get('day', {}) or {}
+    for date_iso in sorted(by_date):
+        entry = by_date[date_iso]
+        if entry.get('outcome') and entry['outcome'].get('status') == 'settled':
+            continue
+        if t0_iso and date_iso >= t0_iso:
+            continue  # today's/future plan: session not yet happened
+        next_iso = _next_trading_day_iso(date_iso)
+        if next_iso is None:
+            entry['outcome'] = {'status': 'pending',
+                                'reason': '交易日曆 unavailable，無法確認次一交易日'}
+            continue
+        if t0_iso and next_iso == t0_iso:
+            ohlc = current_day
+        else:
+            report_path = pathlib.Path(report_dir) / (
+                f"DATA_REPORT_{next_iso.replace('-', '')}.md")
+            if not report_path.exists():
+                entry['outcome'] = {
+                    'status': 'pending',
+                    'reason': f'次一交易日 {next_iso} 報告尚未取得'}
+                continue
+            ohlc = (parse_data_report(report_path).get('tx', {})
+                    or {}).get('day', {}) or {}
+        if any(_tp_num(ohlc.get(k)) is None for k in ('o', 'h', 'l', 'c')):
+            entry['outcome'] = {
+                'status': 'pending',
+                'reason': f'次一交易日 {next_iso} TX 日盤 OHLC unavailable'}
+            continue
+        entry['outcome'] = _settle_plan_entry(entry, next_iso, ohlc)
+
+    entries = [by_date[d] for d in sorted(by_date)]
+    archive['entries'] = entries
+    save_error = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(archive, ensure_ascii=False, indent=2),
+                        encoding='utf-8')
+    except Exception as e:
+        save_error = f'plan_history 寫入失敗（{type(e).__name__}: {e}）'
+        print(f"[V9-17F] plan archive save failed, build continues: {e}")
+
+    settled = [e for e in entries
+               if (e.get('outcome') or {}).get('status') == 'settled']
+    recent = []
+    for e in entries[-20:]:
+        o = e.get('outcome') or {}
+        recent.append({
+            'date': e['date'], 'direction_label': e.get('direction_label'),
+            'bias': e.get('bias'), 'night_relation': e.get('night_relation'),
+            'status': o.get('status') or 'pending',
+            'reason': o.get('reason'),
+            'session_date': o.get('session_date'),
+            'main_status': o.get('main_status'),
+            'points_conservative': o.get('points_conservative'),
+            'points_optimistic': o.get('points_optimistic'),
+            'direction_hit': o.get('direction_hit'),
+        })
+    return {
+        'status': 'ok' if not save_error else 'save_failed',
+        'note': archive_note or save_error,
+        'archive_path': str(path),
+        'total': len(entries), 'settled': len(settled),
+        'pending': len(entries) - len(settled),
+        'recent': recent,
+        'stats_by_bucket': _plan_review_stats(entries, 'direction'),
+        'stats_by_night': _plan_review_stats(entries, 'night_relation'),
+        'caveat': _PLAN_REVIEW_CAVEAT,
+    }
+
 def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_str):
     spot=parsed['spot']; closes=tech.get('closes',[]); spot5=[]; spot5Dates=[]
     raw_history=_filter_history_to_t0(tech.get('raw',[]) or [],parsed.get('meta',{}).get('t0_date'))
@@ -3040,6 +3317,20 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
         parsed['meta'].get('t0_date'), current_parsed=parsed)
     settlement_info=build_settlement_info(
         parsed, parsed['meta'].get('t0_date'), anchor=level_ladder.get('anchor'))
+
+    trade_plan=build_trade_plan(parsed, analyzer, level_ladder,
+                                institutional_series, settlement_info)
+    # Phase 5 forward review loop: archive + settle. Failure-safe by
+    # contract — the dashboard build must never break on archive I/O.
+    try:
+        plan_review=update_plan_archive(parsed, trade_plan)
+    except Exception as e:
+        print(f"[V9-17F] plan review unavailable, build continues: {e}")
+        plan_review={'status':'unavailable',
+                     'note':f'計畫覆盤 unavailable（{type(e).__name__}），不影響計畫本身',
+                     'total':0,'settled':0,'pending':0,'recent':[],
+                     'stats_by_bucket':{},'stats_by_night':{},
+                     'caveat':_PLAN_REVIEW_CAVEAT}
 
     final={
         'meta': {
@@ -3083,8 +3374,8 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
             'factor_details': analyzer.factor_details, 'factor_quality': analyzer.factor_quality,
             'regime': analyzer.gen_bias_card()['regime'], 'factor_str': analyzer.gen_bias_card()['factor_str'],
             'look': analyzer.gen_bias_card()['look'], 'compass': analyzer.gen_bias_card()['compass'], 'target': analyzer.gen_bias_card()['target'],
-            'trade_plan': build_trade_plan(parsed, analyzer, level_ladder,
-                                          institutional_series, settlement_info),
+            'trade_plan': trade_plan,
+            'plan_review': plan_review,
             'level_ladder': level_ladder,
             'institutional_series': institutional_series,
             'settlement': settlement_info,
