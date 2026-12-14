@@ -4730,6 +4730,91 @@
     "look": "加權36,814 -5.31% 現貨趨勢-5 外資現貨-4 外資期貨-4 投信-1 基差-3 夜盤+2",
     "compass": "36分震盪偏空，觀察外資續賣",
     "target": "依Bias36分操作，Put Wall 36900.0",
+    "trade_plan": {
+      "direction": "weak_short",
+      "direction_label": "弱空",
+      "bias": 36,
+      "confidence_text": "Bias 30–40 區間歷史隔天平均 -0.24%（n=14），訊號弱，不追空；歷史樣本有限",
+      "basis_text": "最大負貢獻 現貨趨勢 -5.05；最大正貢獻 美股費半 +4.40",
+      "anchor": 37301.0,
+      "anchor_label": "夜盤收",
+      "levels": [
+        {
+          "label": "前日高",
+          "price": 37758.85,
+          "dist_pts": 458,
+          "dist_pct": 1.23,
+          "side": "resistance"
+        },
+        {
+          "label": "夜盤高",
+          "price": 37499.0,
+          "dist_pts": 198,
+          "dist_pct": 0.53,
+          "side": "resistance"
+        },
+        {
+          "label": "Put Wall",
+          "price": 36900.0,
+          "dist_pts": -401,
+          "dist_pct": -1.08,
+          "side": "support"
+        },
+        {
+          "label": "Gamma Wall",
+          "price": 36600.0,
+          "dist_pts": -701,
+          "dist_pct": -1.88,
+          "side": "support"
+        },
+        {
+          "label": "夜盤低",
+          "price": 36180.0,
+          "dist_pts": -1121,
+          "dist_pct": -3.01,
+          "side": "support"
+        }
+      ],
+      "scenarios": [
+        {
+          "type": "main",
+          "title": "主情境",
+          "direction": "做空",
+          "trigger": "反彈至 夜盤高 37,499 附近不過（站不穩該價位）",
+          "entry": 37499.0,
+          "stop": 37758.85,
+          "target": 36900.0,
+          "rr": 2.31,
+          "rr_flag": null
+        },
+        {
+          "type": "breakdown",
+          "title": "跌破情境",
+          "direction": "做空",
+          "trigger": "跌破 Put Wall 36,900 且站不回",
+          "entry": 36900.0,
+          "stop": 37301.0,
+          "target": 36600.0,
+          "rr": 0.75,
+          "rr_flag": "風報比 <1，不划算"
+        },
+        {
+          "type": "invalidation",
+          "title": "失效",
+          "direction": "觀望",
+          "trigger": "站穩 夜盤高 37,499 上方 → 弱空失效，觀望不追空",
+          "entry": null,
+          "stop": null,
+          "target": null,
+          "rr": null,
+          "rr_flag": null
+        }
+      ],
+      "risks": [
+        "夜盤振幅 3.5%，停損距離需放大",
+        "期現基差 -0.71%，期現背離，留意收斂方向"
+      ]
+    },
     "cards": {
       "DATA_REPORT 一致性檢查": {
         "look": "DATA_REPORT 一致性檢查：0 項警告",
