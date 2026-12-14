@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "date": "2026-12-11",
+      "source": "forward",
+      "direction": "weak_short",
+      "direction_label": "弱空",
+      "bias": 36,
+      "anchor": 37301.0,
+      "anchor_label": "夜盤收",
+      "night_relation": "conflict",
+      "night_classification": "偏多條件對齊",
+      "levels": [
+        {
+          "label": "前日高",
+          "price": 37758.85,
+          "side": "resistance",
+          "strength": "弱"
+        },
+        {
+          "label": "夜盤高＋日盤高＋Max Pain",
+          "price": 37499.0,
+          "side": "resistance",
+          "strength": "強"
+        },
+        {
+          "label": "Put Wall＋前日收",
+          "price": 36900.0,
+          "side": "support",
+          "strength": "強"
+        },
+        {
+          "label": "Gamma Wall＋前日低＋日盤低",
+          "price": 36600.0,
+          "side": "support",
+          "strength": "強"
+        },
+        {
+          "label": "夜盤低",
+          "price": 36180.0,
+          "side": "support",
+          "strength": "弱"
+        }
+      ],
+      "scenarios": [
+        {
+          "type": "main",
+          "title": "主情境",
+          "direction": "做空",
+          "entry": 37499.0,
+          "stop": 37758.85,
+          "target": 36900.0,
+          "rr": 2.31
+        },
+        {
+          "type": "breakdown",
+          "title": "跌破情境",
+          "direction": "做空",
+          "entry": 36900.0,
+          "stop": 37301.0,
+          "target": 36600.0,
+          "rr": 0.75
+        },
+        {
+          "type": "invalidation",
+          "title": "失效",
+          "direction": "觀望",
+          "entry": null,
+          "stop": null,
+          "target": null,
+          "rr": null
+        }
+      ],
+      "outcome": null
+    }
+  ]
+}

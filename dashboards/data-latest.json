@@ -4984,6 +4984,32 @@
         "text": "台指期202612月結算日 2026-12-16；距今3個交易日；Max Pain 37,400（距錨點+99點）；選擇權主到期 202612F2"
       }
     },
+    "plan_review": {
+      "status": "ok",
+      "note": null,
+      "archive_path": "dashboards/plan_history.json",
+      "total": 1,
+      "settled": 0,
+      "pending": 1,
+      "recent": [
+        {
+          "date": "2026-12-11",
+          "direction_label": "弱空",
+          "bias": 36,
+          "night_relation": "conflict",
+          "status": "pending",
+          "reason": null,
+          "session_date": null,
+          "main_status": null,
+          "points_conservative": null,
+          "points_optimistic": null,
+          "direction_hit": null
+        }
+      ],
+      "stats_by_bucket": {},
+      "stats_by_night": {},
+      "caveat": "前瞻實盤累積中，樣本小；停損與目標同日觸及時先後不可知（無盤中路徑），點數以保守～樂觀上下限呈現，不給單一勝率；未計交易成本與滑價。"
+    },
     "level_ladder": {
       "anchor": 37301.0,
       "anchor_label": "夜盤收",
