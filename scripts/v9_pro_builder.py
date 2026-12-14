@@ -755,7 +755,33 @@ def find_historical_similarity(current_signals, db_path="dashboards/v9_pro_histo
         print(f"[V9-17F] Historical similarity error: {e}")
         return None
 
-def validate_data_report_consistency(spot, inst, turnover, tx, options):
+def _parse_breadth_section(report_text, heading):
+    """Parse 上漲/下跌/平盤/漲停/跌停家數 from one breadth section only.
+
+    Section-bounded so a listed value can never fall back to the OTC
+    section (or vice versa); comma-grouped counts (e.g. 1,009) parse
+    correctly. Returns dict with None for unavailable/absent rows, plus
+    '_present' set of labels whose row exists.
+    """
+    labels={'上漲家數':'up','下跌家數':'down','平盤家數':'flat','漲停家數':'limit_up','跌停家數':'limit_down'}
+    result={key:None for key in labels.values()}; present=set()
+    start=report_text.find(heading)
+    if start<0:
+        result['_present']=present; return result
+    following=re.search(r"(?m)^#{2,4}\s+",report_text[start+len(heading):])
+    end=start+len(heading)+following.start() if following else len(report_text)
+    section=report_text[start:end]
+    for label,key in labels.items():
+        m=re.search(rf"\| {label} \| ([0-9][0-9,]*|unavailable) \|",section)
+        if not m: continue
+        present.add(key)
+        if m.group(1)!='unavailable':
+            result[key]=int(m.group(1).replace(',',''))
+    result['_present']=present
+    return result
+
+
+def validate_data_report_consistency(spot, inst, turnover, tx, options, breadth=None):
     """Return non-blocking warnings for cross-field contradictions in DATA_REPORT."""
     warnings=[]
     def number(value):
@@ -789,6 +815,21 @@ def validate_data_report_consistency(spot, inst, turnover, tx, options):
     call_oi=number(options.get('callOi')); put_oi=number(options.get('putOi')); pcr=number(options.get('pcr'))
     if call_oi not in (None,0) and put_oi is not None and pcr is not None:
         check_close("選擇權 PCR",pcr,put_oi/call_oi,0.02,"Put OI／Call OI 與 PCR 不一致")
+    # Breadth sanity: up+down+flat should approximate the market's listed
+    # company count (listed ~1,070, OTC ~870 in 2026 reports). A sum far
+    # outside the band means a section substitution or parse failure
+    # (e.g. listed down silently read from the OTC section).
+    if breadth:
+        for label,part,low,high in (("上市",breadth.get('listed'),900,1200),("上櫃",breadth.get('otc'),700,1000)):
+            if not part: continue
+            up,down,flat=(number(part.get(k)) for k in ('up','down','flat'))
+            if None not in (up,down,flat) and not (low<=up+down+flat<=high):
+                warnings.append(f"{label}漲跌家數總和異常：上漲 {up:g}＋下跌 {down:g}＋平盤 {flat:g}＝{up+down+flat:g}，不在合理區間 {low}–{high}，疑似章節誤植或解析失敗")
+            limit_up,limit_down=number(part.get('limit_up')),number(part.get('limit_down'))
+            if limit_up is not None and up is not None and limit_up>up:
+                warnings.append(f"{label}漲停家數 {limit_up:g} 大於上漲家數 {up:g}，家數矛盾")
+            if limit_down is not None and down is not None and limit_down>down:
+                warnings.append(f"{label}跌停家數 {limit_down:g} 大於下跌家數 {down:g}，家數矛盾")
     return warnings
 
 
@@ -1255,25 +1296,18 @@ def parse_data_report(report_path):
     spot_diff=must_get(r"漲跌點數 \| ([-\+0-9,.]+|unavailable) \| 點","漲跌點"); spot_pct=optional_get(r"漲跌幅 \| ([-\+0-9,.]+) \| %")
     spot_vol_raw=must_get(r"成交金額 \| ([0-9,.]+|unavailable) \| 億元","成交金額")
 
-    up_raw=must_get(r"\| 上漲家數 \| ([0-9]+|unavailable) \|","上漲家數"); down_raw=must_get(r"\| 下跌家數 \| ([0-9]+|unavailable) \|","下跌家數")
-    up=int(up_raw) if up_raw is not None else None; down=int(down_raw) if down_raw is not None else None
-    flat_match=re.search(r"\| 平盤家數 \| ([0-9]+) \|", text); flat=int(flat_match.group(1)) if flat_match else None
-    up_limit_match=re.search(r"\| 漲停家數 \| ([0-9]+) \|", text); down_limit_match=re.search(r"\| 跌停家數 \| ([0-9]+) \|", text)
-    limit_up=int(up_limit_match.group(1)) if up_limit_match else None; limit_down=int(down_limit_match.group(1)) if down_limit_match else None
-
-    otc_section=text.find("#### 2.2 上櫃公司"); otc_up=otc_down=otc_flat=otc_limit_up=otc_limit_down=None
-    if otc_section!=-1:
-        otc_sub=text[otc_section:otc_section+3000]
-        m=re.search(r"\| 上漲家數 \| ([0-9]+) \|", otc_sub); 
-        if m: otc_up=int(m.group(1))
-        m=re.search(r"\| 下跌家數 \| ([0-9]+) \|", otc_sub); 
-        if m: otc_down=int(m.group(1))
-        m=re.search(r"\| 平盤家數 \| ([0-9]+) \|", otc_sub); 
-        if m: otc_flat=int(m.group(1))
-        m=re.search(r"\| 漲停家數 \| ([0-9]+) \|", otc_sub); 
-        if m: otc_limit_up=int(m.group(1))
-        m=re.search(r"\| 跌停家數 \| ([0-9]+) \|", otc_sub); 
-        if m: otc_limit_down=int(m.group(1))
+    # Breadth is section-bounded: listed values come only from 2.1, OTC
+    # only from 2.2; comma-grouped counts (1,009) must parse, and a
+    # missing listed value stays missing instead of taking the OTC one.
+    listed_breadth=_parse_breadth_section(text,"#### 2.1 上市公司")
+    otc_breadth=_parse_breadth_section(text,"#### 2.2 上櫃公司")
+    for _key,_label in (('up','上漲家數'),('down','下跌家數')):
+        if _key not in listed_breadth['_present']:
+            raise ValueError(f"[NO-FALLBACK] DATA_REPORT missing listed {_label} in 2.1 上市公司 section")
+    up,down,flat=listed_breadth['up'],listed_breadth['down'],listed_breadth['flat']
+    limit_up,limit_down=listed_breadth['limit_up'],listed_breadth['limit_down']
+    otc_up,otc_down,otc_flat=otc_breadth['up'],otc_breadth['down'],otc_breadth['flat']
+    otc_limit_up,otc_limit_down=otc_breadth['limit_up'],otc_breadth['limit_down']
 
     foreign_inst=optional_get(r"\| 外資 \| ([-\+0-9,.]+) \| 億元"); trust_inst=optional_get(r"\| 投信 \| ([-\+0-9,.]+) \| 億元")
     dealer_inst=must_get(r"\| 自營商 \| ([-\+0-9,.]+|unavailable) \| 億元","自營商"); all_inst=must_get(r"\| 三大法人合計 \| ([-\+0-9,.]+|unavailable) \| 億元","三大法人")
@@ -1394,7 +1428,8 @@ def parse_data_report(report_path):
         {'foreign':foreign_inst,'trust':trust_inst,'dealer':dealer_inst,'all':all_inst},
         {'listed':listed_turnover,'otc':otc_turnover,'total':total_turnover},
         {'day':{'o':fut_day_o,'h':fut_day_h,'l':fut_day_l,'c':fut_day_c,'basis':basis}},
-        {'callOi':call_oi,'putOi':put_oi,'pcr':pcr}
+        {'callOi':call_oi,'putOi':put_oi,'pcr':pcr},
+        breadth={'listed':listed_breadth,'otc':otc_breadth}
     )
     consistency_warnings.extend(asia_freshness_warnings)
 
@@ -1850,8 +1885,8 @@ class V9Analyzer:
         close=fmt(s.get('spot_close'),2)
         pct=fmt(s.get('spot_pct'),2,True)
         up=s.get('spot_up'); down=s.get('spot_down')
-        up_text=str(up) if up is not None else "unavailable"
-        down_text=str(down) if down is not None else "unavailable"
+        up_text=f"{up:,}" if up is not None else "unavailable"
+        down_text=f"{down:,}" if down is not None else "unavailable"
         rsi_text=fmt(s.get('rsi'),2)
         macd_text=fmt(s.get('macd_hist'),4,True)
         put_wall=self.parsed.get('options',{}).get('putWall')

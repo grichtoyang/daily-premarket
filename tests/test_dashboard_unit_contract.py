@@ -113,9 +113,11 @@ class DashboardUnitContractTests(unittest.TestCase):
 
     def test_missing_source_values_remain_unavailable_not_zero(self):
         builder = (ROOT / "scripts" / "v9_pro_builder.py").read_text(encoding="utf-8")
-        self.assertIn("flat=int(flat_match.group(1)) if flat_match else None", builder)
-        self.assertIn("limit_up=int(up_limit_match.group(1)) if up_limit_match else None", builder)
-        self.assertIn("otc_section=text.find(\"#### 2.2 上櫃公司\"); otc_up=otc_down=otc_flat=otc_limit_up=otc_limit_down=None", builder)
+        # Breadth is section-bounded (2.1 listed / 2.2 OTC) and comma-safe;
+        # missing values stay None, never substituted across sections.
+        self.assertIn('listed_breadth=_parse_breadth_section(text,"#### 2.1 上市公司")', builder)
+        self.assertIn('otc_breadth=_parse_breadth_section(text,"#### 2.2 上櫃公司")', builder)
+        self.assertIn("if m.group(1)!='unavailable':", builder)
         self.assertIn('margin_finance=get_value(r"\\| 融資餘額 \\| ([0-9,.]+) \\| 億元",None)', builder)
         html = (ROOT / "templates" / "v9-pro-react-template.html").read_text(encoding="utf-8")
         self.assertIn('F.up,F.down,F.flat].some(P=>P==null||!Number.isFinite(P))', html)
