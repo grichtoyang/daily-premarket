@@ -147,7 +147,7 @@ try {
           "履約價 GEX 分布",
           "分析",
           "判斷",
-          "操作"
+          "觀察"
         ];
         const missingOptions = requiredOptions.filter(section => !optionsText.includes(section));
         if (missingOptions.length) throw new Error(`${viewport.name} / 選擇權: missing sections: ${missingOptions.join(", ")}`);

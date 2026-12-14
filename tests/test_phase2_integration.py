@@ -118,8 +118,17 @@ class TemplateAlignmentTests(unittest.TestCase):
 
     def test_no_independent_scenario_systems(self):
         for text in ("情境一｜偏多\"", "偏空觸發已成立", "多方觸發",
-                     "空方觸發", "第一步｜觸發", "機率高"):
+                     "空方觸發", "機率高"):
             self.assertNotIn(text, TEMPLATE)
+
+    def test_night_scenario_decision_steps_are_evidence_framed(self):
+        # CI browser audit requires explicit 觸發/確認/失效 steps on 期貨 tab;
+        # they must stay framed as night-scenario evidence, with execution
+        # triggers deferred to the trade-plan card.
+        for text in ("第一步｜觸發（觀察條件）", "第二步｜確認（確認證據）",
+                     "第三步｜失效（否定證據）",
+                     "進出場觸發、停損與目標以總覽操作計畫卡為準"):
+            self.assertIn(text, TEMPLATE)
 
     def test_observation_label_not_operation(self):
         self.assertNotIn('children:"操作"', TEMPLATE)

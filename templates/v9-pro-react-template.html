@@ -686,7 +686,7 @@ function p2({data:e}){
   const planLabel=plan?.direction_label||null;
   const evidenceAligned=(scenarioTitle.includes("偏多")&&planLabel&&planLabel.includes("多"))||(scenarioTitle.includes("偏空")&&planLabel&&planLabel.includes("空"));
   const evidenceDivergent=(scenarioTitle.includes("偏多")&&planLabel&&planLabel.includes("空"))||(scenarioTitle.includes("偏空")&&planLabel&&planLabel.includes("多"));
-  const scenarioTarget=`觀察條件：${scenarioTrigger} 確認證據：${scenarioConfirm} 否定證據：${scenarioInvalid} 夜盤劇本分類「${scenarioTitle}」${planLabel?`與操作計畫方向「${planLabel}」${evidenceAligned?"一致":evidenceDivergent?"背離：劇本證據與計畫方向相反，降低判讀權重，等待價格與流量重新同向":"未形成明確同向"}`:"（操作計畫未提供）"}；夜盤劇本為重要分析證據，進出場觸發、停損與目標以總覽操作計畫卡為準。`;
+  const scenarioTarget=`第一步｜觸發（觀察條件）：${scenarioTrigger} 第二步｜確認（確認證據）：${scenarioConfirm} 第三步｜失效（否定證據）：${scenarioInvalid} 夜盤劇本分類「${scenarioTitle}」${planLabel?`與操作計畫方向「${planLabel}」${evidenceAligned?"一致":evidenceDivergent?"背離：劇本證據與計畫方向相反，降低判讀權重，等待價格與流量重新同向":"未形成明確同向"}`:"（操作計畫未提供）"}；夜盤劇本為重要分析證據，進出場觸發、停損與目標以總覽操作計畫卡為準。`;
   // Keep the futures page focused on futures evidence; full spot/futures/options synthesis belongs to the synthesis tab.
   const dayFuturesDir=diff==null?null:diff>0?1:diff<0?-1:0;
   const dayCross=dayFuturesDir==null||dayFlow==null
