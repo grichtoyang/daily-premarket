@@ -105,10 +105,9 @@ class TemplateNarrativeTests(unittest.TestCase):
         # The directional words still exist, but only as conditional branches.
         for fragment in (
             "已跌破 P 樞紐",
-            "偏空觸發已成立",
             "日夜淨交易皆為正",
             "領漲：",
-            "不因 ADR 或 SOX 單日跌幅恐慌追空",
+            "背離提示：夜盤劇本證據指向",
         ):
             self.assertIn(fragment, self.html)
 
@@ -136,18 +135,18 @@ class TemplateNarrativeTests(unittest.TestCase):
         base = NODE_STUBS + "const sp={close:38880.12},pvt=39073,sup=38738.29,res=39600.83,wall=37000;\n"
         script = base + frag + """
 if(!a.includes("已跌破 P 樞紐 39,073 點")) throw Error("20261210 (below pivot) must say 已跌破: "+a);
-if(!a.includes("偏空觸發已成立")) throw Error("20261210 trigger must be past-tense: "+a);
+if(!a.includes("操作計畫卡為準")) throw Error("20261210 observation must reference plan: "+a);
 if(a.includes("在 P 樞紐")||a.includes("尚未確認失守")) throw Error("20261210 must not claim above-pivot: "+a);
 """
         self._run(script)
         flipped = base.replace("close:38880.12", "close:39500") + frag + """
 if(!a.includes("仍在 P 樞紐 39,073 點上方")) throw Error("above pivot must say 仍在上方: "+a);
-if(!a.includes("偏空觸發：跌破 39,073 點後")) throw Error("above pivot keeps future trigger: "+a);
+if(a.includes("偏空觸發")) throw Error("above pivot must not issue own trigger: "+a);
 if(a.includes("已跌破")) throw Error("above pivot must not say 已跌破: "+a);
 """
         self._run(flipped)
         missing = base.replace("pvt=39073", "pvt=null") + frag + """
-if(!a.includes("未能確認樞紐位置")) throw Error("missing pivot must say 未能確認: "+a);
+if(!a.includes("P 樞紐位置未確認")) throw Error("missing pivot must say 未確認: "+a);
 """
         self._run(missing)
 
@@ -159,20 +158,20 @@ if(!a.includes("未能確認樞紐位置")) throw Error("missing pivot must say 
         )
         target = extract(
             self.html,
-            "target:`${n.close==null||pvt==null||n.close>=pvt?`偏空觸發",
-            "不在急跌後追空。`",
+            "target:`P 樞紐 ${pvt==null",
+            "本卡只提供趨勢證據。`",
         )
         base = NODE_STUBS + "const n={close:38880.12},pvt=39073,sup=38738.29,res=39600.83,wall=37000;\n"
         script = base + "const out={" + compass + "," + target + "};\n" + """
 if(!out.compass.includes("已跌破 P 樞紐 39,073 點")) throw Error("20261210 trend compass must say 已跌破: "+out.compass);
 if(!out.compass.includes("五日下跌已伴隨破位")) throw Error("20261210 trend compass must link decline to break: "+out.compass);
-if(!out.target.includes("偏空觸發已成立")) throw Error("20261210 trend target must be past-tense: "+out.target);
+if(!out.target.includes("操作計畫卡為準")) throw Error("20261210 trend target must reference plan: "+out.target);
 if(out.compass.includes("不能把五日下跌直接等同當下已破位")) throw Error("20261210 must not deny the break: "+out.compass);
 """
         self._run(script)
         flipped = base.replace("close:38880.12", "close:39500") + "const out={" + compass + "," + target + "};\n" + """
 if(!out.compass.includes("仍在 P 樞紐 39,073 點上方")) throw Error("above pivot trend compass must say 仍在上方: "+out.compass);
-if(!out.target.includes("偏空觸發：有效跌破")) throw Error("above pivot trend target keeps future trigger: "+out.target);
+if(out.target.includes("偏空觸發")) throw Error("above pivot trend target must not issue own trigger: "+out.target);
 """
         self._run(flipped)
 
@@ -214,8 +213,8 @@ if(!out.target.includes("外資現貨買超是否延續")) throw Error("buying d
         )
         target = extract(
             self.html,
-            "target:`開盤先觀察台股${n.close==null",
-            '恐慌追空。"}`',
+            "target:`外部市場為證據背景：P 樞紐",
+            "方向與觸發以操作計畫卡為準。`",
         )
         down_day = (
             "const t={us:[{l:'SOX',v:-4.69},{l:'Nasdaq 100',v:-3.25},{l:'Dow Jones',v:-3.13},{l:'VIX',v:26.53,close:26.23}],"
@@ -231,9 +230,9 @@ if(!out.compass.includes("台股當日上漲")) throw Error("20261210 TW spot up
 if(!out.compass.includes("形成偏多背景")) throw Error("20261210 Asia up + TW up must say 偏多背景: "+out.compass);
 if(!out.compass.includes("同步下跌，未見反彈抵銷訊號")) throw Error("20261210 SOX/ADR down must say 同步下跌: "+out.compass);
 for(const bad of ["偏強","雖回落","同步大跌","重挫","反彈只能視為"]) if(out.compass.includes(bad)) throw Error("20261210 compass still has hardcoded claim "+bad+": "+out.compass);
-if(!out.target.includes("能否收復 P 樞紐 39,073 點")) throw Error("20261210 below pivot must say 能否收復: "+out.target);
-if(!out.target.includes("不因 ADR 或 SOX 單日跌幅恐慌追空")) throw Error("20261210 down day must warn against panic shorting: "+out.target);
-if(out.target.includes("單日上漲追價")) throw Error("20261210 down day must not say 單日上漲追價: "+out.target);
+if(!out.target.includes("P 樞紐 39,073 點")) throw Error("20261210 target must cite pivot level: "+out.target);
+if(!out.target.includes("只調整證據權重")) throw Error("20261210 target must demote external evidence: "+out.target);
+if(out.target.includes("追空")||out.target.includes("追價")) throw Error("20261210 target must not issue chase instructions: "+out.target);
 """
         self._run(script)
         up_day = (
@@ -248,8 +247,8 @@ if(!out.compass.includes("美股全面上漲")) throw Error("all-up day must say
 if(!out.compass.includes("VIX 雖回落")) throw Error("VIX down must say 雖回落: "+out.compass);
 if(!out.compass.includes("亞洲主要指數同步收漲")) throw Error("all-up Asia must say 同步收漲: "+out.compass);
 if(!out.compass.includes("美股科技與台積電 ADR 反彈只能視為抵銷訊號")) throw Error("ADR/SOX up must keep 反彈抵銷 wording: "+out.compass);
-if(!out.target.includes("能否守住 P 樞紐 39,073 點")) throw Error("above pivot must say 能否守住: "+out.target);
-if(!out.target.includes("不因 ADR 或 SOX 單日上漲追價")) throw Error("up day must warn against chasing: "+out.target);
+if(!out.target.includes("P 樞紐 39,073 點")) throw Error("above pivot target must cite pivot level: "+out.target);
+if(!out.target.includes("操作計畫卡為準")) throw Error("up day target must reference plan: "+out.target);
 """
         self._run(flipped)
 
@@ -288,18 +287,18 @@ if(compass.includes("領漲")) throw Error("all-down day must not say 領漲: "+
         )
         target = extract(
             self.html,
-            "target:`偏多情境：價格有效站穩 Call Wall",
-            "跨市場訊號未同步前維持條件觀察。`",
+            "target:`Call Wall ${g(u.callWall)} 點、P 樞紐",
+            "方向與觸發以操作計畫卡為準。`",
         )
         base = NODE_STUBS + "const l={bias:30},n={close:38880.12},pvt=39073,u={pcr:0.39,callWall:42000,gammaWall:38100,putWall:37000,gexStatus:'available',netGex1pct:4454267000.6,flip:37559.28};\n"
         script = base + "const out={" + compass + "," + target + "};\n" + """
 if(!out.compass.includes("P 樞紐 39,073 點已跌破")) throw Error("20261210 options compass must mark pivot as broken: "+out.compass);
-if(!out.target.includes("已有效跌破 P 樞紐 39,073 點")) throw Error("20261210 options target must be past-tense: "+out.target);
+if(!out.target.includes("P 樞紐 39,073 點")||!out.target.includes("階梯觀察位")) throw Error("20261210 options target must cite ladder levels: "+out.target);
 """
         self._run(script)
         flipped = base.replace("close:38880.12", "close:39500") + "const out={" + compass + "," + target + "};\n" + """
 if(out.compass.includes("已跌破")) throw Error("above pivot options compass must not say 已跌破: "+out.compass);
-if(!out.target.includes("先有效跌破 P 樞紐 39,073 點")) throw Error("above pivot options target keeps future trigger: "+out.target);
+if(out.target.includes("偏空情境")||out.target.includes("偏多情境")) throw Error("above pivot options target must not issue own scenarios: "+out.target);
 """
         self._run(flipped)
 

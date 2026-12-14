@@ -9,19 +9,22 @@ class NightScenarioTests(unittest.TestCase):
         play, cond, feat = _night_scenario(0, -1580)
         self.assertEqual(play, "劇本五（夜盤持平）")
         self.assertEqual(cond, "夜盤持平＋外資偏空")
-        self.assertEqual(feat, "開盤方向未定，觀望")
+        self.assertIn("分類事實", feat)
+        self.assertIn("機率未校準", feat)
 
     def test_flat_night_with_long_foreign_flow_is_scenario_five(self):
         play, cond, feat = _night_scenario(0, 1200)
         self.assertEqual(play, "劇本五（夜盤持平）")
         self.assertEqual(cond, "夜盤持平＋外資偏多")
-        self.assertEqual(feat, "開盤方向未定，觀望")
+        self.assertIn("分類事實", feat)
+        self.assertIn("機率未校準", feat)
 
     def test_flat_night_with_neutral_foreign_flow_is_scenario_five(self):
         play, cond, feat = _night_scenario(0, 0)
         self.assertEqual(play, "劇本五（夜盤持平）")
         self.assertEqual(cond, "夜盤持平＋外資中性")
-        self.assertEqual(feat, "開盤方向未定，觀望")
+        self.assertIn("分類事實", feat)
+        self.assertIn("機率未校準", feat)
 
     def test_neutral_foreign_flow_with_up_night_is_scenario_six(self):
         play, cond, feat = _night_scenario(120, 0)

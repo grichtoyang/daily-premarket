@@ -281,23 +281,26 @@ def _night_scenario(nchg, fgn):
     """
     if nchg is None or fgn is None:
         return MISSING, MISSING, MISSING
+    # Phase 2 integration: the data layer records classification facts only.
+    # No probability claims (續漲機率高 etc. were never calibrated) and no
+    # direction instructions; the single authoritative plan is the dashboard
+    # trade-plan card (Bias bucket + key-level ladder).
+    _fact = "分類事實（夜盤價格方向 × 外資夜盤流量方向）；機率未校準，操作計畫見 dashboard 操作計畫卡"
     if nchg == 0:
         if fgn > 0:
-            return "劇本五（夜盤持平）", "夜盤持平＋外資偏多", "開盤方向未定，觀望"
+            return "劇本五（夜盤持平）", "夜盤持平＋外資偏多", _fact
         if fgn < 0:
-            return "劇本五（夜盤持平）", "夜盤持平＋外資偏空", "開盤方向未定，觀望"
-        return "劇本五（夜盤持平）", "夜盤持平＋外資中性", "開盤方向未定，觀望"
+            return "劇本五（夜盤持平）", "夜盤持平＋外資偏空", _fact
+        return "劇本五（夜盤持平）", "夜盤持平＋外資中性", _fact
     if fgn == 0:
         _up = nchg > 0
         return ("劇本六（外資中性）",
                 f"夜盤{'上漲' if _up else '下跌'}＋外資中性",
-                f"夜盤{'上漲' if _up else '下跌'}、外資未表態，觀望延續性")
+                _fact)
     _up, _bull = nchg > 0, fgn > 0
     _play = ("劇本一" if _up and _bull else "劇本二" if _up else "劇本三" if not _bull else "劇本四")
     _cond = f"夜盤{'上漲' if _up else '下跌'}＋外資偏{'多' if _bull else '空'}"
-    _feat = {"劇本一": "開高、續漲機率高", "劇本二": "先漲、小心開高走低",
-             "劇本三": "開低、續跌機率高", "劇本四": "先跌、開低反彈"}[_play]
-    return _play, _cond, _feat
+    return _play, _cond, _fact
 
 
 def _wide_range_flip_label(diag, flip) -> str:
@@ -1590,7 +1593,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
              SRC_SNAP if _t10chg and _t10chg.get("chg") is not None else ("換月首日，無前日基準" if _t10chg and _t10chg.get("status") == "rollover_baseline_reset" else MISSING))],
            ("項目", "口數", "資料來源")))
     A("")
-    A("#### 7.4 夜盤劇本分類 (規則對應：夜盤漲跌（漲／跌／持平）× 外資夜盤偏多空（偏多／偏空／中性）)")
+    A("#### 7.4 夜盤流量分類 (規則對應：夜盤漲跌（漲／跌／持平）× 外資夜盤偏多空（偏多／偏空／中性）；分類事實，機率未校準)")
     A("")
     _nv, _dv = n["vol"], d["vol_day"]
     _nratio = (_nv / (_nv + _dv)) if _nv is not None and _dv is not None and (_nv + _dv) else None
@@ -1602,9 +1605,9 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
              f"{_nratio * 100:.2f}%" if _nratio is not None else MISSING, _combine_source_labels(SRC_FX, _nvia) if _nratio is not None else MISSING),
             ("夜盤漲跌點數", _f2s(_nchg), _nchg_src),
             ("外資夜盤多空淨交易量", _f2s(_fgn), _source_if_available(_fgn, SRC_FX)),
-            ("劇本分類", _play, "規則對應"),
-            ("劇本條件", _cond, "規則對應"),
-            ("劇本特徵", _feat, "規則對應")],
+            ("流量分類", _play, "規則對應"),
+            ("分類條件", _cond, "規則對應"),
+            ("分類說明", _feat, "規則對應")],
            ("項目", "數值", "資料來源")))
     A("")
     A("## 四、選擇權")

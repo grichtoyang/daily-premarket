@@ -175,13 +175,17 @@ class ReactTemplateStaticTests(unittest.TestCase):
         )
 
     def test_three_scenario_paths_render_conditionally_without_probability_or_maxpain_target(self):
-        self.assertIn('function Pth({current:e,levels:n})', self.html)
-        self.assertIn('chart:p(Pth,{current:i.close,levels:{putWall:l.putWall,callWall:l.callWall,gammaWall:l.gammaWall,flip:synthesisFlip,flipEstimated:flipInfo.estimated}})', self.html)
-        self.assertIn('const rangeReady = cur != null && put != null && call != null && put < cur && cur < call', self.html)
-        self.assertIn('complete:!flipEstimated && cur != null && flip != null && cur > flip && bullTargets.length > 0', self.html)
-        self.assertIn('complete:cur != null && put != null && cur < put && bearTargets.length > 0', self.html)
-        self.assertIn('站穩／有效跌破仍須後續價格行為確認', self.html)
-        self.assertIn('MaxPain 僅作磁吸參考，不當作跌破後的下跌目標', self.html)
+        # Phase 2 + user correction: 夜盤劇本 stays a prominent analysis
+        # module; paths follow the single level_ladder sequentially (no
+        # skipping to far walls) and reconcile with the plan direction.
+        self.assertIn('function Pth({plan,ladder,night,foreignNight})', self.html)
+        self.assertIn('chart:p(Pth,{plan:u.trade_plan,ladder:u.level_ladder,night:o.night,foreignNight:r.foreign_night})', self.html)
+        self.assertIn('夜盤劇本（重要分析證據）', self.html)
+        self.assertIn('情境一｜偏多延續', self.html)
+        self.assertIn('情境三｜偏空延續', self.html)
+        self.assertIn('背離提示：夜盤劇本證據指向', self.html)
+        self.assertIn('路徑只走階梯順序壓力，不跳至遠端牆位', self.html)
+        self.assertIn('MaxPain 僅作磁吸參考，不當作下跌目標', self.html)
 
     def test_kpi_sparklines_do_not_fabricate_history(self):
         self.assertIn("function e2(e,n=10,r=0.02,l=0){return[]}", self.html)
@@ -296,27 +300,28 @@ function textOf(value){
   if(Array.isArray(value)) return value.map(textOf).join(" ");
   return textOf(value.props?.children);
 }
-function cards(current,levels){
-  const root=Pth({current,levels});
-  return root.props.children.slice(1).map(x=>textOf(x).replace(/\\s+/g," "));
-}
-const bull=cards(110,{flip:100,gammaWall:120,callWall:130,putWall:90});
-if(!bull[0].includes("現價高於 Gamma Flip 100")||!bull[0].includes("Gamma Wall 120")||!bull[0].includes("Call Wall 130")) throw Error("valid bullish path missing trigger/targets: "+bull[0]);
-const bullNoFlip=cards(110,{flip:null,gammaWall:120,callWall:130});
-if(!bullNoFlip[0].includes("偏多條件未成立")||bullNoFlip[0].includes("現價 110")) throw Error("bullish path rendered without Gamma Flip: "+bullNoFlip[0]);
-const range=cards(100,{putWall:90,callWall:110});
-if(!range[1].includes("現價位於 Put Wall 90 與 Call Wall 110 之間")||!range[1].includes("現價 100")) throw Error("valid range path missing both walls: "+range[1]);
-const rangeInvalid=cards(120,{putWall:90,callWall:110});
-if(!rangeInvalid[1].includes("區間條件未成立")||rangeInvalid[1].includes("現價 120")) throw Error("range path rendered when current is outside walls: "+rangeInvalid[1]);
-const bear=cards(90,{putWall:100,gammaWall:80,flip:70});
-if(!bear[2].includes("現價低於 Put Wall 100")||!bear[2].includes("Gamma Wall 80")||!bear[2].includes("Gamma Flip 70")) throw Error("valid bearish path missing trigger/targets: "+bear[2]);
-const bearNoPut=cards(90,{putWall:null,gammaWall:80,flip:70});
-if(!bearNoPut[2].includes("偏空條件未成立")||bearNoPut[2].includes("現價 90")) throw Error("bearish path rendered without Put Wall trigger: "+bearNoPut[2]);
-console.log("scenario paths 6/6 PASS");
+const ladder={anchor:37301,anchor_label:"夜盤收",levels:[
+  {label:"前日高",price:37759},{label:"夜盤高",price:37499},
+  {label:"Put Wall",price:36900},{label:"Gamma Wall",price:36600}]};
+const plan={direction_label:"弱空",anchor:37301,anchor_label:"夜盤收",levels:ladder.levels};
+// Night up + foreign long vs weak-short plan => divergence surfaced,
+// bull path walks ladder resistance sequentially, never to a far wall.
+const div=textOf(Pth({plan,ladder,night:{o:36659,c:37301},foreignNight:2024})).replace(/\s+/g," ");
+if(!div.includes("背離提示")||!div.includes("情境一偏多延續")||!div.includes("弱空")) throw Error("divergence not surfaced: "+div);
+if(!div.includes("夜盤高 37499")||!div.includes("前日高 37759")) throw Error("ladder-sequential bull path missing: "+div);
+if(div.includes("42000")) throw Error("path skipped to far wall: "+div);
+if(!div.includes("情境三｜偏空延續")||!div.includes("Put Wall 36900")) throw Error("bear scenario missing: "+div);
+// Aligned: night down + foreign short vs weak-short plan => no divergence.
+const aligned=textOf(Pth({plan,ladder,night:{o:37499,c:36800},foreignNight:-1500})).replace(/\s+/g," ");
+if(aligned.includes("背離提示")||!aligned.includes("情境三偏空延續")) throw Error("aligned case wrong: "+aligned);
+// Old JSON without ladder/plan => honest fallback, no fabricated path.
+const old=textOf(Pth({plan:null,ladder:null,night:{},foreignNight:null}));
+if(!old.includes("舊版 data JSON")) throw Error("old JSON fallback missing: "+old);
+console.log("night scenario ladder paths PASS");
 """
         result = run_node_script(node, script)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("scenario paths 6/6 PASS", result.stdout)
+        self.assertIn("night scenario ladder paths PASS", result.stdout)
 
     def test_synthesis_narratives_are_derived_from_live_data(self):
         self.assertIn("function v9ProSynthesisAnalysis({day,night,futures,institutional,spot,options,analysis})", self.html)
@@ -367,26 +372,26 @@ console.log("scenario paths 6/6 PASS");
         script = "const fixture=" + __import__("json").dumps(fixture, ensure_ascii=False) + ";\n" + function_source + """
 const out=v9ProSynthesisAnalysis(fixture);
 if(!out.night.compass.includes("背離")) throw Error("night flow/price divergence not identified");
-if(!out.scenarios.compass.includes("區間條件：成立")||!out.scenarios.compass.includes("偏多價格條件：未成立")) throw Error("scenario status not derived from levels");
+if(!out.scenarios.compass.includes("夜盤劇本為重要分析證據")||!out.scenarios.look.includes("夜盤劇本證據指向")) throw Error("night scenario analysis missing: "+out.scenarios.compass);
 if(!out.factors.look.includes("正向貢獻合計 +1.8 分")||!out.factors.look.includes("負向貢獻合計 -9.0 分")||!out.factors.look.includes("可見子集合淨貢獻 -7.2 分")||!out.factors.look.includes("外資現貨 -7.1")) throw Error("visible factor contribution summary does not match chart values");
 if(!out.factors.compass.includes("不可將可見子集合計當成全部因子的總貢獻")) throw Error("visible factor subset limitation missing: "+out.factors.compass);
 if(!out.correlation.look.includes("現貨／外資現貨 +0.85")||!out.correlation.look.includes("現貨／費半 -0.64")) throw Error("strongest correlation pairs not identified");
-if(!out.scenarios.look.includes("Put Wall 44,000")||!out.scenarios.look.includes("Call Wall 48,000")||!out.scenarios.target.includes("未突破前不追價")||!out.trade.target.includes("目前不追價")||!out.trade.target.includes("Put Wall 44,000")||!out.trade.target.includes("Call Wall 48,000")) throw Error("range levels and non-chasing trade plan are not aligned: "+out.scenarios.look+" | "+out.scenarios.target+" | "+out.trade.target);
+if(!out.scenarios.look.includes("Put Wall 44,000")||!out.scenarios.look.includes("Call Wall 48,000")||!out.scenarios.target.includes("劇本不另設操作指令")||!out.trade.target.includes("操作計畫未提供")) throw Error("plan alignment missing: "+out.scenarios.look+" | "+out.scenarios.target+" | "+out.trade.target);
 
 // Missing night price inputs must not produce actionable text containing fake zero/missing levels.
 const missing=v9ProSynthesisAnalysis({day:{},night:{},futures:{},spot:{},options:{},analysis:{}});
-if(!missing.night.target.includes("收盤缺值／無效")||!missing.night.target.includes("暫不提供價位觸發條件")) throw Error("missing day/night closes still produce a trigger");
-if(!missing.scenarios.compass.includes("資料不足")||!missing.trade.target.includes("補足有效價位前維持觀望")||missing.trade.target.includes("偏多候選")||missing.trade.target.includes("偏空候選")) throw Error("missing key levels produce a directional trade plan: "+missing.scenarios.compass+" | "+missing.trade.target);
+if(!missing.night.target.includes("夜盤劇本觀察條件待資料完整")) throw Error("missing day/night closes still produce a trigger: "+missing.night.target);
+if(!missing.scenarios.look.includes("未提供")||!missing.trade.target.includes("操作計畫未提供")||missing.trade.target.includes("偏多候選")||missing.trade.target.includes("偏空候選")) throw Error("missing key levels produce a directional trade plan: "+missing.scenarios.look+" | "+missing.trade.target);
 
 // The price-action target must reverse with night-session direction, not remain bearish.
 const upNight=JSON.parse(JSON.stringify(fixture));
 upNight.night.c=45500; upNight.night.l=45000; upNight.futures.foreign_night=-1200;
 const upNightOut=v9ProSynthesisAnalysis(upNight);
-if(!upNightOut.night.target.includes("守住日盤收盤 45,301")||!upNightOut.night.target.includes("回落跌破")||upNightOut.night.target.includes("收復日盤收盤")) throw Error("positive night move lacks bullish-session confirmation wording: "+upNightOut.night.target);
+if(!upNightOut.night.target.includes("守住日盤收盤 45,301")||!(upNightOut.night.target.includes("操作計畫卡為準")||upNightOut.night.target.includes("操作計畫未提供"))) throw Error("night scenario observation/alignment missing: "+upNightOut.night.target);
 const downNight=JSON.parse(JSON.stringify(fixture));
 downNight.night.c=43000; downNight.night.l=42000; downNight.futures.foreign_night=-1200;
 const downNightOut=v9ProSynthesisAnalysis(downNight);
-if(!downNightOut.night.target.includes("收復日盤收盤 45,301")||!downNightOut.night.target.includes("再跌破夜盤低點 42,000")||downNightOut.night.target.includes("守住日盤收盤")) throw Error("negative night move lacks bearish confirmation conditions: "+downNightOut.night.target);
+if(!downNightOut.night.target.includes("收復日盤收盤 45,301")||!(downNightOut.night.target.includes("操作計畫卡為準")||downNightOut.night.target.includes("操作計畫未提供"))) throw Error("night scenario observation/alignment missing: "+downNightOut.night.target);
 
 // Zero is a valid numeric flow/OI value, but not a valid Taiwan index price or option wall.
 const zero=JSON.parse(JSON.stringify(fixture));
@@ -394,9 +399,9 @@ zero.day.c=0; zero.night.c=0; zero.night.l=0; zero.futures.foreign_night=0; zero
 zero.spot.close=44920; zero.options.putWall=0; zero.options.callWall=48000;
 const zeroOut=v9ProSynthesisAnalysis(zero);
 if(!zeroOut.night.look.includes("日盤收 缺值")||!zeroOut.night.look.includes("外資夜盤淨交易 0 口")||!zeroOut.night.look.includes("外資期貨 OI 0 口")) throw Error("zero price/flow/OI semantics are inconsistent");
-if(!zeroOut.night.target.includes("暫不提供價位觸發條件")) throw Error("zero close treated as a valid price level");
-if(!zeroOut.scenarios.look.includes("Put Wall 缺值")||zeroOut.scenarios.look.includes("現價位於 Put Wall 與 Call Wall 之間")) throw Error("zero Put Wall incorrectly treated as valid in narrative");
-if(zeroOut.trade.target.includes("區間內不追價")) throw Error("zero Put Wall incorrectly triggers range trade plan");
+if(!zeroOut.night.target.includes("夜盤劇本觀察條件待資料完整")) throw Error("zero close treated as a valid price level");
+if(!zeroOut.scenarios.look.includes("Put Wall 缺值")) throw Error("zero Put Wall incorrectly treated as valid in narrative");
+if(zeroOut.trade.target.includes("區間")) throw Error("zero Put Wall incorrectly triggers range trade plan");
 
 // A malformed/non-square correlation matrix must not be described or drawn as a valid NxN heatmap.
 const malformed=JSON.parse(JSON.stringify(fixture));
@@ -411,8 +416,8 @@ if(!v9ProCorrelationMatrixReady(["A","B"],[[1,0.4],[null,1]])) throw Error("vali
 const reverse=JSON.parse(JSON.stringify(fixture));
 reverse.spot.close=43000; reverse.options.putWall=44000; reverse.options.flip=42000; reverse.options.gammaWall=43500;
 const reverseOut=v9ProSynthesisAnalysis(reverse);
-if(reverseOut.scenarios.compass.includes("偏多價格條件：成立")||!reverseOut.scenarios.compass.includes("偏空價格條件：成立")) throw Error("reverse price state has conflicting bull/bear conditions");
-if(!reverseOut.scenarios.target.includes("偏空價位條件具備")) throw Error("reverse price state narrative prioritizes wrong scenario");
+if(!reverseOut.scenarios.look.includes("夜盤劇本證據指向")) throw Error("reverse price state lost night scenario classification");
+if(!reverseOut.scenarios.target.includes("劇本不另設操作指令")) throw Error("reverse price state narrative must stay plan-aligned");
 console.log("synthesis narrative actual + missing + zero + malformed + reverse fixtures PASS");
 """
         result = run_node_script(node, script)
@@ -504,7 +509,7 @@ console.log("options narratives actual + missing + zero fixtures PASS");
 
     def test_trade_plan_keeps_max_pain_separate_from_support(self):
         self.assertIn("Max Pain 僅作磁吸參考，不作支撐、壓力或交易目標。", self.html)
-        self.assertIn("MaxPain 僅作磁吸參考，不當作跌破後的下跌目標。", self.html)
+        self.assertIn("MaxPain 僅作磁吸參考，不當作下跌目標。", self.html)
         self.assertNotIn('["支撐",`${g(l.putWall)} / ${g(l.maxPain)}`]', self.html)
 
 if __name__ == "__main__":

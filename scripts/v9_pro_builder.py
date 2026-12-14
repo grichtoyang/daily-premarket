@@ -1862,11 +1862,11 @@ class V9Analyzer:
         if bias<35:
             look=f"加權{int(close):,} {pct_text} 外資{s.get('foreign') if s.get('foreign') is not None else 'unavailable'}億 {factor_str} {vix_text}"
             compass=f"{bias}分{regime}，Put Wall {put_wall if put_wall is not None else 'unavailable'}；缺少價位時不推定防線"
-            target=f"Put Wall {put_wall if put_wall is not None else 'unavailable'}；依有效價位及價格確認風險"
+            target=f"方向、觸發與失效以總覽操作計畫卡為準；Put Wall {put_wall if put_wall is not None else 'unavailable'} 為階梯觀察位"
         else:
             look=f"加權{int(close):,} {pct_text} {factor_str}"
-            compass=f"{bias}分{regime}，觀察外資續賣"
-            target=f"依Bias{bias}分操作，Put Wall {put_wall if put_wall is not None else 'unavailable'}"
+            compass=f"{bias}分{regime}；Bias 為背景評分，方向判讀以操作計畫卡為準"
+            target=f"方向、觸發與失效以總覽操作計畫卡為準；Put Wall {put_wall if put_wall is not None else 'unavailable'} 為階梯觀察位"
         return {'bias':bias,'regime':regime,'factors':factors,'factor_str':factor_str,'look':look,'compass':compass,'target':target}
 
     def analyze_spot(self):
@@ -1929,7 +1929,7 @@ def build_factor_quality_summary(analyzer):
     return (
         f"17F有效{len(active)}/{total}；正向{positive}、負向{negative}、"
         f"中性{neutral}、缺值{missing}、有值停用{disabled}；有效權重{effective_total:.1f}%；"
-        f"信心{confidence}"
+        f"資料完整度{confidence}"
     )
 
 
@@ -2095,9 +2095,9 @@ def build_41_cards(analyzer, parsed, historical, db_status):
         f"現貨與衍生品是不同市場/口徑，不能把金額與口數相加。"
     )
     three_market_target=(
-        "下一交易日先核對期貨法人 OI 是否恢復有效；在此之前以日盤淨交易量作流量觀察。"
-        "若外資現貨賣超收斂、期貨日盤流量轉弱或翻空、選擇權日盤淨流量仍偏空，才視為賣壓延續；"
-        "若期貨與選擇權流量轉同向且現貨賣超收斂，再確認分歧是否收斂。未收斂前不追單。"
+        "下一交易日追蹤證據：期貨法人 OI 是否恢復有效、外資現貨賣超是否收斂、"
+        "期貨與選擇權日盤流量是否轉同向；三市場證據只調整計畫判讀權重，"
+        "方向與觸發以操作計畫卡為準。"
     )
     spot_inst_text=classify_spot_institutions(spot_inst_values)
     hist_str=build_history_status_text(historical,db_status)
@@ -2110,15 +2110,15 @@ def build_41_cards(analyzer, parsed, historical, db_status):
     # 的變化」是不同數字；標明基準，避免總覽與期貨分頁的數字看似矛盾。
     futures_look=f"台指基差{basis_text}點；夜盤{night_pct_text}%（相對前結算）；夜低{night_low_text}點；外資期貨淨 OI {display(foreign_fut,0)}口"
     futures_compass=f"夜盤漲跌幅 {night_pct_text}%（相對前結算）；基差 {basis_text}點；{regime_label}"
-    futures_target=f"夜盤低點 {night_low_text}點（觀察價位，非保證支撐）"
+    futures_target=f"夜盤低點 {night_low_text}點為階梯觀察位（非保證支撐）；觸發與失效以操作計畫卡為準"
 
     options_look=f"PCR {pcr_text}；GEX 依有效來源資料；Put Wall {put_wall_text}"
     options_compass=(f"PCR{pcr_text}偏低，Put Wall {put_wall_text}為觀察位" if pcr is not None and pcr<0.6 and put_wall is not None else f"選擇權資料 PCR {pcr_text}、Put Wall {put_wall_text}；缺值不推定方向")
-    options_target=(f"Put Wall {put_wall}守住觀察震盪，跌破再確認" if pcr is not None and pcr<0.6 and put_wall is not None else f"PCR／Put Wall 有效資料不足時不設定區間目標")
+    options_target=(f"Put Wall {put_wall} 為階梯觀察位；觸發與失效以操作計畫卡為準" if pcr is not None and pcr<0.6 and put_wall is not None else f"PCR／Put Wall 有效資料不足時不設定價位觀察")
 
     kpi_look=f"KPI 8宮格：加權{display(close)}點；漲跌幅{display(s.get('spot_pct'))}%；外資{display(foreign)}億元；Bias{bias}分；{regime_label}；{hist_str}"
     kpi_compass=f"{bias}分{regime_label}；{factor_quality_summary}；費半有效權重{weights.get('us_sox',0):.2f}%；{hist_str}"
-    kpi_target=f"依Bias{bias}分操作，{regime_label}策略，{put_wall}為關鍵，{hist_str}"
+    kpi_target=f"操作計畫見總覽操作計畫卡（Bias {bias}分）；Put Wall {put_wall_text} 為階梯觀察位；{hist_str}"
 
     top10_look=f"前十大多空淨 OI {display(top10,0)}口；外資日盤淨交易 {display(foreign_day,0)}口；OI 為存量、日盤淨交易為流量，不直接相減"
     top10_compass=f"前十大淨 OI {direction(top10)}；外資日盤淨交易 {direction(foreign_day)}；分開觀察存量與流量"; top10_target="追蹤前十大多空淨 OI 及其變化；淨 OI 不等同價格支撐／壓力"
@@ -2181,7 +2181,9 @@ def build_41_cards(analyzer, parsed, historical, db_status):
         spot_bull_confirm = "外資現貨賣超明顯收斂或轉買"
         spot_bear_confirm = "現貨賣超延續"
 
-    # 42個可見區塊映射 (依Skill定義)
+    # Phase 2 dedup: one canonical card per analysis; duplicates removed
+    # (audit groups A-H + merged conclusion cards). Trade-plan card is the
+    # single authoritative plan; card targets are observation evidence only.
     cards={
         'DATA_REPORT 一致性檢查': {
             "look": f"DATA_REPORT 一致性檢查：{len(parsed['meta'].get('data_quality_warnings',[]))} 項警告",
@@ -2192,19 +2194,12 @@ def build_41_cards(analyzer, parsed, historical, db_status):
         'KPI 8宮格': {"look": kpi_look, "compass": kpi_compass, "target": kpi_target},
         '大盤全景': spot_card,
         '台指期 日夜': {"look": futures_look, "compass": futures_compass, "target": futures_target},
-        '期貨籌碼': {"look": futures_look, "compass": futures_compass, "target": futures_target},
         '選擇權牆': {"look": options_look, "compass": options_compass, "target": options_target},
         '美股連動': us_card,
-        '關鍵水位': {"look": f"現價{close}；Put Wall {put_wall_text}；Flip {flip_text}；Regime {regime_label}", "compass": f"只採用當日有效關鍵位；缺失價位不補硬編碼水位", "target": f"依有效 Put Wall {put_wall_text} 與 Flip {flip_text} 觀察，缺值時不設定價位目標"},
-        '盤前核心判斷': {"look": f"有效因子 {len(active_details)}/17；正向 {positive_count} 項、負向 {negative_count} 項；Bias {bias} 分／{regime_label}；{factor_str[:60]}", "compass": f"依當日有效因子與資料覆蓋判斷：{regime_d}", "target": f"依 {regime_label} 與有效關鍵價位執行；未確認前不預設方向"},
-        '三劇本': {"look": f"情境分析：Bias {bias}分、{regime_label}；未建立經回測校準的機率模型，不提供悲觀／中性／樂觀機率", "compass": "情境路徑僅作條件推演，不代表統計機率", "target": f"觀察有效關鍵價位 {put_wall_text}；未確認突破／跌破前不啟動劇本"},
-        '多空條件檢查表': {"look": f"17F有效{len(active_details)}/17；正向{positive_count}項、負向{negative_count}項、缺失{disabled_count}項；資料覆蓋{analyzer.factor_quality['base_weight_coverage_pct']}%", "compass": f"有效因子權重已正規化；信心等級 {analyzer.factor_quality['confidence']}；不以缺失因子推定方向", "target": f"Bias {bias}；資料可信度 {analyzer.factor_quality['confidence']}；依有效因子與價格條件決策"},
-        '開盤前必核': {"look": kpi_look, "compass": kpi_compass, "target": kpi_target},
-        'AI 5面向': {"look": kpi_look, "compass": kpi_compass, "target": kpi_target},
-        'AI結論': bias_card,
-        '交易計畫': bias_card,
+        '關鍵水位': {"look": f"現價{close}；Put Wall {put_wall_text}；Flip {flip_text}；Regime {regime_label}", "compass": f"只採用當日有效關鍵位；缺失價位不補硬編碼水位", "target": f"Put Wall {put_wall_text} 與 Flip {flip_text} 為階梯觀察位；觸發與失效以操作計畫卡為準，缺值時不設定價位觀察"},
+        '資料完整度檢查': {"look": f"17F有效{len(active_details)}/17；正向{positive_count}項、負向{negative_count}項、缺失{disabled_count}項；資料覆蓋{analyzer.factor_quality['base_weight_coverage_pct']}%", "compass": f"有效因子權重已正規化；資料完整度 {analyzer.factor_quality['confidence']}（因子覆蓋意義，非預測信心）；不以缺失因子推定方向", "target": f"Bias {bias}；歷史校準信心見操作計畫卡；資料完整度不足時降低判讀權重"},
         '行事曆': news_card,
-        '法人籌碼': {"look": f"外資現貨 {display(foreign)}億元（{direction(foreign)}）；期貨淨 OI {display(foreign_fut,0)}口；投信 {display(parsed['inst'].get('trust'))}億元；自營商 {display(parsed['inst'].get('dealer'))}億元", "compass": f"現貨外資 {direction(foreign)}、投信 {direction(parsed['inst'].get('trust'))}；依實際數值呈現，不預設對作", "target": f"觀察外資現貨後續變化；Put Wall {put_wall_text}僅為價位參考"},
+        '法人籌碼': {"look": f"外資現貨 {display(foreign)}億元（{direction(foreign)}）；期貨淨 OI {display(foreign_fut,0)}口；投信 {display(parsed['inst'].get('trust'))}億元；自營商 {display(parsed['inst'].get('dealer'))}億元", "compass": f"現貨外資 {direction(foreign)}、投信 {direction(parsed['inst'].get('trust'))}；依實際數值呈現，不預設對作", "target": f"追蹤外資現貨後續變化；Put Wall {put_wall_text}僅為階梯觀察位"},
         '主力三市透視': {
             "look": three_market_look,
             "compass": (
@@ -2215,9 +2210,9 @@ def build_41_cards(analyzer, parsed, historical, db_status):
                 f"{futures_oi_status}"
             ),
             "target": (
-                f"操作：目前以觀望／降低追價為主，{futures_flow_chase}偏多確認條件：{spot_bull_confirm}，"
-                f"且{option_bull_confirm}、{futures_bull_confirm}；偏空確認條件：{spot_bear_confirm}，且{futures_bear_confirm}或{option_bear_confirm}。"
-                f"{three_market_follow}期貨 OI 可疑時不得作為確認條件。"
+                f"觀察證據：{futures_flow_chase}後續追蹤{spot_bull_confirm}／{spot_bear_confirm}、"
+                f"{option_bull_confirm}、{futures_bull_confirm}等流量變化是否收斂；"
+                f"{three_market_follow}期貨 OI 可疑時不作證據。方向與觸發以操作計畫卡為準。"
             )
         },
         '三市一致性': {
@@ -2231,9 +2226,9 @@ def build_41_cards(analyzer, parsed, historical, db_status):
                 f"{three_market_text}。目前不是三市場同向訊號；且期貨 OI {('無效，不能用來確認存量方向' if futures_oi_all_zero else '仍須與前期有效快照比較，單一存量值不代表新增買賣') }。"
             ),
             "target": (
-                "升級為偏多共識：外資現貨由賣轉買或賣超顯著收斂，且期貨與選擇權日盤流量連續同向偏多；"
-                "升級為偏空共識：現貨賣超延續，且期貨與選擇權流量同步偏空。"
+                "追蹤證據：外資現貨與期貨／選擇權日盤流量是否連續同向（偏多或偏空共識）；"
                 "任一市場缺值或期貨 OI 快照異常時，標記為『共識未成立』，不以缺值補方向。"
+                "共識證據只調整計畫判讀權重，不另設進場標準。"
             )
         },
         '期現選方向對照': {
@@ -2248,8 +2243,8 @@ def build_41_cards(analyzer, parsed, historical, db_status):
                 f"因此現有數據若流量背離，應判為訊號衝突，而非用 PCR 抵銷交易流量。"
             ),
             "target": (
-                f"若期貨與選擇權流量連續同向，才列為短線方向候選；仍須等現貨外資賣壓收斂／買超確認。"
-                f"價格接近 Put Wall {put_wall_text}時，觀察是否止跌並重新站回，不因觸及價位直接進場；跌破且反彈無法收復，才提高下行風險評估。"
+                f"追蹤證據：期貨與選擇權流量是否連續同向、現貨外資賣壓是否收斂；"
+                f"Put Wall {put_wall_text} 為階梯觀察位，價格反應的觸發與失效以操作計畫卡為準。"
             )
         },
         '籌碼三市矩陣': {
@@ -2266,7 +2261,7 @@ def build_41_cards(analyzer, parsed, historical, db_status):
             "target": (
                 "下一交易日逐法人追蹤：投信現貨買超是否延續、選擇權賣方／買方流量是否反轉；"
                 "自營商若現貨與選擇權持續反向，先視為跨市場配置或避險可能性，未取得部位方向與 Delta 前不判定淨曝險。"
-                "外資現貨賣壓若擴大且選擇權流量同步偏空，才提高整體籌碼偏空權重。"
+                "外資現貨賣壓與選擇權流量變化只調整籌碼證據權重；方向以操作計畫卡為準。"
             )
         },
         '主力意圖解碼': {
@@ -2282,34 +2277,22 @@ def build_41_cards(analyzer, parsed, historical, db_status):
             "target": (
                 "意圖判讀的最低追加證據：期貨有效 OI 的連續變化、選擇權逐履約價買賣權 OI 與主動買賣流、"
                 "以及現貨法人連續日買賣超。若三類證據連續同向，才提高方向性意圖的可信度；"
-                f"在資料未齊前只報告『{intent_report_label}』，不採取主力意圖型交易。"
+                f"在資料未齊前只報告『{intent_report_label}』；意圖判讀不作操作依據。"
             )
         },
-        '夜盤劇本': {"look": f"夜盤收盤{parsed['tx']['night']['c']}點；變化{parsed['tx']['night']['change']}點；基差{parsed['tx']['day']['basis']}點", "compass": f"夜盤{parsed['tx']['night']['pct']}% {regime_label}", "target": f"夜盤低{parsed['tx']['night']['l']}為支撐"},
-        '台指夜盤劇本': {"look": f"台指夜盤收盤{parsed['tx']['night']['c']}點；變化{parsed['tx']['night']['change']}點；基差{parsed['tx']['day']['basis']}點", "compass": f"夜盤{parsed['tx']['night']['pct']}% {regime_label}", "target": f"夜盤低{parsed['tx']['night']['l']}為支撐"},
-        '資金流向': spot_card,
-        'PCR 極低': {"look": options_look, "compass": options_compass, "target": options_target},
-        'VIX & DXY': us_card,
-        '相關性熱圖': {"look": "SOX與台股相關性：未計算（缺少日期對齊的歷史序列）", "compass": "不以單日漲跌代替相關係數", "target": "累積足夠的同步歷史樣本後再計算"},
-        '台指期 日盤': {"look": f"台指日盤收{parsed['tx']['day']['c']}點；高{parsed['tx']['day']['h']}點；低{parsed['tx']['day']['l']}點；量{parsed['tx']['day']['vol']}口", "compass": f"日盤{parsed['tx']['day']['pct']}% 基差{parsed['tx']['day']['basis']}", "target": f"日盤低{parsed['tx']['day']['l']}為支撐"},
-        '台指期 夜盤': {"look": f"台指夜盤收{parsed['tx']['night']['c']}點；高{parsed['tx']['night']['h']}點；低{parsed['tx']['night']['l']}點；量{parsed['tx']['night']['vol']}口", "compass": f"夜盤{parsed['tx']['night']['pct']}% 變化{parsed['tx']['night']['change']}", "target": f"夜盤低{parsed['tx']['night']['l']}為支撐"},
-        '期貨籌碼深度圖': {"look": futures_look, "compass": futures_compass, "target": futures_target},
+        '夜盤劇本': {"look": f"夜盤收盤{parsed['tx']['night']['c']}點；變化{parsed['tx']['night']['change']}點；基差{parsed['tx']['day']['basis']}點", "compass": f"夜盤{parsed['tx']['night']['pct']}%（夜盤劇本重要分析證據，結論與操作計畫對齊）", "target": f"夜盤低{parsed['tx']['night']['l']}為階梯觀察位；方向與觸發以操作計畫卡為準"},
+        '台指期 日盤': {"look": f"台指日盤收{parsed['tx']['day']['c']}點；高{parsed['tx']['day']['h']}點；低{parsed['tx']['day']['l']}點；量{parsed['tx']['day']['vol']}口", "compass": f"日盤{parsed['tx']['day']['pct']}% 基差{parsed['tx']['day']['basis']}", "target": f"日盤低{parsed['tx']['day']['l']}為階梯觀察位"},
+        '台指期 夜盤': {"look": f"台指夜盤收{parsed['tx']['night']['c']}點；高{parsed['tx']['night']['h']}點；低{parsed['tx']['night']['l']}點；量{parsed['tx']['night']['vol']}口", "compass": f"夜盤{parsed['tx']['night']['pct']}% 變化{parsed['tx']['night']['change']}", "target": f"夜盤低{parsed['tx']['night']['l']}為階梯觀察位"},
         '外資期貨': {"look": f"外資期貨淨 OI {display(foreign_fut,0)}口；日盤淨交易 {display(foreign_day,0)}口；夜盤淨交易 {display(parsed['futures'].get('foreign_night'),0)}口", "compass": f"外資期貨淨 OI {direction(foreign_fut)}" + ("（低於 -80,000 口觀察門檻）" if foreign_fut is not None and foreign_fut<-80000 else ""), "target": "淨 OI 為部位存量，日／夜盤淨交易為流量；分開觀察變化"},
         '前十大與分歧': {"look": top10_look, "compass": top10_compass, "target": top10_target},
-        '前十大與分歧bar': {"look": top10_look, "compass": top10_compass, "target": top10_target},
-        'OI結構': {"look": options_look, "compass": options_compass, "target": options_target},
         'GEX': {"look": f"Net GEX {display(gex)} NT$／標的價格變動 1%；Gross GEX {display(parsed.get('options',{}).get('grossGex1pct'))}；Put Wall {put_wall_text}", "compass": "GEX 是 Gamma 模型曝險估值；正負不直接等同多空方向，須結合 Gamma regime 與價格位置解讀", "target": "以 Net／Gross GEX、資料日期及模型品質觀察曝險結構，不單獨產生方向訊號"},
-        'IV Skew': {"look": "IV Rank、Risk Reversal：DATA_REPORT 未提供", "compass": "IV Skew 未取得可驗證數據，不判定 Put／Call 溢價方向", "target": "取得 IV 曲面與期限序列後再分析"},
-        'Term': {"look": "期限結構：DATA_REPORT 未提供", "compass": "缺少各到期月份 IV，無法判定 Term Structure", "target": "取得各到期月份 IV 後再分析"},
-        'PCR 0.74→0.57': {"look": f"當日 PCR {pcr_text}；未提供連續歷史序列時不繪製趨勢", "compass": f"PCR {pcr_text}；不以單日數值直接推定散戶恐慌", "target": "PCR 缺值或缺少歷史序列時不產生趨勢與反向訊號"},
+        'PCR 結構': {"look": f"當日 PCR {pcr_text}；未提供連續歷史序列時不繪製趨勢", "compass": f"PCR {pcr_text}；不以單日數值直接推定散戶恐慌", "target": "PCR 缺值或缺少歷史序列時不產生趨勢與反向訊號"},
         '外資選擇權分歧': {"look": f"外資選擇權日盤淨交易 {display(option_foreign_day,0)}口（{option_day_dir}）；夜盤 {display(option_foreign_night,0)}口（{option_night_dir}）；{option_session_text}", "compass": f"外資選擇權日盤 {option_day_dir}、夜盤 {option_night_dir}；日夜盤方向分開呈現", "target": "選擇權日夜淨交易是流量口數，不等同 OI 存量或單邊方向保證"},
-        '美股指數': us_card,
         '亞洲指數': {"look": f"亞洲市場資料：{parsed['asiaPct_full']}", "compass": "僅呈現有來源的市場數值，不推定同步連動", "target": "依各市場實際變動分別觀察"},
         '美股期貨': {"look": f"美股期貨資料：{parsed['futPct_full']}", "compass": "僅呈現 DATA_REPORT 有效數值", "target": "資料缺值時不推定夜盤方向"},
         '美債殖利率': {"look": f"美債市場資料：{parsed['yieldPct_full']}", "compass": "顯示 DATA_REPORT 原始列值；不以固定門檻推定殖利率曲線", "target": "依當日實際殖利率與期限利差另行判讀"},
         '匯率': {"look": f"匯率市場資料：{parsed['fxPct_full']}", "compass": "以當日來源資料呈現，不由單一匯率推定外資匯出", "target": "搭配外資現貨與期貨部位交叉觀察"},
         '商品': {"look": f"商品市場資料：{parsed['commPct_full']}", "compass": "商品價格與通膨關係需搭配時間序列判讀", "target": "不以缺值或單日變動推定通膨方向"},
-        '重大經濟數據': news_card,
     }
     return cards
 
@@ -2496,6 +2479,68 @@ def build_level_ladder(parsed, tech=None):
             ladder['levels'].append(item)
     return ladder
 
+def _night_scenario_consideration(parsed, night, day, anchor, R, S, direction, label):
+    """夜盤劇本 as an explicit plan consideration factor.
+
+    Classification mirrors the futures-page night scenario (night candle
+    direction x foreign futures night flow). Relation to the Bias-bucket
+    plan direction: agree / conflict / diverge / neutral / unavailable.
+    Missing inputs are stated, never fabricated.
+    """
+    def num(v):
+        try:
+            x=float(v)
+        except (TypeError,ValueError):
+            return None
+        return x if math.isfinite(x) else None
+    no,nc=num(night.get('o')),num(night.get('c'))
+    nh,nl=num(night.get('h')),num(night.get('l'))
+    flow=num((parsed.get('futures') or {}).get('foreign_night'))
+    candle=(nc-no) if no is not None and nc is not None else None
+    price_dir=None if candle is None else (1 if candle>0 else -1 if candle<0 else 0)
+    flow_dir=None if flow is None else (1 if flow>0 else -1 if flow<0 else 0)
+    if price_dir is None or flow_dir is None:
+        classification='資料不足／等待確認'; relation='unavailable'
+    elif price_dir==0 or flow_dir==0:
+        classification='中性／訊號未一致'; relation='neutral'
+    elif price_dir==flow_dir and price_dir>0:
+        classification='偏多條件對齊'
+        relation='agree' if direction=='long' else 'conflict' if direction in ('strong_short','weak_short') else 'neutral'
+    elif price_dir==flow_dir and price_dir<0:
+        classification='偏空條件對齊'
+        relation='agree' if direction in ('strong_short','weak_short') else 'conflict' if direction=='long' else 'neutral'
+    else:
+        classification='價格與籌碼背離'; relation='diverge'
+    range_pct=None
+    if nh is not None and nl is not None and nh>nl and anchor is not None:
+        range_pct=round((anchor-nl)/(nh-nl)*100,1)
+    def lvl_text(level,side):
+        if not level:
+            return f"{side}無階梯觀察位"
+        return f"{side} {level['label']} {_tp_fmt(level['price'])}（{level['dist_pts']:+,.0f}點）"
+    if relation=='unavailable':
+        text='夜盤劇本考量：夜盤價格或外資夜盤流量 unavailable，無法分類；計畫不因此調整，不推估。'
+        effect='無調整（資料不足）'
+    else:
+        candle_text=f"夜盤開收 {candle:+,.0f}點" if candle is not None else "夜盤開收 unavailable"
+        flow_text=f"外資夜盤淨交易 {flow:+,.0f}口" if flow is not None else "外資夜盤流量 unavailable"
+        range_text=(f"錨點位於夜盤區間 {range_pct:.0f}% 位置" if range_pct is not None
+                    else "夜盤區間位置 unavailable")
+        rel_text={'agree':f"與計畫方向「{label}」一致，支持主情境",
+                  'conflict':f"與計畫方向「{label}」背離，信心降級、主情境須確認",
+                  'diverge':'價格與流量背離，方向證據未確認，等待同向',
+                  'neutral':f"與計畫方向「{label}」未形成明確同向或背離"}[relation]
+        text=(f"夜盤劇本考量：{classification}（{candle_text}、{flow_text}）；"
+              f"{range_text}；{lvl_text(R,'上方最近壓力')}、{lvl_text(S,'下方最近支撐')}；{rel_text}。")
+        effect={'agree':'信心強化','conflict':'信心降級＋等待確認',
+                'diverge':'等待同向','neutral':'無調整（中性）'}[relation]
+    return {'classification':classification,'relation':relation,'effect':effect,
+            'night_candle_pts':candle,'foreign_night':flow,
+            'range_position_pct':range_pct,
+            'nearest_resistance':R['label'] if R else None,
+            'nearest_support':S['label'] if S else None,
+            'text':text}
+
 def build_trade_plan(parsed, analyzer, ladder=None):
     """Rule-based pre-market trade plan from existing parsed fields only.
 
@@ -2527,7 +2572,7 @@ def build_trade_plan(parsed, analyzer, ladder=None):
             parts.append(f"最大正貢獻 {top_pos['name']} {top_pos['contribution']:+.2f}")
         basis_text="；".join(parts)
     plan={'direction':direction,'direction_label':label,'bias':bias,
-          'confidence_text':confidence,'basis_text':basis_text,
+          'confidence_text':("歷史校準信心："+confidence) if confidence else confidence,'basis_text':basis_text,
           'anchor':anchor,'anchor_label':anchor_label if anchor is not None else None,
           'gap_pts':ladder.get('gap_pts'),'gap_pct':ladder.get('gap_pct'),
           'atr14':ladder.get('atr14'),
@@ -2622,6 +2667,29 @@ def build_trade_plan(parsed, analyzer, ladder=None):
                 'breakdown','跌破情境','做空',
                 f"跌破 {S['label']} {_tp_fmt(S['price'])} 且站不回",
                 S['price'],anchor,px(S2)))
+    # 夜盤劇本考量 (important consideration factor, user 2026-12-14):
+    # night direction x foreign futures flow classification, range position
+    # vs ladder, and explicit effect on the plan. Rule:
+    #   agree    -> confidence wording strengthened, main scenario supported
+    #   conflict -> confidence downgraded, main scenario requires price
+    #               confirmation, wait emphasis, risk note added
+    #   diverge  -> price/flow divergence stated, wait-for-alignment note
+    #   neutral/unavailable -> stated honestly, no confidence change
+    plan['night_scenario']=_night_scenario_consideration(
+        parsed, night, day, anchor, R, S, direction, label)
+    ns=plan['night_scenario']
+    if ns['relation']=='agree':
+        plan['confidence_text']=(plan['confidence_text'] or '')+'；夜盤劇本同向支持，判讀權重提高'
+        if plan['scenarios']:
+            plan['scenarios'][0]['trigger']+='（夜盤劇本同向支持）'
+    elif ns['relation']=='conflict':
+        plan['confidence_text']=(plan['confidence_text'] or '')+'；夜盤劇本與計畫方向背離，信心降級：主情境須價格確認後才執行，優先等待'
+        if plan['scenarios']:
+            plan['scenarios'][0]['trigger']+='（夜盤劇本背離，須確認後才執行，否則等待）'
+        plan['risks'].append('夜盤劇本與計畫方向背離，追價風險高')
+    elif ns['relation']=='diverge':
+        plan['confidence_text']=(plan['confidence_text'] or '')+'；夜盤價格與流量背離，方向證據未確認，等待同向'
+        plan['risks'].append('夜盤價格與外資流量背離，方向證據未確認')
     # Risk notes from actual numbers only.
     nh,nl=_tp_num(night.get('h')),_tp_num(night.get('l'))
     if nh is not None and nl is not None:
@@ -2721,7 +2789,7 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
             'cards': cards_41,
             'cards_41_count': len(cards_41),  # Legacy alias: internal narrative card count, not visible block count.
             'analysis_card_count': len(cards_41),
-            'visible_block_count': 42,
+            'visible_block_count': len(cards_41),  # Phase 2: honest narrative-card count (was hardcoded 42).
             'correlation': calculate_historical_correlation(as_of_date=parsed['meta']['t0_date']),
             'levels': key_levels,
             'historical': historical,
