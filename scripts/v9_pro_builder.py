@@ -2332,11 +2332,177 @@ _TRADE_PLAN_BUCKETS=(
     (None,"long","偏多","Bias >=50 區間歷史隔天平均 +0.60%、勝率 79%（n=14）；歷史樣本有限"),
 )
 
-def build_trade_plan(parsed, analyzer):
+def _ladder_oi_share(options, dist_key, strike):
+    """OI share (%) of a strike from callOiDist/putOiDist rows, or None."""
+    for row in options.get(dist_key) or []:
+        try:
+            row_strike=float(str(row[1]).replace(',',''))
+            share=float(str(row[3]).replace('%',''))
+        except (TypeError,ValueError,IndexError):
+            continue
+        if abs(row_strike-strike)<0.5 and math.isfinite(share):
+            return share
+    return None
+
+def _ladder_gex_share(options, strike):
+    """Gross-GEX share (%) at the exact strike from gexLevels, or None."""
+    levels=options.get('gexLevels') or []
+    total=_tp_num(options.get('grossGex1pct'))
+    if total is None:
+        total=sum(_tp_num(r.get('gross_gex_1pct')) or 0 for r in levels) or None
+    if not total:
+        return None
+    for row in levels:
+        if isinstance(row,dict) and _tp_num(row.get('strike')) is not None \
+                and abs(float(row['strike'])-strike)<0.5:
+            gross=_tp_num(row.get('gross_gex_1pct'))
+            return gross/total*100 if gross is not None else None
+    return None
+
+def _wall_strength(options, dist_keys, strike):
+    """Qualitative wall tier from OI/GEX share: >=7% strong, >=3.5% medium.
+
+    Returns (points 1-3, basis text). No share data -> medium (2) with an
+    honest basis note; never invented precision.
+    """
+    shares=[]
+    for dist_key in (dist_keys if isinstance(dist_keys,tuple) else (dist_keys,)):
+        oi=_ladder_oi_share(options,dist_key,strike)
+        if oi is not None:
+            shares.append((oi,f"OI佔比{oi:.1f}%"))
+    gex=_ladder_gex_share(options,strike)
+    if gex is not None:
+        shares.append((gex,f"GEX佔比{gex:.1f}%"))
+    if not shares:
+        return 2,"牆位（無OI/GEX佔比資料）"
+    best=max(shares)
+    points=3 if best[0]>=7 else (2 if best[0]>=3.5 else 1)
+    return points,best[1]
+
+# Kinds whose levels may trigger trade-plan scenarios (structural levels
+# from the approved trade-plan design). Pivot/Max Pain/MA/day levels are
+# reference evidence in the ladder; they merge into entries and add
+# strength but do not by themselves become scenario triggers (Phase 1
+# keeps 20261211 scenario selection identical).
+_PLAN_TRIGGER_KINDS={'put_wall','call_wall','gamma_wall','flip',
+                     'night_high','night_low','prev_high','prev_low','prev_close'}
+
+def build_level_ladder(parsed, tech=None):
+    """Single key-level ladder (audit integration Phase 1, design 6.1).
+
+    All key levels merged into one ladder anchored at TX night close
+    (fallback day close, then spot close, labelled). Coincident levels
+    within 0.5% of the anchor merge into one entry keeping every source
+    label/price and accumulating strength. Main ladder is the ±3% band
+    (judged on pct rounded to 1 decimal, as before); levels outside go
+    to far_levels, never silently dropped. Missing inputs degrade
+    gracefully; nothing is fabricated.
+    """
+    spot=parsed.get('spot',{}) or {}; tx=parsed.get('tx',{}) or {}
+    night=tx.get('night',{}) or {}; day=tx.get('day',{}) or {}
+    options=parsed.get('options',{}) or {}
+    anchor=_tp_num(night.get('c')); anchor_label="夜盤收"
+    if anchor is None:
+        anchor=_tp_num(day.get('c')); anchor_label="日盤收"
+    if anchor is None:
+        anchor=_tp_num(spot.get('close')); anchor_label="前日收"
+    ladder={'anchor':anchor,
+            'anchor_label':anchor_label if anchor is not None else None,
+            'gap_pts':None,'gap_pct':None,'atr14':None,
+            'levels':[],'far_levels':[]}
+    # ATR14 from technical history when available (presentation only).
+    tech=tech or {}
+    closes=[c for c in (tech.get('closes') or []) if isinstance(c,(int,float))]
+    highs=[h for h in (tech.get('highs') or []) if isinstance(h,(int,float))]
+    lows=[l for l in (tech.get('lows') or []) if isinstance(l,(int,float))]
+    n=min(len(closes),len(highs),len(lows))
+    if n>=15:
+        trs=[max(highs[i]-lows[i],abs(highs[i]-closes[i-1]),abs(lows[i]-closes[i-1]))
+             for i in range(n-14,n)]
+        ladder['atr14']=round(sum(trs)/14)
+    if anchor is None:
+        return ladder
+    spot_close=_tp_num(spot.get('close'))
+    if anchor_label=="夜盤收" and spot_close is not None:
+        ladder['gap_pts']=round(anchor-spot_close)
+        ladder['gap_pct']=round((anchor-spot_close)/spot_close*100,2)
+    pivot=None
+    if all(_tp_num(spot.get(k)) is not None for k in ('high','low','close')):
+        pivot=round((spot['high']+spot['low']+spot['close'])/3,2)
+    ma5=round(sum(closes[-5:])/5,2) if len(closes)>=5 else None
+    ma20=round(sum(closes[-20:])/20,2) if len(closes)>=20 else None
+    def wall(kind,label,price,dist_key):
+        if price is None:
+            return None
+        points,basis=_wall_strength(options,dist_key,price)
+        return (label,kind,price,0,points,basis)
+    candidates=[
+        wall('put_wall',"Put Wall",_tp_num(options.get('putWall')),'putOiDist'),
+        wall('call_wall',"Call Wall",_tp_num(options.get('callWall')),'callOiDist'),
+        wall('gamma_wall',"Gamma Wall",_tp_num(options.get('gammaWall')),('callOiDist','putOiDist')),
+        ("Gamma Flip",'flip',_tp_num(options.get('flip')),0,2,"Gamma regime分界"),
+        ("夜盤高",'night_high',_tp_num(night.get('h')),1,1,None),
+        ("夜盤低",'night_low',_tp_num(night.get('l')),1,1,None),
+        ("前日高",'prev_high',_tp_num(spot.get('high')),2,1,None),
+        ("前日低",'prev_low',_tp_num(spot.get('low')),2,1,None),
+        ("前日收",'prev_close',spot_close,2,1,None),
+        ("日盤高",'day_high',_tp_num(day.get('h')),3,1,None),
+        ("日盤低",'day_low',_tp_num(day.get('l')),3,1,None),
+        ("Max Pain",'max_pain',_tp_num(options.get('maxPain')),4,1,None),
+        ("P 樞紐",'pivot',pivot,5,1,None),
+        ("5MA",'ma5',ma5,6,1,None),
+        ("20MA",'ma20',ma20,6,1,None),
+    ]
+    merge=anchor*0.005
+    entries=[]
+    for cand in sorted((c for c in candidates if c and c[2] is not None),
+                       key=lambda c:c[3]):
+        label,kind,price,prio,points,basis=cand
+        target=None
+        for entry in entries:
+            if abs(price-entry['price'])<=merge and \
+                    (target is None or abs(price-entry['price'])<abs(price-target['price'])):
+                target=entry
+        source={'label':label,'kind':kind,'price':price}
+        if target is None:
+            entries.append({'price':price,'sources':[source],
+                            'base_points':points,'basis':basis})
+        else:
+            target['sources'].append(source)
+            if points>target['base_points']:
+                target['base_points']=points; target['basis']=basis
+    for entry in sorted(entries,key=lambda e:-e['price']):
+        dist=entry['price']-anchor
+        points=min(3,entry['base_points']+len(entry['sources'])-1)
+        notes=[]
+        if entry['basis']:
+            notes.append(entry['basis'])
+        if len(entry['sources'])>1:
+            notes.append(f"{len(entry['sources'])}來源重合")
+        item={'label':"＋".join(s['label'] for s in entry['sources']),
+              'price':entry['price'],'sources':entry['sources'],
+              'dist_pts':round(dist),'dist_pct':round(dist/anchor*100,2),
+              'side':'resistance' if dist>0 else ('support' if dist<0 else 'anchor'),
+              'strength':{3:'強',2:'中',1:'弱'}[points],
+              'strength_note':"；".join(notes) or None,
+              'plan_trigger':any(s['kind'] in _PLAN_TRIGGER_KINDS
+                                 for s in entry['sources'])}
+        # ±3% band judged on pct rounded to 1 decimal (2026-12-11 night
+        # low is -3.005% and belongs in the main ladder).
+        if abs(round(dist/anchor*100,1))>3.0:
+            item['plan_trigger']=False  # far levels are context, not targets
+            ladder['far_levels'].append(item)
+        else:
+            ladder['levels'].append(item)
+    return ladder
+
+def build_trade_plan(parsed, analyzer, ladder=None):
     """Rule-based pre-market trade plan from existing parsed fields only.
 
-    Every sentence is generated from the day's numbers; missing inputs
-    degrade gracefully (fewer levels/scenarios, never fabricated values).
+    Key levels come from the single level_ladder (Phase 1); scenario
+    triggers use ladder entries flagged plan_trigger. Every sentence is
+    generated from the day's numbers; missing inputs degrade gracefully
+    (fewer levels/scenarios, never fabricated values).
     """
     bias=analyzer.bias_score
     direction=label=confidence=None
@@ -2346,12 +2512,9 @@ def build_trade_plan(parsed, analyzer):
             break
     spot=parsed.get('spot',{}) or {}; tx=parsed.get('tx',{}) or {}
     night=tx.get('night',{}) or {}; day=tx.get('day',{}) or {}
-    options=parsed.get('options',{}) or {}
-    anchor=_tp_num(night.get('c')); anchor_label="夜盤收"
-    if anchor is None:
-        anchor=_tp_num(day.get('c')); anchor_label="日盤收"
-    if anchor is None:
-        anchor=_tp_num(spot.get('close')); anchor_label="前日收"
+    if ladder is None:
+        ladder=build_level_ladder(parsed)
+    anchor=ladder.get('anchor'); anchor_label=ladder.get('anchor_label')
     details=[d for d in (analyzer.factor_details or []) if d.get('status')=='active' and d.get('contribution') is not None]
     basis_text=""
     if details:
@@ -2366,40 +2529,19 @@ def build_trade_plan(parsed, analyzer):
     plan={'direction':direction,'direction_label':label,'bias':bias,
           'confidence_text':confidence,'basis_text':basis_text,
           'anchor':anchor,'anchor_label':anchor_label if anchor is not None else None,
-          'levels':[],'scenarios':[],'risks':[]}
+          'gap_pts':ladder.get('gap_pts'),'gap_pct':ladder.get('gap_pct'),
+          'atr14':ladder.get('atr14'),
+          'levels':[],'far_levels':ladder.get('far_levels') or [],
+          'scenarios':[],'risks':[]}
     if anchor is None:
         plan['scenarios'].append({'type':'wait','title':'等待','direction':'等待',
             'trigger':'錨點價位缺值（夜盤／日盤／現貨收盤皆 unavailable），不設定操作計畫',
             'entry':None,'stop':None,'target':None,'rr':None,'rr_flag':None})
         return plan
-    # Candidate levels with priority: option walls/flip > night H/L > prior spot.
-    candidates=[
-        ("Put Wall",_tp_num(options.get('putWall')),0),
-        ("Call Wall",_tp_num(options.get('callWall')),0),
-        ("Gamma Wall",_tp_num(options.get('gammaWall')),0),
-        ("Gamma Flip",_tp_num(options.get('flip')),0),
-        ("夜盤高",_tp_num(night.get('h')),1),
-        ("夜盤低",_tp_num(night.get('l')),1),
-        ("前日高",_tp_num(spot.get('high')),2),
-        ("前日低",_tp_num(spot.get('low')),2),
-        ("前日收",_tp_num(spot.get('close')),2),
-    ]
-    merge=anchor*0.005
-    kept=[]
-    for name,price,prio in sorted((c for c in candidates if c[1] is not None),key=lambda c:c[2]):
-        # ±3% band judged on pct rounded to 1 decimal (2026-12-11 night low
-        # is -3.005% and belongs in the ladder per the approved example).
-        if abs(round((price-anchor)/anchor*100,1))>3.0:
-            continue
-        if any(abs(price-k['price'])<=merge for k in kept):
-            continue
-        kept.append({'label':name,'price':price})
-    levels=[]
-    for k in sorted(kept,key=lambda k:-k['price']):
-        dist=k['price']-anchor
-        levels.append({'label':k['label'],'price':k['price'],
-                       'dist_pts':round(dist),'dist_pct':round(dist/anchor*100,2),
-                       'side':'resistance' if dist>0 else ('support' if dist<0 else 'anchor')})
+    # Plan levels are the ladder's structural (plan_trigger) entries;
+    # reference entries (pivot/Max Pain/MA/day) stay in level_ladder as
+    # evidence and merge into these entries' source labels/strength.
+    levels=[dict(l) for l in (ladder.get('levels') or []) if l.get('plan_trigger')]
     plan['levels']=levels
     res=[l for l in levels if l['side']=='resistance']  # nearest last? sorted desc
     sup=[l for l in levels if l['side']=='support']
@@ -2494,6 +2636,8 @@ def build_trade_plan(parsed, analyzer):
     vix=(analyzer.signals or {}).get('vix')
     if isinstance(vix,(int,float)) and math.isfinite(vix) and vix>=25:
         plan['risks'].append(f"VIX {vix:.2f} 高檔，波動風險高")
+    if plan.get('atr14'):
+        plan['risks'].append(f"ATR14 約 {plan['atr14']:,} 點，停損距離需與波動匹配")
     return plan
 
 def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_str):
@@ -2509,18 +2653,26 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
     markets={'us': parsed['usPct_full'], 'asia': parsed['asiaPct_full'], 'usFut': parsed['futPct_full'], 'yields': parsed['yieldPct_full'], 'fx': parsed['fxPct_full'], 'adr': parsed['adrPct_full'], 'commodities': parsed['commPct_full']}
     marketPct={'usPct': parsed['usPct_simple'], 'asiaPct': parsed['asiaPct_simple'], 'futPct': parsed['futPct_simple'], 'yieldPct': parsed['yieldPct_simple'], 'fxPct': parsed['fxPct_simple'], 'adrPct': parsed['adrPct_simple'], 'commPct': parsed['commPct_simple']}
 
-    # 支撐壓力位只在所需原始欄位齊全時產生；OHLC 缺值時不推算 P 樞紐。
+    # Single key-level ladder (Phase 1): every module reads levels from
+    # here. Legacy analysis.levels is derived from ladder sources with
+    # identical values for older template paths; it is not a second
+    # independently computed level set.
+    level_ladder=build_level_ladder(parsed, tech)
+    _ladder_sources={}
+    for _entry in level_ladder['levels']+level_ladder['far_levels']:
+        for _src in _entry['sources']:
+            _ladder_sources.setdefault(_src['kind'],_src['price'])
     key_levels=[]
-    if all(spot.get(k) is not None for k in ('high','low','close')):
-        key_levels=[
-            {'t':"當日高點", 'v': int(spot['high']), 'type':"R"},
-            {'t':"P 樞紐", 'v': int((spot['high']+spot['low']+spot['close'])/3), 'type':"P"},
-            {'t':"當日低點", 'v': int(spot['low']), 'type':"S"},
-        ]
-    if parsed['options']['putWall'] is not None:
-        key_levels.append({'t':f"Put Wall {int(parsed['options']['putWall'])//1000}K", 'v': int(parsed['options']['putWall']), 'type':"W"})
-    if parsed['options']['flip'] is not None:
-        key_levels.append({'t':f"Flip {int(parsed['options']['flip'])//1000}K", 'v': int(parsed['options']['flip']), 'type':"F"})
+    if 'prev_high' in _ladder_sources:
+        key_levels.append({'t':"當日高點", 'v': int(_ladder_sources['prev_high']), 'type':"R"})
+    if 'pivot' in _ladder_sources:
+        key_levels.append({'t':"P 樞紐", 'v': int(_ladder_sources['pivot']), 'type':"P"})
+    if 'prev_low' in _ladder_sources:
+        key_levels.append({'t':"當日低點", 'v': int(_ladder_sources['prev_low']), 'type':"S"})
+    if 'put_wall' in _ladder_sources:
+        key_levels.append({'t':f"Put Wall {int(_ladder_sources['put_wall'])//1000}K", 'v': int(_ladder_sources['put_wall']), 'type':"W"})
+    if 'flip' in _ladder_sources:
+        key_levels.append({'t':f"Flip {int(_ladder_sources['flip'])//1000}K", 'v': int(_ladder_sources['flip']), 'type':"F"})
 
     final={
         'meta': {
@@ -2564,7 +2716,8 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
             'factor_details': analyzer.factor_details, 'factor_quality': analyzer.factor_quality,
             'regime': analyzer.gen_bias_card()['regime'], 'factor_str': analyzer.gen_bias_card()['factor_str'],
             'look': analyzer.gen_bias_card()['look'], 'compass': analyzer.gen_bias_card()['compass'], 'target': analyzer.gen_bias_card()['target'],
-            'trade_plan': build_trade_plan(parsed, analyzer),
+            'trade_plan': build_trade_plan(parsed, analyzer, level_ladder),
+            'level_ladder': level_ladder,
             'cards': cards_41,
             'cards_41_count': len(cards_41),  # Legacy alias: internal narrative card count, not visible block count.
             'analysis_card_count': len(cards_41),

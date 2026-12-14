@@ -93,7 +93,7 @@
 | # | Dashboard JSON path（主要欄位） | DATA_REPORT 來源 | 缺值／單位備註 |
 |---:|---|---|---|
 | 1 | spot.close/diff/pct; institutional.foreign/all; tx.day/night.c/diff/pct; futures.foreign_oi; options.pcr/callWall; analysis.bias | 一.1、一.3、三.1–3、四.4／11、分析層 | KPI 各欄分別標點／億元／口／倍／分 |
-| 2 | spot.spot5, spot.spot5Dates, analysis.levels | 一.1；分析層衍生關鍵水位 | 價格點；缺歷史序列時不可補造 |
+| 2 | spot.spot5, spot.spot5Dates, analysis.level_ladder（單一關鍵位階梯，夜盤收錨點；analysis.levels 為其衍生相容檢視） | 一.1；分析層衍生關鍵水位 | 價格點；強度為 OI/GEX 佔比與來源重合之定性分級；缺歷史序列時不可補造 |
 | 3 | institutional.foreign/trust/dealer/all | 一.3 | 億元；正負代表買賣超方向 |
 | 4 | futures.*; options.pcr; options.netGex1pct/grossGex1pct/gexLevels | 三.3–5、四.4、四.14A | OI 口、PCR 倍、GEX NT$／標的變動 1%；模型品質須獨立顯示 |
 | 5 | markets.us, marketPct.usPct | 二.1 | 指數點與漲跌幅 % 分開 |

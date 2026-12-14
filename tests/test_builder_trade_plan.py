@@ -58,20 +58,26 @@ class TradePlanLadderTests(unittest.TestCase):
         plan = build_trade_plan(_parsed_20261211(), _Analyzer(36))
         self.assertEqual(plan["anchor"], 37301.0)
         self.assertEqual(plan["anchor_label"], "夜盤收")
+        # Phase 1: plan levels are structural entries of the single
+        # level_ladder; coincident reference levels merge into source
+        # labels (day high/low, Max Pain absent in this fixture).
         got = [(l["label"], l["price"], l["dist_pts"]) for l in plan["levels"]]
         self.assertEqual(got, [
             ("前日高", 37758.85, 458),
-            ("夜盤高", 37499.0, 198),
-            ("Put Wall", 36900.0, -401),
-            ("Gamma Wall", 36600.0, -701),
+            ("夜盤高＋日盤高", 37499.0, 198),
+            ("Put Wall＋前日收", 36900.0, -401),
+            ("Gamma Wall＋前日低＋日盤低", 36600.0, -701),
             ("夜盤低", 36180.0, -1121),
         ])
 
     def test_far_walls_and_flip_excluded_by_band(self):
         plan = build_trade_plan(_parsed_20261211(), _Analyzer(36))
         labels = [l["label"] for l in plan["levels"]]
-        self.assertNotIn("Call Wall", labels)   # +14% from anchor
-        self.assertNotIn("Gamma Flip", labels)  # -5.7% from anchor
+        self.assertFalse(any("Call Wall" in l for l in labels))   # +12.6%
+        self.assertFalse(any("Gamma Flip" in l for l in labels))  # -5.7%
+        far = [l["label"] for l in plan["far_levels"]]
+        self.assertIn("Call Wall", far)
+        self.assertIn("Gamma Flip", far)
 
     def test_missing_walls_flip_degrade_gracefully(self):
         parsed = _parsed_20261211()
@@ -79,8 +85,8 @@ class TradePlanLadderTests(unittest.TestCase):
                              "gammaWall": None, "flip": None}
         plan = build_trade_plan(parsed, _Analyzer(36))
         labels = [l["label"] for l in plan["levels"]]
-        self.assertIn("夜盤高", labels)
-        self.assertNotIn("Put Wall", labels)
+        self.assertTrue(any("夜盤高" in l for l in labels))
+        self.assertFalse(any("Put Wall" in l for l in labels))
         # Breakdown scenario needs a support level; night low still serves.
         types = [s["type"] for s in plan["scenarios"]]
         self.assertIn("main", types)

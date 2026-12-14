@@ -17,7 +17,8 @@ class MissingSpotOhlcTests(unittest.TestCase):
         self.assertIn('gamma_flip=optional_get(r"Gamma Flip', source)
         self.assertIn('call_wall=optional_get(r"Call Wall', source)
         self.assertIn('max_pain=optional_get(r"Max Pain', source)
-        self.assertIn("if all(spot.get(k) is not None for k in ('high','low','close'))", source)
+        # Pivot in the single level ladder requires full spot OHLC.
+        self.assertIn("if all(_tp_num(spot.get(k)) is not None for k in ('high','low','close'))", source)
         self.assertIn("'levels': key_levels", source)
         warnings = validate_data_report_consistency(
             {"open": None, "high": None, "low": None, "close": "44920.14"},
