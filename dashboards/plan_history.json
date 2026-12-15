@@ -72,6 +72,112 @@
           "rr": null
         }
       ],
+      "outcome": {
+        "status": "settled",
+        "session_date": "2026-12-14",
+        "ohlc": {
+          "o": 37600.0,
+          "h": 37829.0,
+          "l": 36987.0,
+          "c": 37066.0
+        },
+        "scenarios": [
+          {
+            "type": "main",
+            "triggered": true,
+            "status": "stop",
+            "points_conservative": -259.8,
+            "points_optimistic": -259.8,
+            "gap_through_stop": false
+          },
+          {
+            "type": "breakdown",
+            "triggered": false,
+            "status": "not_triggered",
+            "points_conservative": 0,
+            "points_optimistic": 0,
+            "gap_through_stop": false
+          }
+        ],
+        "main_status": "stop",
+        "main_triggered": true,
+        "points_conservative": -259.8,
+        "points_optimistic": -259.8,
+        "direction_hit": true,
+        "anchor_move_pts": -235.0
+      }
+    },
+    {
+      "date": "2026-12-14",
+      "source": "forward",
+      "direction": "neutral",
+      "direction_label": "中性等待",
+      "bias": 41,
+      "anchor": 36630.0,
+      "anchor_label": "夜盤收",
+      "night_relation": "neutral",
+      "night_classification": "偏空條件對齊",
+      "levels": [
+        {
+          "label": "夜盤高＋前日高＋日盤高",
+          "price": 37719.0,
+          "side": "resistance",
+          "strength": "強"
+        },
+        {
+          "label": "前日低＋前日收＋日盤低＋Max Pain",
+          "price": 36908.37,
+          "side": "resistance",
+          "strength": "強"
+        },
+        {
+          "label": "Gamma Wall",
+          "price": 36700.0,
+          "side": "resistance",
+          "strength": "強"
+        },
+        {
+          "label": "Call Wall＋夜盤低",
+          "price": 36500.0,
+          "side": "support",
+          "strength": "強"
+        },
+        {
+          "label": "Gamma Flip",
+          "price": 35845.65,
+          "side": "support",
+          "strength": "中"
+        }
+      ],
+      "scenarios": [
+        {
+          "type": "wait",
+          "title": "等待",
+          "direction": "等待",
+          "entry": null,
+          "stop": null,
+          "target": null,
+          "rr": null
+        },
+        {
+          "type": "breakout",
+          "title": "突破情境",
+          "direction": "做多",
+          "entry": 36700.0,
+          "stop": 36630.0,
+          "target": 36908.37,
+          "rr": 2.98
+        },
+        {
+          "type": "breakdown",
+          "title": "跌破情境",
+          "direction": "做空",
+          "entry": 36500.0,
+          "stop": 36630.0,
+          "target": 35845.65,
+          "rr": 5.03
+        }
+      ],
       "outcome": null
     }
   ]
