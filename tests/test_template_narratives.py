@@ -476,6 +476,37 @@ if(colorOf("-1,235.0")!=="#3dd68c") throw Error("negative night change must be g
 """
         self._run(script)
 
+    def test_night_scenario_colors_follow_tw_convention_by_default(self):
+        # 2026-12-15 user report: 期貨 tab 夜盤劇本 (Sf) was called
+        # without taiwanColors, so the US default rendered 夜漲＋外資多
+        # green and 夜跌＋外資空 red. TW convention: 多/漲 red, 空/跌
+        # green. Defaults of shared direction components are TW too, so
+        # a future call site cannot silently revert.
+        for marker in (
+            "function Sf({day:e,night:n,foreignNight:r,taiwanColors=true})",
+            "p(Sf,{day:n.day.c,night:n.night.c,foreignNight:r.foreign_night,taiwanColors:true})",
+            "function o2({items:e,height:n=180,tw:tw=true})",
+            "function gf({data:e,height:n=220,changeUnit:unit=\"%\",tw:tw=true})",
+            "function mf({items:e,height:n=160,tw:r=!0,",
+            "Rl=(e,n=!0)=>",
+        ):
+            self.assertIn(marker, self.html)
+        sf = extract(
+            self.html,
+            "function Sf(",
+            'p("canvas",{ref:l,style:{width:"100%",height:180,display:"block",maxWidth:"100%"}})\n  ]});\n}',
+        )
+        script = CANVAS_STUBS + "const Rr=()=>{};\n" + sf + """
+Sf({day:100,night:110,foreignNight:10});
+let tag=__texts.find(t=>t[0]==="目前分類");
+if(!tag||tag[1]!=="#ff6b6b") throw Error("夜漲＋外資多 must be red by default: "+JSON.stringify(tag));
+__texts.length=0;
+Sf({day:110,night:100,foreignNight:-10});
+tag=__texts.find(t=>t[0]==="目前分類");
+if(!tag||tag[1]!=="#3dd68c") throw Error("夜跌＋外資空 must be green by default: "+JSON.stringify(tag));
+"""
+        self._run(script)
+
     def test_borrow_chart_uses_single_unit_wan_zhang(self):
         # Step 3 Item C: the 借券／融券 chart mixed units — 借券餘額 and
         # 融券 in 萬張 (÷1e4) but 借券賣出 in 千張 (÷1000), so the 借券賣出

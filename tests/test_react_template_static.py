@@ -191,7 +191,7 @@ class ReactTemplateStaticTests(unittest.TestCase):
         self.assertIn("function e2(e,n=10,r=0.02,l=0){return[]}", self.html)
 
     def test_market_index_renderer_exists_without_fabricated_sparkline(self):
-        self.assertIn('function gf({data:e,height:n=220,changeUnit:unit="%",tw:tw=false})', self.html)
+        self.assertIn('function gf({data:e,height:n=220,changeUnit:unit="%",tw:tw=true})', self.html)
         self.assertIn('rows=(e||[]).slice(0,7)', self.html)
         self.assertIn('S.v!=null&&S.v!==""&&Number.isFinite(v)', self.html)
         self.assertIn('l.fillText("缺值",x+w/2,k+rowH/2+1)', self.html)
