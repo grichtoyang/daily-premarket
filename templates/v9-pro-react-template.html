@@ -21,6 +21,11 @@
   .v9-market-ab-grid { grid-template-columns: minmax(0, 1fr) !important; }
   .v9-market-a-card { grid-column: 1 / -1 !important; }
 }
+/* Grid items default to min-width:auto, so a wide table's min-content
+   (e.g. .v9-force-table min-width:620px) blows out the single mobile
+   column and overflow-x-clip silently crops the card off-screen.
+   Allow grid items to shrink so tables scroll inside their card. */
+#main-content .grid > * { min-width: 0; }
 .v9-force-table-wrap { width: 100%; min-width: 0; }
 .v9-force-table-note { color: var(--muted); font-size: 10px; line-height: 1.55; padding: 2px 0 8px; }
 .v9-force-table-scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }

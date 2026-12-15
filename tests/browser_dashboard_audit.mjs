@@ -286,16 +286,41 @@ try {
           if (columns !== 1) throw new Error(`tablet / 綜合分析: expected one-column synthesis layout, got ${columns}`);
         }
       }
-      const state = await page.evaluate(() => ({
-        width: window.innerWidth,
-        documentWidth: document.documentElement.scrollWidth,
-        bodyWidth: document.body.scrollWidth,
-        rootTextLength: document.querySelector("#main-content")?.innerText?.trim().length ?? 0,
-        canvases: [...document.querySelectorAll("#main-content canvas")].filter(c => c.getBoundingClientRect().width > 0 && c.getBoundingClientRect().height > 0).length,
-        visibleText: document.querySelector("#main-content")?.innerText?.slice(0, 240) ?? ""
-      }));
-      if (state.documentWidth > viewport.width + 1 || state.bodyWidth > viewport.width + 1) {
-        throw new Error(`${viewport.name} / ${tab.label}: horizontal overflow document=${state.documentWidth}, body=${state.bodyWidth}, viewport=${viewport.width}`);
+      const state = await page.evaluate(() => {
+        const iw = window.innerWidth;
+        // overflow-x-clip on the app shell masks document/body scrollWidth,
+        // so also measure #main-content and any element extending past the
+        // viewport that is not inside a horizontally scrollable container
+        // (wide tables may scroll within their card, never crop off-screen).
+        const uncontained = [];
+        for (const el of document.querySelectorAll("body *")) {
+          const rect = el.getBoundingClientRect();
+          if (!rect.width || !rect.height) continue;
+          const cs = getComputedStyle(el);
+          if (cs.display === "none" || cs.visibility === "hidden") continue;
+          if (rect.right <= iw + 1 && rect.left >= -1) continue;
+          let cur = el.parentElement, contained = false;
+          while (cur && cur !== document.body) {
+            const ccs = getComputedStyle(cur);
+            const cr = cur.getBoundingClientRect();
+            if ((ccs.overflowX === "auto" || ccs.overflowX === "scroll") && cr.right <= iw + 1 && cr.left >= -1) { contained = true; break; }
+            cur = cur.parentElement;
+          }
+          if (!contained) uncontained.push(`${el.tagName.toLowerCase()}.${(el.className || "").toString().slice(0, 60)} right=${Math.round(rect.right)}`);
+        }
+        return {
+          width: iw,
+          documentWidth: document.documentElement.scrollWidth,
+          bodyWidth: document.body.scrollWidth,
+          mainWidth: document.querySelector("#main-content")?.scrollWidth ?? 0,
+          uncontainedOverflow: uncontained.slice(0, 5),
+          rootTextLength: document.querySelector("#main-content")?.innerText?.trim().length ?? 0,
+          canvases: [...document.querySelectorAll("#main-content canvas")].filter(c => c.getBoundingClientRect().width > 0 && c.getBoundingClientRect().height > 0).length,
+          visibleText: document.querySelector("#main-content")?.innerText?.slice(0, 240) ?? ""
+        };
+      });
+      if (state.documentWidth > viewport.width + 1 || state.bodyWidth > viewport.width + 1 || state.mainWidth > viewport.width + 1 || state.uncontainedOverflow.length) {
+        throw new Error(`${viewport.name} / ${tab.label}: horizontal overflow document=${state.documentWidth}, body=${state.bodyWidth}, main=${state.mainWidth}, viewport=${viewport.width}, uncontained=${state.uncontainedOverflow.join(" | ")}`);
       }
       if (state.canvases < 1) throw new Error(`${viewport.name} / ${tab.label}: no visible chart canvas`);
       await page.screenshot({ path: path.join(outDir, `${viewport.name}-${index + 1}.png`), fullPage: true });
