@@ -3153,8 +3153,55 @@ def build_mtf_structure(t0_iso, cache_path=TX_5M_CACHE_PATH, cache=None):
         if squeeze:
             alignment += (f"；{squeeze}分K布林帶寬收縮至近段低檔"
                           "（波動壓縮，方向未定，不預測突破方向）")
+        # Ladder evidence levels (2026-12-16 band/star upgrade):
+        # 15/30/60m MA20, last swing turn (HH/LH/HL/LL), BOS level,
+        # day+night. 30m is ladder-only (card stays 5/15/60).
+        ladder_levels = []
+        for session in ('day', 'night'):
+            series, _c, _seg = _mtf_series(cache, t0_iso, session)
+            sess_label = '日盤' if session == 'day' else '夜盤'
+            for minutes in (15, 30, 60):
+                bars = _mtf_resample(series, minutes)
+                if len(bars) < 20:
+                    continue
+                ma20 = sum(b['c'] for b in bars[-20:]) / 20
+                ladder_levels.append({
+                    'label': f"{minutes}分MA20（{sess_label}）",
+                    'kind': 'mtf_ma', 'price': round(ma20, 2),
+                    'basis': f"台指期近月{minutes}分K MA20（{sess_label}）"})
+                highs, lows = _mtf_swings(bars)
+                if len(highs) >= 2:
+                    turn = ('HH' if highs[-1]['price'] > highs[-2]['price']
+                            else 'LH' if highs[-1]['price'] < highs[-2]['price']
+                            else '等高')
+                    ladder_levels.append({
+                        'label': f"{minutes}分轉折{turn}（{sess_label}）",
+                        'kind': 'mtf_swing', 'price': highs[-1]['price'],
+                        'basis': f"{minutes}分K最近轉折高 {highs[-1]['date']} {highs[-1]['label']}"})
+                if len(lows) >= 2:
+                    turn = ('HL' if lows[-1]['price'] > lows[-2]['price']
+                            else 'LL' if lows[-1]['price'] < lows[-2]['price']
+                            else '等低')
+                    ladder_levels.append({
+                        'label': f"{minutes}分轉折{turn}（{sess_label}）",
+                        'kind': 'mtf_swing', 'price': lows[-1]['price'],
+                        'basis': f"{minutes}分K最近轉折低 {lows[-1]['date']} {lows[-1]['label']}"})
+                structure = _mtf_structure(bars)
+                if structure.get('bos') == 'up' and structure.get('swing_high'):
+                    ladder_levels.append({
+                        'label': f"{minutes}分結構突破位（{sess_label}）",
+                        'kind': 'mtf_bos',
+                        'price': structure['swing_high']['price'],
+                        'basis': f"{minutes}分K收盤突破前波高"})
+                elif structure.get('bos') == 'down' and structure.get('swing_low'):
+                    ladder_levels.append({
+                        'label': f"{minutes}分結構跌破位（{sess_label}）",
+                        'kind': 'mtf_bos',
+                        'price': structure['swing_low']['price'],
+                        'basis': f"{minutes}分K收盤跌破前波低"})
         elapsed = round(time.time() - started, 3)
         result = {'status': 'ok', 'date': t0_iso, 'sessions': sessions,
+                  'ladder_levels': ladder_levels,
                   'alignment': alignment, 'elapsed_s': elapsed,
                   'caveat': ('盤後證據：台指期近月5分K快取計算，'
                              '日夜盤分開、換月分段；不進Bias、'
@@ -3219,7 +3266,14 @@ def _volume_profile_candidates(profile, current_contract_month=None):
     add(f"夜盤VWAP{tag}", 'vwap_night', profile.get('vwap_night'))
     return out
 
-def build_level_ladder(parsed, tech=None, volume_profile=None):
+def _confluence_stars(group_count, strength_points):
+    stars = (1 if group_count <= 1 else 2 if group_count == 2
+             else 3 if group_count <= 4 else 4 if group_count <= 6 else 5)
+    if strength_points >= 3 and group_count <= 2:
+        stars += 1
+    return max(1, min(5, stars))
+
+def build_level_ladder(parsed, tech=None, volume_profile=None, mtf_structure=None):
     """Single key-level ladder (audit integration Phase 1, design 6.1).
 
     All key levels merged into one ladder anchored at TX night close
@@ -3241,7 +3295,7 @@ def build_level_ladder(parsed, tech=None, volume_profile=None):
     ladder={'anchor':anchor,
             'anchor_label':anchor_label if anchor is not None else None,
             'gap_pts':None,'gap_pct':None,'atr14':None,
-            'levels':[],'far_levels':[]}
+            'levels':[],'far_levels':[],'bands':[]}
     # ATR14 from technical history when available (presentation only).
     tech=tech or {}
     closes=[c for c in (tech.get('closes') or []) if isinstance(c,(int,float))]
@@ -3292,6 +3346,13 @@ def build_level_ladder(parsed, tech=None, volume_profile=None):
     candidates+=_volume_profile_candidates(
         volume_profile,
         (parsed.get('futures') or {}).get('contract_month'))
+    # Multi-timeframe evidence (15/30/60m MA20 / swing turns / BOS
+    # from TX 5m cache; 2026-12-16): evidence-only, never triggers.
+    for lvl in (mtf_structure or {}).get('ladder_levels') or []:
+        price=_tp_num(lvl.get('price'))
+        if price is not None and price>0:
+            candidates.append((lvl.get('label'),lvl.get('kind'),price,7,1,
+                               lvl.get('basis')))
     merge=anchor*0.005
     entries=[]
     for cand in sorted((c for c in candidates if c and c[2] is not None),
@@ -3318,8 +3379,20 @@ def build_level_ladder(parsed, tech=None, volume_profile=None):
             notes.append(entry['basis'])
         if len(entry['sources'])>1:
             notes.append(f"{len(entry['sources'])}來源重合")
+        groups=sorted({_KEY_LEVEL_SOURCE_GROUPS.get(s['kind'],'其他')
+                       for s in entry['sources']})
+        # Confluence stars (2026-12-16): objective, measurable.
+        # Thresholds on distinct independent evidence groups:
+        # 1 group=1 star, 2=2, 3-4=3, 5-6=4, 7+=5; a lone strong
+        # wall (<=2 groups, strength points 3) gets +1. Linear
+        # addition saturated at 5 for most merged levels (checked on
+        # 20261215), so thresholds keep discrimination. Archived
+        # with key_levels so touch outcomes can validate stars.
+        stars=_confluence_stars(len(groups),points)
         item={'label':"＋".join(s['label'] for s in entry['sources']),
               'price':entry['price'],'sources':entry['sources'],
+              'stars':stars,'evidence_groups':groups,
+              'evidence_count':len(groups),'strength_points':points,
               'dist_pts':round(dist),'dist_pct':round(dist/anchor*100,2),
               'side':'resistance' if dist>0 else ('support' if dist<0 else 'anchor'),
               'strength':{3:'強',2:'中',1:'弱'}[points],
@@ -3333,7 +3406,53 @@ def build_level_ladder(parsed, tech=None, volume_profile=None):
             ladder['far_levels'].append(item)
         else:
             ladder['levels'].append(item)
+    ladder['bands']=_ladder_bands(ladder['levels'],anchor)
     return ladder
+
+def _ladder_bands(levels,anchor):
+    """Cluster same-side main levels into price bands (presentation).
+
+    Third-party script comparison (user 2026-12-16): support/resistance
+    read as zones, not points. Rule: same side only, adjacent levels
+    chain when the price gap <= 0.6% of anchor, total band width
+    capped at 1.0% of anchor (no chaining across the whole ladder).
+    Underlying levels/measurement unchanged; band stars recompute
+    from the union of evidence groups + strongest member strength.
+    Anchor-side levels stay single. Sorted high -> low.
+    """
+    if not anchor:
+        return []
+    bands=[]
+    for side in ('resistance','support','anchor'):
+        side_levels=sorted((l for l in levels if l['side']==side),
+                           key=lambda l:l['price'])
+        clusters=[]
+        for lvl in side_levels:
+            if clusters and side!='anchor' and \
+                    lvl['price']-clusters[-1][-1]['price']<=anchor*0.006 and \
+                    lvl['price']-clusters[-1][0]['price']<=anchor*0.010:
+                clusters[-1].append(lvl)
+            else:
+                clusters.append([lvl])
+        for members in clusters:
+            groups=sorted({g for m in members
+                           for g in (m.get('evidence_groups') or [])})
+            max_points=max((m.get('strength_points') or 1) for m in members)
+            bands.append({
+                'side':side,
+                'low':min(m['price'] for m in members),
+                'high':max(m['price'] for m in members),
+                'is_band':len(members)>1,
+                'stars':_confluence_stars(len(groups),max_points),
+                'evidence_groups':groups,
+                'evidence_count':len(groups),
+                'plan_trigger':any(m.get('plan_trigger') for m in members),
+                'level_prices':[m['price'] for m in members],
+                'labels':[m['label'] for m in members],
+                'sources':[src for m in members
+                           for src in (m.get('sources') or [])],
+            })
+    return sorted(bands,key=lambda b:-b['high'])
 
 def _night_scenario_consideration(parsed, night, day, anchor, R, S, direction, label):
     """夜盤劇本 as an explicit plan consideration factor.
@@ -4264,12 +4383,22 @@ def _archive_key_levels(ladder):
         for src in lvl.get('sources') or []:
             if src.get('kind') == 'max_pain':
                 max_pain = _tp_num(src.get('price'))
+    band_by_price = {}
+    for band in ladder.get('bands') or []:
+        for price in band.get('level_prices') or []:
+            band_by_price[price] = band
     return {
         'anchor': ladder.get('anchor'),
         'anchor_label': ladder.get('anchor_label'),
         'max_pain': max_pain,
         'levels': [{'label': l.get('label'), 'price': l.get('price'),
                     'side': l.get('side'), 'strength': l.get('strength'),
+                    'stars': l.get('stars'),
+                    'evidence_count': l.get('evidence_count'),
+                    'evidence_groups': l.get('evidence_groups'),
+                    'band_low': (band_by_price.get(l.get('price')) or {}).get('low'),
+                    'band_high': (band_by_price.get(l.get('price')) or {}).get('high'),
+                    'band_stars': (band_by_price.get(l.get('price')) or {}).get('stars'),
                     'plan_trigger': bool(l.get('plan_trigger')),
                     'sources': [{'label': s.get('label'),
                                  'kind': s.get('kind'),
@@ -4420,6 +4549,8 @@ def _classify_key_level(level, ohlc):
     h, l, c = (_tp_num(ohlc.get(k)) for k in ('h', 'l', 'c'))
     base = {'label': level.get('label'), 'price': price, 'side': side,
             'strength': level.get('strength'),
+            'stars': level.get('stars'),
+            'band_stars': level.get('band_stars'),
             'plan_trigger': bool(level.get('plan_trigger')),
             'sources': level.get('sources') or [],
             'status': 'unavailable', 'touched': False, 'pierced': False,
@@ -4597,6 +4728,9 @@ _KEY_LEVEL_SOURCE_GROUPS = {
     'fib_ext': 'Fibonacci擴展', 'poc': '量價（POC）',
     'value_area_high': '量價（價值區）', 'value_area_low': '量價（價值區）',
     'vwap_day': '量價（VWAP）', 'vwap_night': '量價（VWAP）',
+    # Multi-timeframe ladder evidence (2026-12-16).
+    'mtf_ma': '多週期MA', 'mtf_swing': '多週期轉折',
+    'mtf_bos': '多週期結構突破',
 }
 
 def _key_level_stats(entries):
@@ -4611,7 +4745,7 @@ def _key_level_stats(entries):
         return {'n_levels': 0, 'n_touched': 0, 'untouched': 0,
                 'reversed': 0, 'broken': 0, 'pierced': 0,
                 '_overshoot': 0.0}
-    by_source, by_strength, overall = {}, {}, blank()
+    by_source, by_strength, by_stars, overall = {}, {}, {}, blank()
     n_days = 0
     for e in entries:
         outcome = e.get('outcome') or {}
@@ -4628,6 +4762,9 @@ def _key_level_stats(entries):
             targets = [overall,
                        by_strength.setdefault(o.get('strength') or '未知',
                                               blank())]
+            if o.get('stars') is not None:
+                targets.append(by_stars.setdefault(
+                    f"{o['stars']}星", blank()))
             targets += [by_source.setdefault(g, blank()) for g in groups]
             for t in targets:
                 t['n_levels'] += 1
@@ -4653,6 +4790,7 @@ def _key_level_stats(entries):
     return {'n_days': n_days, 'overall': finish(overall),
             'by_source': {k: finish(v) for k, v in by_source.items()},
             'by_strength': {k: finish(v) for k, v in by_strength.items()},
+            'by_stars': {k: finish(v) for k, v in sorted(by_stars.items())},
             'caveat': ('關鍵位驗證：以次一交易日收盤判定觸及後反轉或突破'
                        '（日K看不出盤中先後）；貫穿指盤中越過關鍵位超過'
                        '0.5%。樣本累積中，觸及次數少時比率不可靠，'
@@ -4822,7 +4960,8 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
     mtf_structure=build_mtf_structure(
         _t0_iso_date(parsed['meta'].get('t0_date')))
     level_ladder=build_level_ladder(parsed, tech,
-                                    volume_profile=volume_profile)
+                                    volume_profile=volume_profile,
+                                    mtf_structure=mtf_structure)
     _ladder_sources={}
     for _entry in level_ladder['levels']+level_ladder['far_levels']:
         for _src in _entry['sources']:

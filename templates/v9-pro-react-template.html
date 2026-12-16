@@ -314,7 +314,7 @@ function v9LadderSource(e,label){const lad=e?.analysis?.level_ladder;if(!lad)ret
 function v9LevelFamilies(l){
   const fam={call_wall:"籌碼面",put_wall:"籌碼面",gamma_wall:"籌碼面",flip:"籌碼面",max_pain:"籌碼面",
     swing_high:"技術面",swing_low:"技術面",fib:"技術面",fib_ext:"技術面",bollinger_upper:"技術面",bollinger_lower:"技術面",
-    ma5:"技術面",ma10:"技術面",ma20:"技術面",ma60:"技術面",prev_week_high:"技術面",prev_week_low:"技術面",
+    ma5:"技術面",ma10:"技術面",ma20:"技術面",ma60:"技術面",mtf_ma:"技術面",mtf_swing:"技術面",mtf_bos:"技術面",prev_week_high:"技術面",prev_week_low:"技術面",
     prev_month_high:"技術面",prev_month_low:"技術面",gap:"技術面",round_number:"技術面",
     volume_day_high:"量價",volume_day_low:"量價",vwap20:"量價",poc:"量價",value_area_high:"量價",value_area_low:"量價",vwap_day:"量價",vwap_night:"量價",
     night_high:"價格結構",night_low:"價格結構",day_high:"價格結構",day_low:"價格結構",
@@ -350,6 +350,13 @@ function v9LadderChart({data:e}){
     });
   });
   const els=[];
+  (lad?.bands||[]).filter(b=>b.is_band&&b.high>b.low).forEach((b,i)=>{
+    const yTop=Math.max(y(Number(b.high)),top),yBot=Math.min(y(Number(b.low)),bottom);
+    if(yBot<=yTop)return;
+    const c=b.side==="resistance"?"255,107,107":"61,214,140";
+    els.push(p("rect",{x:axisX,y:yTop,width:right-axisX,height:Math.max(2,yBot-yTop),
+      fill:"rgba("+c+","+(0.05+0.025*(b.stars||1))+")"},"band"+i));
+  });
   buckets.forEach(([b,vol],i)=>{
     const yTop=y(Number(b)+step),yBot=y(Number(b));
     if(yBot<top||yTop>bottom)return;
@@ -378,7 +385,7 @@ function v9LadderChart({data:e}){
     const w=l.strength==="強"?2.6:l.strength==="中"?1.8:1.1;
     els.push(p("line",{x1:axisX,x2:right,y1:y(v),y2:y(v),stroke:color,strokeWidth:w,opacity:0.9},"lv"+i));
     els.push(p("text",{x:axisX-10,y:(labelYByPrice[v]??y(v))+3.5,textAnchor:"end",fontSize:10.5,fill:"#d6e2f0",
-      children:shortLabel(l)+" "+g(v)},"lt"+i));
+      children:shortLabel(l)+" "+g(v)+(l.stars?" ★"+l.stars:"")},"lt"+i));
     v9LevelFamilies(l).forEach((f,j)=>{
       els.push(p("circle",{cx:8+j*11,cy:y(v),r:3.6,fill:famColor[f]},"fd"+i+"-"+j));
     });
@@ -401,7 +408,7 @@ function v9LadderChart({data:e}){
     p("svg",{viewBox:"0 0 "+W+" "+H,style:{width:"100%",maxWidth:660,height:"auto",display:"block",margin:"0 auto"},
       role:"img","aria-label":"關鍵位階梯圖",children:els}),
     p("div",{className:"text-[10px] leading-[1.6]",style:{color:"#5a718a"},children:
-      "階梯圖：壓力紅/支撐綠，線越粗位階越強，黃點=劇本位，左側圓點=家族（籌碼紫/技術藍/量價橘/結構灰），主進/主停/主目=主情境、順=順勢情境；遠端位階未入圖（見下方展開）。"
+      "階梯圖：壓力紅/支撐綠，線越粗位階越強，色帶=相鄰位階聚成的關鍵帶，★=共振星等（獨立證據越多星越多，準不準驗證累積中），黃點=劇本位，左側圓點=家族（籌碼紫/技術藍/量價橘/結構灰），主進/主停/主目=主情境、順=順勢情境；遠端位階未入圖（見下方展開）。"
       +(buckets.length?("橘色橫條=前日量價分布（"+step+"點桶，亮橘=POC所在桶）。"):"前日量價分布 unavailable，僅顯示階梯。")})
   ]});
 }
@@ -484,6 +491,7 @@ function v9TradePlanCard({data:e}){
   const row=(l,color)=>O("div",{className:"flex items-start justify-between gap-3 py-1",children:[
     O("span",{className:"flex flex-wrap items-center gap-1.5 min-w-0",children:[
       p("span",{className:"text-[12px] break-words",style:{color:"#d6e2f0"},children:l.label+(l.strength?"（"+l.strength+(l.strength_note?"·"+l.strength_note:"")+"）":"")}),
+      l.stars?p("span",{className:"mono text-[11px] shrink-0",style:{color:"#ffd93d"},children:"★".repeat(l.stars)+"☆".repeat(5-l.stars)+(l.evidence_count?"（"+l.evidence_count+"證據）":"")}):null,
       ...famTags(l),
       l.plan_trigger?p("span",{className:"mono text-[10px] px-1.5 py-0.5 rounded-[4px] shrink-0",style:{background:"rgba(255,217,61,0.14)",color:"#ffd93d",border:"1px solid rgba(255,217,61,0.35)"},children:"劇本位"}):null
     ]}),
@@ -523,13 +531,29 @@ function v9TradePlanCard({data:e}){
       O("div",{className:"flex flex-wrap items-center gap-1.5",children:[
         p("span",{className:"text-[12px] font-bold",style:{color:"#d6e2f0"},children:"關鍵位階梯"}),
         ...["籌碼面","技術面","量價","價格結構"].map(f=>p("span",{className:"mono text-[10px] px-1.5 py-0.5 rounded-[4px]",style:{background:famColor[f]+"22",color:famColor[f],border:"1px solid "+famColor[f]+"44"},children:f},f)),
-        p("span",{className:"text-[11px]",style:{color:"#8ea7c3"},children:"標「劇本位」的是情境進場/停損/目標用的位階，其餘為證據位階"})
+        p("span",{className:"text-[11px]",style:{color:"#8ea7c3"},children:"標「劇本位」的是情境進場/停損/目標用的位階，其餘為證據位階；相鄰位階聚成關鍵帶，★星等=獨立證據共振（越多證據越多星，準不準由觸及量測驗證累積中）"})
       ]}),
       p(v9LadderChart,{data:e}),
-      O("div",{className:"grid md:grid-cols-2 gap-x-6 mt-1",children:[
-        O("div",{children:[p("div",{className:"text-[11px] font-bold",style:{color:"#ff6b6b"},children:"上方壓力（賣壓區：漲到這裡容易被賣下來）"}),...res.map(l=>row(l,"#ff9f9f"))]}),
-        O("div",{children:[p("div",{className:"text-[11px] font-bold",style:{color:"#3dd68c"},children:"下方支撐（買盤區：跌到這裡容易有人接）"}),...sup.map(l=>row(l,"#7fe3b1"))]})
-      ]})
+      (()=>{const bands=e?.analysis?.level_ladder?.bands;
+        const bandRow=(b,color)=>O("div",{className:"py-1",style:{borderTop:"1px solid #1a2a42"},children:[
+          O("div",{className:"flex flex-wrap items-center gap-1.5",children:[
+            p("span",{className:"mono text-[12px] font-bold",style:{color},children:b.is_band?g(b.low)+"～"+g(b.high):g(b.high)}),
+            p("span",{className:"mono text-[11px]",style:{color:"#ffd93d"},children:"★".repeat(b.stars||1)+"☆".repeat(5-(b.stars||1))}),
+            p("span",{className:"text-[10px]",style:{color:"#8ea7c3"},children:(b.evidence_count||0)+"組獨立證據"}),
+            ...v9LevelFamilies({sources:b.sources}).map(f=>p("span",{className:"mono text-[10px] px-1.5 py-0.5 rounded-[4px]",style:{background:famColor[f]+"22",color:famColor[f],border:"1px solid "+famColor[f]+"44"},children:f},f)),
+            b.plan_trigger?p("span",{className:"mono text-[10px] px-1.5 py-0.5 rounded-[4px]",style:{background:"rgba(255,217,61,0.14)",color:"#ffd93d",border:"1px solid rgba(255,217,61,0.35)"},children:"劇本位"}):null
+          ]}),
+          p("div",{className:"text-[11px] leading-[1.5] break-words",style:{color:"#a9bdd4"},children:(b.labels||[]).join("；")})
+        ]},b.side+b.low+"-"+b.high);
+        const col=(title,color,items,render)=>O("div",{children:[p("div",{className:"text-[11px] font-bold",style:{color},children:title}),...items.map(render)]});
+        if(Array.isArray(bands)&&bands.length)return O("div",{className:"grid md:grid-cols-2 gap-x-6 mt-1",children:[
+          col("上方壓力帶（賣壓區：漲到這裡容易被賣下來）","#ff6b6b",bands.filter(b=>b.side==="resistance"),b=>bandRow(b,"#ff9f9f")),
+          col("下方支撐帶（買盤區：跌到這裡容易有人接）","#3dd68c",bands.filter(b=>b.side==="support"),b=>bandRow(b,"#7fe3b1"))
+        ]});
+        return O("div",{className:"grid md:grid-cols-2 gap-x-6 mt-1",children:[
+          col("上方壓力（賣壓區：漲到這裡容易被賣下來）","#ff6b6b",res,l=>row(l,"#ff9f9f")),
+          col("下方支撐（買盤區：跌到這裡容易有人接）","#7fe3b1",sup,l=>row(l,"#7fe3b1"))
+        ]});})()
     ]}):null,
     e?.analysis?.volume_profile?p("div",{className:"text-[11px] leading-[1.6] mt-2",style:{color:"#8ea7c3"},children:e.analysis.volume_profile.status==="ok"?("前日量價（"+e.analysis.volume_profile.date+" 台指期"+e.analysis.volume_profile.contract_month+"逐筆）：最大量價位 POC "+g(e.analysis.volume_profile.poc)+"、價值區 "+g(e.analysis.volume_profile.val)+"～"+g(e.analysis.volume_profile.vah)+"、日盤VWAP "+g(e.analysis.volume_profile.vwap_day)+(e.analysis.volume_profile.vwap_night!=null?"、夜盤VWAP "+g(e.analysis.volume_profile.vwap_night):"")+"（證據位階，未證實前不當劇本位）"):e.analysis.volume_profile.note}):null,
     O("div",{className:(tp.scenarios||[]).length>3?"grid md:grid-cols-2 xl:grid-cols-4 gap-3 mt-3":"grid md:grid-cols-3 gap-3 mt-3",children:(tp.scenarios||[]).map(scen)}),
@@ -616,6 +640,7 @@ function v9PlanReviewCard({data:e}){
   const klLine=s=>s.n_touched?("觸及 "+s.n_touched+" 次（反轉 "+s.reversed+"／突破 "+s.broken+"／貫穿 "+s.pierced+"），反轉率 "+s.reversal_rate+"%，平均越過 "+g(s.avg_overshoot_pts)+" 點"):("尚未觸及（共 "+s.n_levels+" 個關鍵位）");
   const klSourceLines=kl?Object.entries(kl.by_source||{}).map(([k,s])=>k+"："+klLine(s)):[];
   const klStrengthLines=kl?["強","中","弱"].filter(k=>kl.by_strength?.[k]).map(k=>k+"關鍵位："+klLine(kl.by_strength[k])):[];
+  const klStarLines=kl?Object.entries(kl.by_stars||{}).map(([k,st])=>k+"："+klLine(st)):[];
   const bucketLines=Object.entries(r.stats_by_bucket||{}).map(([k,s])=>statLine(bucketLabel[k]||k,s));
   const nightLines=Object.entries(r.stats_by_night||{}).map(([k,s])=>statLine(relText[k]||k,s));
   const recent=(r.recent||[]).slice().reverse();
@@ -639,7 +664,7 @@ function v9PlanReviewCard({data:e}){
       ]},row.date))})
     ]})}):p("div",{className:"text-[12px] leading-[1.6] mt-2",style:{color:"#a9bdd4"},children:"尚無存檔計畫；自本日起每日計畫自動存檔，次一交易日自動結算。"}),
     trendLine?p("div",{className:"text-[11px] leading-[1.7] mt-2",style:{color:"#a9bdd4"},children:trendLine}):null,
-    kl?p("div",{className:"text-[11px] leading-[1.7] mt-2",style:{color:"#a9bdd4"},children:"關鍵位驗證（價格碰到壓力/支撐後，以收盤看是反轉還是突破）：已量測 "+kl.n_days+" 日"+(klSourceLines.length?"；依來源："+klSourceLines.join("；"):"；樣本累積中")+(klStrengthLines.length?"；依強度："+klStrengthLines.join("；"):"")}):null,
+    kl?p("div",{className:"text-[11px] leading-[1.7] mt-2",style:{color:"#a9bdd4"},children:"關鍵位驗證（價格碰到壓力/支撐後，以收盤看是反轉還是突破）：已量測 "+kl.n_days+" 日"+(klSourceLines.length?"；依來源："+klSourceLines.join("；"):"；樣本累積中")+(klStrengthLines.length?"；依強度："+klStrengthLines.join("；"):"")+(klStarLines.length?"；依共振星等："+klStarLines.join("；"):"")}):null,
     kl?.caveat?p("div",{className:"text-[10px] leading-[1.6] mt-1",style:{color:"#5a718a"},children:kl.caveat}):null,
     bucketLines.length?p("div",{className:"text-[11px] leading-[1.7] mt-2",style:{color:"#a9bdd4"},children:"依方向分區間："+bucketLines.join("；")}):null,
     nightLines.length?p("div",{className:"text-[11px] leading-[1.7] mt-1",style:{color:"#a9bdd4"},children:"依夜盤關係："+nightLines.join("；")}):null,
