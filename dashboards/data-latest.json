@@ -6831,7 +6831,7 @@
       "date": "2026-12-15",
       "contract_month": "202612",
       "cache_days": 29,
-      "elapsed_s": 1.2
+      "elapsed_s": 1.0
     },
     "mtf_structure": {
       "status": "ok",
