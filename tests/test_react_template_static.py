@@ -87,7 +87,12 @@ class ReactTemplateStaticTests(unittest.TestCase):
         self.assertIn('title:"主要 OI 集中"', self.html)
         self.assertIn("callData:n.callOiDist.slice(0,4)", self.html)
         self.assertIn("putData:n.putOiDist.slice(0,4)", self.html)
-        self.assertIn('chartNote:"履約價／現價／Call Wall／Put Wall：點；OI：口。"', self.html)
+        self.assertIn(
+            'chartNote:"圖顯示 Call／Put 各前四大 OI 集中履約價（與下方標籤相同）；'
+            '虛線為 Put Wall／現價／Call Wall；距現價逾 25% 的遠履約價畫在圖緣並標示，'
+            '不壓縮橫軸。履約價：點；OI：口。"',
+            self.html,
+        )
 
     def test_bias_card_renders_live_gex_status_and_value(self):
         self.assertIn('gexReady=l.gexStatus==="available"&&Number.isFinite(gexValue)', self.html)
