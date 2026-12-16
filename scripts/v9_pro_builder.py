@@ -2460,6 +2460,18 @@ def _technical_ladder_candidates(tech, anchor):
                 if abs(round((price-anchor)/anchor*100,1))<=3.0:
                     add(f"Fib {ratio*100:.1f}%",'fib',price,
                         "近60日高低點回檔" if down else "近60日低高點回檔")
+            # Fibonacci extension (Phase 1 technical expansion,
+            # 2026-12-16): projection beyond the range end in the
+            # trend direction (down: below lo; up: above hi). Same
+            # 60-session swing as retracement. Evidence-only; NOT yet
+            # a scenario target (Phase 3 after measurement proves
+            # reach rates). Capped at ±12% of anchor to avoid clutter;
+            # outside ±3% they land in far_levels as context.
+            for ratio in (1.272,1.618):
+                price=(hi-ratio*(hi-lo)) if down else (lo+ratio*(hi-lo))
+                if abs((price-anchor)/anchor*100)<=12.0:
+                    add(f"Fib擴展{ratio*100:.1f}%",'fib_ext',price,
+                        "近60日高低點擴展" if down else "近60日低高點擴展")
     # 3. Bollinger Bands (20,2), population stdev of last 20 closes.
     if len(rows)>=20:
         c20=[r['close'] for r in rows[-20:]]
@@ -2565,7 +2577,305 @@ def _technical_ladder_candidates(tech, anchor):
         if anchor%1000 else anchor+1000)
     return out
 
-def build_level_ladder(parsed, tech=None):
+# ===== Phase 1 technical expansion: TAIFEX tick pipeline (2026-12-16) =====
+# Post-market analysis on TX near-month futures (user ruling): the
+# official TAIFEX daily tick file (free, ~3MB, published ~16:35-16:53,
+# retained 30 trading days) is downloaded at build time for T0,
+# filtered to TX near-month outright trades, and reduced to 5-minute
+# bars + a volume-profile summary cached in dashboards/ (bot-committed
+# like plan_history.json). Raw ticks never enter the repo; only derived
+# bars/statistics are published. Download/parse failure degrades to
+# honest unavailable — no stale profile is passed off as current, and
+# every profile carries its date + contract month label.
+TX_TICK_URL = ("https://www.taifex.com.tw/file/taifex/Dailydownload/"
+               "DailydownloadCSV/Daily_{y}_{m:02d}_{d:02d}.zip")
+TX_5M_CACHE_PATH = "dashboards/tx_5m_cache.json"
+TX_TICK_TIMEOUT = 25          # per attempt; probe: 9-19s download
+TX_TICK_ATTEMPTS = 2          # T0 file only; backfill days get 1
+TX_BACKFILL_DAYS = 30         # TAIFEX retention window
+TX_BACKFILL_DEADLINE = 150    # seconds, first-run backfill bound
+TX_PROFILE_BUCKET = 10        # points per volume-profile bucket
+
+def _tx_session(time_int):
+    """Day 08:45-13:45, night 15:00-05:00 (file spans both)."""
+    if 84500 <= time_int <= 134500:
+        return 'day'
+    if time_int >= 150000 or time_int <= 50000:
+        return 'night'
+    return None
+
+def _tx_bars(ticks, minutes=5):
+    """OHLCV bars from (time_int, price, qty) ticks, time-ordered."""
+    bars = {}
+    for t, price, qty in sorted(ticks):
+        hh, mm = t // 10000, (t // 100) % 100
+        bucket = (hh * 60 + mm) // minutes * minutes
+        label = f"{bucket // 60:02d}{bucket % 60:02d}"
+        bar = bars.get(label)
+        if bar is None:
+            bars[label] = [label, price, price, price, price, qty]
+        else:
+            bar[2] = max(bar[2], price); bar[3] = min(bar[3], price)
+            bar[4] = price; bar[5] += qty
+    return [bars[k] for k in sorted(bars)]
+
+def _tx_volume_profile(day_ticks, night_ticks, bucket=TX_PROFILE_BUCKET):
+    """Exact tick volume profile (day session) + day/night VWAP.
+
+    POC = center of the highest-volume 10-point bucket; value area =
+    smallest contiguous bucket range around POC holding >=70% of day
+    volume (expand toward the larger neighbor). VWAP per session.
+    """
+    def vwap(ticks):
+        vol = sum(q for _, _, q in ticks)
+        return (round(sum(p * q for _, p, q in ticks) / vol, 1)
+                if vol > 0 else None)
+    profile = {'bucket_pts': bucket,
+               'day_volume': sum(q for _, _, q in day_ticks),
+               'night_volume': sum(q for _, _, q in night_ticks),
+               'vwap_day': vwap(day_ticks),
+               'vwap_night': vwap(night_ticks),
+               'poc': None, 'vah': None, 'val': None}
+    if not day_ticks:
+        return profile
+    buckets = {}
+    for _, price, qty in day_ticks:
+        b = int(price // bucket) * bucket
+        buckets[b] = buckets.get(b, 0) + qty
+    poc_bucket = max(buckets, key=lambda b: buckets[b])
+    total = sum(buckets.values())
+    lo = hi = poc_bucket
+    covered = buckets[poc_bucket]
+    while covered < 0.70 * total:
+        below = buckets.get(lo - bucket, 0)
+        above = buckets.get(hi + bucket, 0)
+        if below == 0 and above == 0:
+            break
+        if above >= below:
+            hi += bucket; covered += above
+        else:
+            lo -= bucket; covered += below
+    profile.update({'poc': poc_bucket + bucket / 2,
+                    'poc_bucket': [poc_bucket, poc_bucket + bucket],
+                    'vah': hi + bucket, 'val': lo,
+                    'poc_volume': buckets[poc_bucket]})
+    return profile
+
+def parse_tx_tick_zip(content, date_iso):
+    """Parse one TAIFEX daily tick zip -> near-month bars + profile.
+
+    Near month = outright YYYYMM contract with the largest day-session
+    volume (spread contracts like 202612/202701 excluded). Raises
+    ValueError on malformed payload; caller degrades to unavailable.
+    """
+    import csv, io, zipfile
+    with zipfile.ZipFile(io.BytesIO(content)) as z:
+        names = [n for n in z.namelist() if n.lower().endswith('.csv')]
+        if not names:
+            raise ValueError('tick zip has no csv')
+        raw = z.read(names[0])
+    text = raw.decode('big5', errors='replace')
+    by_month = {}
+    for row in csv.reader(io.StringIO(text)):
+        if len(row) < 6 or row[1].strip() != 'TX':
+            continue
+        month = row[2].strip()
+        if not re.fullmatch(r'\d{6}', month):
+            continue  # spread contracts and weeklies excluded
+        try:
+            t = int(row[3]); price = float(row[4]); qty = int(row[5]) // 2
+        except ValueError:
+            continue
+        session = _tx_session(t)
+        if session is None or price <= 0 or qty <= 0:
+            continue
+        by_month.setdefault(month, {'day': [], 'night': []})[session] \
+            .append((t, price, qty))
+    if not by_month:
+        raise ValueError('no TX outright ticks')
+    month = max(by_month,
+                key=lambda m: (sum(q for _, _, q in by_month[m]['day']), m))
+    day_ticks = by_month[month]['day']
+    night_ticks = by_month[month]['night']
+    if not day_ticks:
+        raise ValueError('no TX day-session ticks')
+    return {'date': date_iso, 'contract_month': month,
+            'day': _tx_bars(day_ticks), 'night': _tx_bars(night_ticks),
+            'profile': _tx_volume_profile(day_ticks, night_ticks)}
+
+def _fetch_tx_tick_day(date_iso, attempts=TX_TICK_ATTEMPTS,
+                       timeout=TX_TICK_TIMEOUT, getter=None):
+    """Download+parse one day. Returns (status, parsed|None).
+
+    status: ok / not_found (404, expired or not yet published) /
+    failed (network/parse). Distinct states per fallback design:
+    404 backfill days are not retried; T0 failure stays unavailable.
+    """
+    y, m, d = (int(x) for x in date_iso.split('-'))
+    url = TX_TICK_URL.format(y=y, m=m, d=d)
+    if getter is None:
+        import requests
+        getter = lambda u, timeout: requests.get(u, timeout=timeout)
+    last = 'failed'
+    for attempt in range(attempts):
+        try:
+            resp = getter(url, timeout=timeout)
+            if resp.status_code == 404:
+                return 'not_found', None
+            if resp.status_code != 200 or not resp.content:
+                last = 'failed'
+            else:
+                return 'ok', parse_tx_tick_zip(resp.content, date_iso)
+        except Exception as e:
+            print(f"[V9-17F] TX tick {date_iso} attempt "
+                  f"{attempt + 1}/{attempts} failed: "
+                  f"{type(e).__name__}: {e}")
+            last = 'failed'
+        if attempt + 1 < attempts:
+            time.sleep(2)
+    return last, None
+
+def _load_tx_cache(cache_path):
+    path = pathlib.Path(cache_path)
+    if path.exists():
+        try:
+            cache = json.loads(path.read_text(encoding='utf-8'))
+            if isinstance(cache, dict) and isinstance(cache.get('days'), dict):
+                cache.setdefault('unavailable', [])
+                return cache
+        except Exception as e:
+            print(f"[V9-17F] TX 5m cache unreadable, starting fresh: {e}")
+    return {'version': 1,
+            'source': 'TAIFEX daily tick file, derived 5m bars + profile',
+            'days': {}, 'unavailable': []}
+
+def ensure_tx_volume_profile(t0_iso, cache_path=TX_5M_CACHE_PATH,
+                             fetcher=None, backfill_days=TX_BACKFILL_DAYS,
+                             deadline_s=TX_BACKFILL_DEADLINE):
+    """T0 volume profile + 5m-bar cache maintenance (failure-safe).
+
+    T0 is fetched first (2 attempts); missing trading days within the
+    30-day retention window backfill in parallel under a deadline
+    (first run ~30 files, later runs append one day, idempotent).
+    Returns profile dict with status ok/unavailable; never raises.
+    """
+    started = time.time()
+    if not t0_iso:
+        return {'status': 'unavailable', 'date': None,
+                'note': 'T0 日期不明，量價位階缺席，不推估'}
+    try:
+        cache = _load_tx_cache(cache_path)
+        days = cache['days']
+        fetch = fetcher or _fetch_tx_tick_day
+        # Trading-day window ending at T0 (calendar unknown -> T0 only).
+        window = [t0_iso]
+        cursor = t0_iso
+        while len(window) < backfill_days:
+            prev = _prev_trading_day_iso(cursor)
+            if prev is None:
+                break
+            window.append(prev); cursor = prev
+        unavailable = set(cache.get('unavailable') or [])
+        missing = [d for d in window
+                   if d not in days and d not in unavailable]
+        changed = False
+        # T0 first, serially, so the profile never waits on backfill.
+        if t0_iso in missing:
+            status, parsed = fetch(t0_iso)
+            missing.remove(t0_iso)
+            if status == 'ok':
+                days[t0_iso] = parsed; changed = True
+            elif status == 'not_found':
+                unavailable.add(t0_iso); changed = True
+        # Backfill the rest in parallel, 1 attempt each, deadline-bound.
+        if missing:
+            from concurrent.futures import (ThreadPoolExecutor,
+                                            as_completed, TimeoutError
+                                            as FuturesTimeout)
+            pool = ThreadPoolExecutor(max_workers=6)
+            try:
+                futures = {pool.submit(fetch, d, 1): d for d in missing}
+                try:
+                    for fut in as_completed(
+                            futures,
+                            timeout=max(1, deadline_s - (time.time() - started))):
+                        d = futures[fut]
+                        try:
+                            status, parsed = fut.result()
+                        except Exception:
+                            continue
+                        if status == 'ok':
+                            days[d] = parsed; changed = True
+                        elif status == 'not_found':
+                            unavailable.add(d); changed = True
+                except FuturesTimeout:
+                    print("[V9-17F] TX tick backfill deadline reached; "
+                          "remaining days retry next build")
+            finally:
+                pool.shutdown(wait=False, cancel_futures=True)
+        if changed:
+            # Prune to a bounded history (Phase 2 structure needs
+            # months, not years; ~400 days of 5m bars is a few MB).
+            for old in sorted(days)[:-400]:
+                del days[old]
+            cache['unavailable'] = sorted(unavailable)[-60:]
+            path = pathlib.Path(cache_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix('.tmp')
+            tmp.write_text(json.dumps(cache, ensure_ascii=False),
+                           encoding='utf-8')
+            tmp.replace(path)
+        entry = days.get(t0_iso)
+        elapsed = round(time.time() - started, 1)
+        if not entry:
+            return {'status': 'unavailable', 'date': t0_iso,
+                    'note': f"前日（{t0_iso}）台指期逐筆資料 unavailable，"
+                            "量價位階缺席，不沿用舊資料",
+                    'cache_days': len(days), 'elapsed_s': elapsed}
+        profile = dict(entry.get('profile') or {})
+        profile.update({'status': 'ok', 'date': t0_iso,
+                        'contract_month': entry.get('contract_month'),
+                        'cache_days': len(days), 'elapsed_s': elapsed})
+        print(f"[V9-17F] TX volume profile {t0_iso} "
+              f"contract={profile['contract_month']} POC={profile.get('poc')} "
+              f"VA={profile.get('val')}-{profile.get('vah')} "
+              f"VWAP day={profile.get('vwap_day')} night={profile.get('vwap_night')} "
+              f"cache_days={len(days)} elapsed={elapsed}s")
+        return profile
+    except Exception as e:
+        print(f"[V9-17F] TX volume profile unavailable: "
+              f"{type(e).__name__}: {e}")
+        return {'status': 'unavailable', 'date': t0_iso,
+                'note': f"前日（{t0_iso}）台指期逐筆資料 unavailable，"
+                        "量價位階缺席，不沿用舊資料"}
+
+def _volume_profile_candidates(profile, current_contract_month=None):
+    """Ladder candidates from prev-day TX volume profile (evidence-only).
+
+    Settlement-next-day: profile contract is the old month while the
+    report already rolls to the new month — labelled 舊約 explicitly
+    (user-accepted default), never silently mixed.
+    """
+    if not profile or profile.get('status') != 'ok':
+        return []
+    month = profile.get('contract_month')
+    old = bool(month and current_contract_month
+               and str(month) != str(current_contract_month))
+    tag = f"（{month}舊約）" if old else ""
+    basis = (f"{profile.get('date')} 台指期{month}逐筆"
+             f"{'，結算後舊約判讀降權' if old else ''}")
+    out = []
+    def add(label, kind, price):
+        if price is not None and math.isfinite(price) and price > 0:
+            out.append((label, kind, round(price, 2), 7, 1, basis))
+    add(f"前日最大量價位POC{tag}", 'poc', profile.get('poc'))
+    add(f"前日價值區上緣{tag}", 'value_area_high', profile.get('vah'))
+    add(f"前日價值區下緣{tag}", 'value_area_low', profile.get('val'))
+    add(f"前日VWAP{tag}", 'vwap_day', profile.get('vwap_day'))
+    add(f"夜盤VWAP{tag}", 'vwap_night', profile.get('vwap_night'))
+    return out
+
+def build_level_ladder(parsed, tech=None, volume_profile=None):
     """Single key-level ladder (audit integration Phase 1, design 6.1).
 
     All key levels merged into one ladder anchored at TX night close
@@ -2634,6 +2944,10 @@ def build_level_ladder(parsed, tech=None):
     # Technical / volume-price evidence levels (2026-12-16): merged by
     # the same 0.5% rule, evidence-only, never scenario triggers.
     candidates+=_technical_ladder_candidates(tech,anchor)
+    # Prev-day TX volume profile/VWAP (Phase 1): evidence-only 量價.
+    candidates+=_volume_profile_candidates(
+        volume_profile,
+        (parsed.get('futures') or {}).get('contract_month'))
     merge=anchor*0.005
     entries=[]
     for cand in sorted((c for c in candidates if c and c[2] is not None),
@@ -3685,6 +3999,11 @@ _KEY_LEVEL_SOURCE_GROUPS = {
     'gap': '跳空缺口', 'volume_day_high': '量價（爆量日）',
     'volume_day_low': '量價（爆量日）', 'vwap20': '量價（VWAP）',
     'round_number': '整數關卡',
+    # Phase 1 technical expansion (2026-12-16): distinct groups so
+    # POC/value-area/VWAP and Fib extension accuracy measure separately.
+    'fib_ext': 'Fibonacci擴展', 'poc': '量價（POC）',
+    'value_area_high': '量價（價值區）', 'value_area_low': '量價（價值區）',
+    'vwap_day': '量價（VWAP）', 'vwap_night': '量價（VWAP）',
 }
 
 def _key_level_stats(entries):
@@ -3896,7 +4215,12 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
     # here. Legacy analysis.levels is derived from ladder sources with
     # identical values for older template paths; it is not a second
     # independently computed level set.
-    level_ladder=build_level_ladder(parsed, tech)
+    # Phase 1: prev-day TX volume profile from TAIFEX tick file
+    # (failure-safe; unavailable -> ladder simply lacks 量價 levels).
+    volume_profile=ensure_tx_volume_profile(
+        _t0_iso_date(parsed['meta'].get('t0_date')))
+    level_ladder=build_level_ladder(parsed, tech,
+                                    volume_profile=volume_profile)
     _ladder_sources={}
     for _entry in level_ladder['levels']+level_ladder['far_levels']:
         for _src in _entry['sources']:
@@ -3979,6 +4303,7 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
             'trade_plan': trade_plan,
             'plan_review': plan_review,
             'level_ladder': level_ladder,
+            'volume_profile': volume_profile,
             'institutional_series': institutional_series,
             'settlement': settlement_info,
             'cards': cards_41,

@@ -205,10 +205,10 @@ function Nt({current:e,walls:n}){let r=te((l,o,u)=>{l.clearRect(0,0,o,u),Be(l,o,
 function v9LadderSource(e,label){const lad=e?.analysis?.level_ladder;if(!lad)return null;for(const entry of [...(lad.levels||[]),...(lad.far_levels||[])]){for(const src of (entry.sources||[])){if(src.label===label)return src.price;}}return null;}
 function v9LevelFamilies(l){
   const fam={call_wall:"籌碼面",put_wall:"籌碼面",gamma_wall:"籌碼面",flip:"籌碼面",max_pain:"籌碼面",
-    swing_high:"技術面",swing_low:"技術面",fib:"技術面",bollinger_upper:"技術面",bollinger_lower:"技術面",
+    swing_high:"技術面",swing_low:"技術面",fib:"技術面",fib_ext:"技術面",bollinger_upper:"技術面",bollinger_lower:"技術面",
     ma5:"技術面",ma10:"技術面",ma20:"技術面",ma60:"技術面",prev_week_high:"技術面",prev_week_low:"技術面",
     prev_month_high:"技術面",prev_month_low:"技術面",gap:"技術面",round_number:"技術面",
-    volume_day_high:"量價",volume_day_low:"量價",vwap20:"量價",
+    volume_day_high:"量價",volume_day_low:"量價",vwap20:"量價",poc:"量價",value_area_high:"量價",value_area_low:"量價",vwap_day:"量價",vwap_night:"量價",
     night_high:"價格結構",night_low:"價格結構",day_high:"價格結構",day_low:"價格結構",
     prev_high:"價格結構",prev_low:"價格結構",prev_close:"價格結構",pivot:"價格結構"};
   const order=["籌碼面","技術面","量價","價格結構"];
@@ -267,6 +267,7 @@ function v9TradePlanCard({data:e}){
         O("div",{children:[p("div",{className:"text-[11px] font-bold",style:{color:"#3dd68c"},children:"下方支撐（買盤區：跌到這裡容易有人接）"}),...sup.map(l=>row(l,"#7fe3b1"))]})
       ]})
     ]}):null,
+    e?.analysis?.volume_profile?p("div",{className:"text-[11px] leading-[1.6] mt-2",style:{color:"#8ea7c3"},children:e.analysis.volume_profile.status==="ok"?("前日量價（"+e.analysis.volume_profile.date+" 台指期"+e.analysis.volume_profile.contract_month+"逐筆）：最大量價位 POC "+g(e.analysis.volume_profile.poc)+"、價值區 "+g(e.analysis.volume_profile.val)+"～"+g(e.analysis.volume_profile.vah)+"、日盤VWAP "+g(e.analysis.volume_profile.vwap_day)+(e.analysis.volume_profile.vwap_night!=null?"、夜盤VWAP "+g(e.analysis.volume_profile.vwap_night):"")+"（證據位階，未證實前不當劇本位）"):e.analysis.volume_profile.note}):null,
     O("div",{className:(tp.scenarios||[]).length>3?"grid md:grid-cols-2 xl:grid-cols-4 gap-3 mt-3":"grid md:grid-cols-3 gap-3 mt-3",children:(tp.scenarios||[]).map(scen)}),
     (tp.far_levels||[]).length?O("details",{className:"mt-2 rounded-[9px] border px-3 py-2",style:{borderColor:"#1e2e47",background:"rgba(12,21,36,0.55)"},children:[
       p("summary",{className:"text-[12px] font-bold cursor-pointer",style:{color:"#a9bdd4"},children:"遠端位階（離參考價較遠，含技術面/量價遠端位）— 點開看 "+tp.far_levels.length+" 個價位"}),
