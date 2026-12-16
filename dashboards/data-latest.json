@@ -4901,7 +4901,7 @@
       "atr14": 1308,
       "levels": [
         {
-          "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高＋跳空缺口 12-15",
+          "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高＋跳空缺口 12-15＋60分轉折LL（日盤）＋60分結構跌破位（日盤）＋30分轉折LL（夜盤）＋60分轉折LL（夜盤）",
           "price": 36600.0,
           "sources": [
             {
@@ -4928,17 +4928,48 @@
               "label": "跳空缺口 12-15",
               "kind": "gap",
               "price": 36560.97
+            },
+            {
+              "label": "60分轉折LL（日盤）",
+              "kind": "mtf_swing",
+              "price": 36480.0
+            },
+            {
+              "label": "60分結構跌破位（日盤）",
+              "kind": "mtf_bos",
+              "price": 36480.0
+            },
+            {
+              "label": "30分轉折LL（夜盤）",
+              "kind": "mtf_swing",
+              "price": 36593.0
+            },
+            {
+              "label": "60分轉折LL（夜盤）",
+              "kind": "mtf_swing",
+              "price": 36593.0
             }
           ],
+          "stars": 4,
+          "evidence_groups": [
+            "前日高/低/收",
+            "多週期結構突破",
+            "多週期轉折",
+            "夜盤高/低",
+            "跳空缺口",
+            "選擇權牆"
+          ],
+          "evidence_count": 6,
+          "strength_points": 3,
           "dist_pts": 812,
           "dist_pct": 2.27,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "GEX佔比12.2%；5來源重合",
+          "strength_note": "GEX佔比12.2%；9來源重合",
           "plan_trigger": true
         },
         {
-          "label": "前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣",
+          "label": "前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣＋15分轉折LL（日盤）＋30分轉折LL（日盤）＋30分結構跌破位（日盤）",
           "price": 35980.87,
           "sources": [
             {
@@ -4970,13 +5001,40 @@
               "label": "前日價值區下緣",
               "kind": "value_area_low",
               "price": 35970
+            },
+            {
+              "label": "15分轉折LL（日盤）",
+              "kind": "mtf_swing",
+              "price": 35967.0
+            },
+            {
+              "label": "30分轉折LL（日盤）",
+              "kind": "mtf_swing",
+              "price": 36013.0
+            },
+            {
+              "label": "30分結構跌破位（日盤）",
+              "kind": "mtf_bos",
+              "price": 36013.0
             }
           ],
+          "stars": 5,
+          "evidence_groups": [
+            "前日高/低/收",
+            "多週期結構突破",
+            "多週期轉折",
+            "整數關卡",
+            "日盤高/低",
+            "量價（POC）",
+            "量價（價值區）"
+          ],
+          "evidence_count": 7,
+          "strength_points": 3,
           "dist_pts": 193,
           "dist_pct": 0.54,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "6來源重合",
+          "strength_note": "9來源重合",
           "plan_trigger": true
         },
         {
@@ -4994,6 +5052,13 @@
               "price": 35730.0
             }
           ],
+          "stars": 3,
+          "evidence_groups": [
+            "Gamma Flip",
+            "夜盤高/低"
+          ],
+          "evidence_count": 2,
+          "strength_points": 3,
           "dist_pts": -17,
           "dist_pct": -0.05,
           "side": "support",
@@ -5013,6 +5078,12 @@
               "price": 45156.17
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "前月高/低"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 9368,
           "dist_pct": 26.18,
           "side": "resistance",
@@ -5030,6 +5101,12 @@
               "price": 43710.79
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "均線"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 7923,
           "dist_pct": 22.14,
           "side": "resistance",
@@ -5047,6 +5124,12 @@
               "price": 42593.94
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "布林通道"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 6806,
           "dist_pct": 19.02,
           "side": "resistance",
@@ -5064,6 +5147,12 @@
               "price": 40456.67
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "前週高/低"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 4669,
           "dist_pct": 13.05,
           "side": "resistance",
@@ -5081,6 +5170,12 @@
               "price": 40180.38
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "前波高/低"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 4392,
           "dist_pct": 12.27,
           "side": "resistance",
@@ -5098,6 +5193,12 @@
               "price": 39600.83
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "前波高/低"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 3813,
           "dist_pct": 10.65,
           "side": "resistance",
@@ -5125,11 +5226,51 @@
               "price": 39155.43
             }
           ],
+          "stars": 3,
+          "evidence_groups": [
+            "均線",
+            "量價（VWAP）"
+          ],
+          "evidence_count": 2,
+          "strength_points": 3,
           "dist_pts": 3236,
           "dist_pct": 9.04,
           "side": "resistance",
           "strength": "強",
           "strength_note": "3來源重合",
+          "plan_trigger": false
+        },
+        {
+          "label": "30分轉折HH（日盤）＋60分轉折LH（日盤）＋60分轉折HH（夜盤）",
+          "price": 37829.0,
+          "sources": [
+            {
+              "label": "30分轉折HH（日盤）",
+              "kind": "mtf_swing",
+              "price": 37829.0
+            },
+            {
+              "label": "60分轉折LH（日盤）",
+              "kind": "mtf_swing",
+              "price": 37829.0
+            },
+            {
+              "label": "60分轉折HH（夜盤）",
+              "kind": "mtf_swing",
+              "price": 37719.0
+            }
+          ],
+          "stars": 2,
+          "evidence_groups": [
+            "多週期轉折"
+          ],
+          "evidence_count": 1,
+          "strength_points": 3,
+          "dist_pts": 2041,
+          "dist_pct": 5.7,
+          "side": "resistance",
+          "strength": "強",
+          "strength_note": "30分K最近轉折高 2026-12-14 0845；3來源重合",
           "plan_trigger": false
         },
         {
@@ -5142,6 +5283,12 @@
               "price": 37491.61
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "均線"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 1704,
           "dist_pct": 4.76,
           "side": "resistance",
@@ -5150,7 +5297,7 @@
           "plan_trigger": false
         },
         {
-          "label": "爆量日高 11-23＋夜盤VWAP",
+          "label": "爆量日高 11-23＋夜盤VWAP＋60分MA20（日盤）＋15分轉折LH（夜盤）＋30分MA20（夜盤）＋30分轉折LH（夜盤）＋60分MA20（夜盤）",
           "price": 37108.2,
           "sources": [
             {
@@ -5162,13 +5309,47 @@
               "label": "夜盤VWAP",
               "kind": "vwap_night",
               "price": 37225.1
+            },
+            {
+              "label": "60分MA20（日盤）",
+              "kind": "mtf_ma",
+              "price": 37159.95
+            },
+            {
+              "label": "15分轉折LH（夜盤）",
+              "kind": "mtf_swing",
+              "price": 37037.0
+            },
+            {
+              "label": "30分MA20（夜盤）",
+              "kind": "mtf_ma",
+              "price": 37094.15
+            },
+            {
+              "label": "30分轉折LH（夜盤）",
+              "kind": "mtf_swing",
+              "price": 37093.0
+            },
+            {
+              "label": "60分MA20（夜盤）",
+              "kind": "mtf_ma",
+              "price": 37198.85
             }
           ],
+          "stars": 3,
+          "evidence_groups": [
+            "多週期MA",
+            "多週期轉折",
+            "量價（VWAP）",
+            "量價（爆量日）"
+          ],
+          "evidence_count": 4,
+          "strength_points": 3,
           "dist_pts": 1320,
           "dist_pct": 3.69,
           "side": "resistance",
-          "strength": "中",
-          "strength_note": "近20日最大量日；2來源重合",
+          "strength": "強",
+          "strength_note": "近20日最大量日；7來源重合",
           "plan_trigger": false
         },
         {
@@ -5181,6 +5362,12 @@
               "price": 28000.0
             }
           ],
+          "stars": 2,
+          "evidence_groups": [
+            "選擇權牆"
+          ],
+          "evidence_count": 1,
+          "strength_points": 3,
           "dist_pts": -7788,
           "dist_pct": -21.76,
           "side": "support",
@@ -5194,7 +5381,7 @@
           "type": "main",
           "title": "主情境",
           "direction": "做空",
-          "trigger": "反彈至 前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣 35,981 附近不過（站不穩該價位）（夜盤劇本同向支持）",
+          "trigger": "反彈至 前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣＋15分轉折LL（日盤）＋30分轉折LL（日盤）＋30分結構跌破位（日盤） 35,981 附近不過（站不穩該價位）（夜盤劇本同向支持）",
           "entry": 35980.87,
           "stop": 36600.0,
           "target": 35770.81,
@@ -5218,7 +5405,7 @@
           "risk_pts": 193,
           "reward_pts": 17,
           "breakeven_win_rate": 92,
-          "plain_text": "白話：開盤站不上錨點 35,788（夜盤收）就順勢做空，不等反彈；開盤站上錨點就不執行。以錨點當參考進場估算：錯了在 前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣 35,981 停損（風險 193 點），對了到 Gamma Flip＋夜盤低 35,771（報酬 17 點）。冒 193 點賺 17 點，風報比 0.09，這個位置勝率要約 92% 以上才不虧，不划算。實際進場是開盤價：開盤跌得離錨點越遠，風險越大、報酬越小，開盤後要重算；開盤若已跌破目標，不要追空在地板。主情境等反彈、順勢情境不等反彈，兩者擇一，不要同時加碼。歷史樣本少，順勢進場方向上較好但未證實，先當備案劇本。",
+          "plain_text": "白話：開盤站不上錨點 35,788（夜盤收）就順勢做空，不等反彈；開盤站上錨點就不執行。以錨點當參考進場估算：錯了在 前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣＋15分轉折LL（日盤）＋30分轉折LL（日盤）＋30分結構跌破位（日盤） 35,981 停損（風險 193 點），對了到 Gamma Flip＋夜盤低 35,771（報酬 17 點）。冒 193 點賺 17 點，風報比 0.09，這個位置勝率要約 92% 以上才不虧，不划算。實際進場是開盤價：開盤跌得離錨點越遠，風險越大、報酬越小，開盤後要重算；開盤若已跌破目標，不要追空在地板。主情境等反彈、順勢情境不等反彈，兩者擇一，不要同時加碼。歷史樣本少，順勢進場方向上較好但未證實，先當備案劇本。",
           "condition": "open_lte_anchor",
           "entry_is_reference": true
         },
@@ -5241,7 +5428,7 @@
           "type": "invalidation",
           "title": "失效",
           "direction": "觀望",
-          "trigger": "站穩 前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣 35,981 上方 → 強空失效，觀望不追空",
+          "trigger": "站穩 前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣＋15分轉折LL（日盤）＋30分轉折LL（日盤）＋30分結構跌破位（日盤） 35,981 上方 → 強空失效，觀望不追空",
           "entry": null,
           "stop": null,
           "target": null,
@@ -5313,9 +5500,9 @@
         "night_candle_pts": -246.0,
         "foreign_night": -106.0,
         "range_position_pct": 8.1,
-        "nearest_resistance": "前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣",
+        "nearest_resistance": "前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣＋15分轉折LL（日盤）＋30分轉折LL（日盤）＋30分結構跌破位（日盤）",
         "nearest_support": "Gamma Flip＋夜盤低",
-        "text": "偏空條件對齊（夜盤收跌 -246點、外資夜盤偏空賣出 -106口）；夜盤收盤在夜盤高低區間的 8% 位置（0%是最低、100%是最高）；上方最近壓力 前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣 35,981（+193點）、下方最近支撐 Gamma Flip＋夜盤低 35,771（-17點）；夜盤和計畫方向「強空」同向，互相支持，可以比較放心照主情境等位置。"
+        "text": "偏空條件對齊（夜盤收跌 -246點、外資夜盤偏空賣出 -106口）；夜盤收盤在夜盤高低區間的 8% 位置（0%是最低、100%是最高）；上方最近壓力 前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣＋15分轉折LL（日盤）＋30分轉折LL（日盤）＋30分結構跌破位（日盤） 35,981（+193點）、下方最近支撐 Gamma Flip＋夜盤低 35,771（-17點）；夜盤和計畫方向「強空」同向，互相支持，可以比較放心照主情境等位置。"
       },
       "series_evidence": [
         "外資現貨近5日累計-83.1億元",
@@ -5565,6 +5752,7 @@
         },
         "by_source": {},
         "by_strength": {},
+        "by_stars": {},
         "caveat": "關鍵位驗證：以次一交易日收盤判定觸及後反轉或突破（日K看不出盤中先後）；貫穿指盤中越過關鍵位超過0.5%。樣本累積中，觸及次數少時比率不可靠，不宣稱精準度。"
       },
       "caveat": "前瞻實盤累積中，樣本小；停損與目標同日觸及時先後不可知（無盤中路徑），點數以保守～樂觀上下限呈現，不給單一勝率；未計交易成本與滑價。"
@@ -5577,7 +5765,7 @@
       "atr14": 1308,
       "levels": [
         {
-          "label": "日盤高＋Max Pain＋前週低",
+          "label": "日盤高＋Max Pain＋前週低＋30分MA20（日盤）＋15分MA20（夜盤）＋15分轉折HL（夜盤）＋15分結構跌破位（夜盤）",
           "price": 36786.0,
           "sources": [
             {
@@ -5594,17 +5782,48 @@
               "label": "前週低",
               "kind": "prev_week_low",
               "price": 36743.82
+            },
+            {
+              "label": "30分MA20（日盤）",
+              "kind": "mtf_ma",
+              "price": 36697.55
+            },
+            {
+              "label": "15分MA20（夜盤）",
+              "kind": "mtf_ma",
+              "price": 36934.15
+            },
+            {
+              "label": "15分轉折HL（夜盤）",
+              "kind": "mtf_swing",
+              "price": 36903.0
+            },
+            {
+              "label": "15分結構跌破位（夜盤）",
+              "kind": "mtf_bos",
+              "price": 36903.0
             }
           ],
+          "stars": 4,
+          "evidence_groups": [
+            "Max Pain",
+            "前週高/低",
+            "多週期MA",
+            "多週期結構突破",
+            "多週期轉折",
+            "日盤高/低"
+          ],
+          "evidence_count": 6,
+          "strength_points": 3,
           "dist_pts": 998,
           "dist_pct": 2.79,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "3來源重合",
+          "strength_note": "7來源重合",
           "plan_trigger": false
         },
         {
-          "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高＋跳空缺口 12-15",
+          "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高＋跳空缺口 12-15＋60分轉折LL（日盤）＋60分結構跌破位（日盤）＋30分轉折LL（夜盤）＋60分轉折LL（夜盤）",
           "price": 36600.0,
           "sources": [
             {
@@ -5631,17 +5850,48 @@
               "label": "跳空缺口 12-15",
               "kind": "gap",
               "price": 36560.97
+            },
+            {
+              "label": "60分轉折LL（日盤）",
+              "kind": "mtf_swing",
+              "price": 36480.0
+            },
+            {
+              "label": "60分結構跌破位（日盤）",
+              "kind": "mtf_bos",
+              "price": 36480.0
+            },
+            {
+              "label": "30分轉折LL（夜盤）",
+              "kind": "mtf_swing",
+              "price": 36593.0
+            },
+            {
+              "label": "60分轉折LL（夜盤）",
+              "kind": "mtf_swing",
+              "price": 36593.0
             }
           ],
+          "stars": 4,
+          "evidence_groups": [
+            "前日高/低/收",
+            "多週期結構突破",
+            "多週期轉折",
+            "夜盤高/低",
+            "跳空缺口",
+            "選擇權牆"
+          ],
+          "evidence_count": 6,
+          "strength_points": 3,
           "dist_pts": 812,
           "dist_pct": 2.27,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "GEX佔比12.2%；5來源重合",
+          "strength_note": "GEX佔比12.2%；9來源重合",
           "plan_trigger": true
         },
         {
-          "label": "P 樞紐＋前日價值區上緣＋前日VWAP",
+          "label": "P 樞紐＋前日價值區上緣＋前日VWAP＋15分MA20（日盤）＋15分轉折LH（日盤）",
           "price": 36259.15,
           "sources": [
             {
@@ -5658,17 +5908,37 @@
               "label": "前日VWAP",
               "kind": "vwap_day",
               "price": 36233.2
+            },
+            {
+              "label": "15分MA20（日盤）",
+              "kind": "mtf_ma",
+              "price": 36183.5
+            },
+            {
+              "label": "15分轉折LH（日盤）",
+              "kind": "mtf_swing",
+              "price": 36166.0
             }
           ],
+          "stars": 4,
+          "evidence_groups": [
+            "P樞紐",
+            "多週期MA",
+            "多週期轉折",
+            "量價（VWAP）",
+            "量價（價值區）"
+          ],
+          "evidence_count": 5,
+          "strength_points": 3,
           "dist_pts": 471,
           "dist_pct": 1.32,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "3來源重合",
+          "strength_note": "5來源重合",
           "plan_trigger": false
         },
         {
-          "label": "前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣",
+          "label": "前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣＋15分轉折LL（日盤）＋30分轉折LL（日盤）＋30分結構跌破位（日盤）",
           "price": 35980.87,
           "sources": [
             {
@@ -5700,13 +5970,40 @@
               "label": "前日價值區下緣",
               "kind": "value_area_low",
               "price": 35970
+            },
+            {
+              "label": "15分轉折LL（日盤）",
+              "kind": "mtf_swing",
+              "price": 35967.0
+            },
+            {
+              "label": "30分轉折LL（日盤）",
+              "kind": "mtf_swing",
+              "price": 36013.0
+            },
+            {
+              "label": "30分結構跌破位（日盤）",
+              "kind": "mtf_bos",
+              "price": 36013.0
             }
           ],
+          "stars": 5,
+          "evidence_groups": [
+            "前日高/低/收",
+            "多週期結構突破",
+            "多週期轉折",
+            "整數關卡",
+            "日盤高/低",
+            "量價（POC）",
+            "量價（價值區）"
+          ],
+          "evidence_count": 7,
+          "strength_points": 3,
           "dist_pts": 193,
           "dist_pct": 0.54,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "6來源重合",
+          "strength_note": "9來源重合",
           "plan_trigger": true
         },
         {
@@ -5724,6 +6021,13 @@
               "price": 35730.0
             }
           ],
+          "stars": 3,
+          "evidence_groups": [
+            "Gamma Flip",
+            "夜盤高/低"
+          ],
+          "evidence_count": 2,
+          "strength_points": 3,
           "dist_pts": -17,
           "dist_pct": -0.05,
           "side": "support",
@@ -5756,6 +6060,15 @@
               "price": 35442.41
             }
           ],
+          "stars": 3,
+          "evidence_groups": [
+            "前月高/低",
+            "前波高/低",
+            "布林通道",
+            "量價（爆量日）"
+          ],
+          "evidence_count": 4,
+          "strength_points": 3,
           "dist_pts": -346,
           "dist_pct": -0.97,
           "side": "support",
@@ -5773,6 +6086,12 @@
               "price": 35000
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "整數關卡"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": -788,
           "dist_pct": -2.2,
           "side": "support",
@@ -5792,6 +6111,12 @@
               "price": 45156.17
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "前月高/低"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 9368,
           "dist_pct": 26.18,
           "side": "resistance",
@@ -5809,6 +6134,12 @@
               "price": 43710.79
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "均線"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 7923,
           "dist_pct": 22.14,
           "side": "resistance",
@@ -5826,6 +6157,12 @@
               "price": 42593.94
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "布林通道"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 6806,
           "dist_pct": 19.02,
           "side": "resistance",
@@ -5843,6 +6180,12 @@
               "price": 40456.67
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "前週高/低"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 4669,
           "dist_pct": 13.05,
           "side": "resistance",
@@ -5860,6 +6203,12 @@
               "price": 40180.38
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "前波高/低"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 4392,
           "dist_pct": 12.27,
           "side": "resistance",
@@ -5877,6 +6226,12 @@
               "price": 39600.83
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "前波高/低"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 3813,
           "dist_pct": 10.65,
           "side": "resistance",
@@ -5904,11 +6259,51 @@
               "price": 39155.43
             }
           ],
+          "stars": 3,
+          "evidence_groups": [
+            "均線",
+            "量價（VWAP）"
+          ],
+          "evidence_count": 2,
+          "strength_points": 3,
           "dist_pts": 3236,
           "dist_pct": 9.04,
           "side": "resistance",
           "strength": "強",
           "strength_note": "3來源重合",
+          "plan_trigger": false
+        },
+        {
+          "label": "30分轉折HH（日盤）＋60分轉折LH（日盤）＋60分轉折HH（夜盤）",
+          "price": 37829.0,
+          "sources": [
+            {
+              "label": "30分轉折HH（日盤）",
+              "kind": "mtf_swing",
+              "price": 37829.0
+            },
+            {
+              "label": "60分轉折LH（日盤）",
+              "kind": "mtf_swing",
+              "price": 37829.0
+            },
+            {
+              "label": "60分轉折HH（夜盤）",
+              "kind": "mtf_swing",
+              "price": 37719.0
+            }
+          ],
+          "stars": 2,
+          "evidence_groups": [
+            "多週期轉折"
+          ],
+          "evidence_count": 1,
+          "strength_points": 3,
+          "dist_pts": 2041,
+          "dist_pct": 5.7,
+          "side": "resistance",
+          "strength": "強",
+          "strength_note": "30分K最近轉折高 2026-12-14 0845；3來源重合",
           "plan_trigger": false
         },
         {
@@ -5921,6 +6316,12 @@
               "price": 37491.61
             }
           ],
+          "stars": 1,
+          "evidence_groups": [
+            "均線"
+          ],
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": 1704,
           "dist_pct": 4.76,
           "side": "resistance",
@@ -5929,7 +6330,7 @@
           "plan_trigger": false
         },
         {
-          "label": "爆量日高 11-23＋夜盤VWAP",
+          "label": "爆量日高 11-23＋夜盤VWAP＋60分MA20（日盤）＋15分轉折LH（夜盤）＋30分MA20（夜盤）＋30分轉折LH（夜盤）＋60分MA20（夜盤）",
           "price": 37108.2,
           "sources": [
             {
@@ -5941,13 +6342,47 @@
               "label": "夜盤VWAP",
               "kind": "vwap_night",
               "price": 37225.1
+            },
+            {
+              "label": "60分MA20（日盤）",
+              "kind": "mtf_ma",
+              "price": 37159.95
+            },
+            {
+              "label": "15分轉折LH（夜盤）",
+              "kind": "mtf_swing",
+              "price": 37037.0
+            },
+            {
+              "label": "30分MA20（夜盤）",
+              "kind": "mtf_ma",
+              "price": 37094.15
+            },
+            {
+              "label": "30分轉折LH（夜盤）",
+              "kind": "mtf_swing",
+              "price": 37093.0
+            },
+            {
+              "label": "60分MA20（夜盤）",
+              "kind": "mtf_ma",
+              "price": 37198.85
             }
           ],
+          "stars": 3,
+          "evidence_groups": [
+            "多週期MA",
+            "多週期轉折",
+            "量價（VWAP）",
+            "量價（爆量日）"
+          ],
+          "evidence_count": 4,
+          "strength_points": 3,
           "dist_pts": 1320,
           "dist_pct": 3.69,
           "side": "resistance",
-          "strength": "中",
-          "strength_note": "近20日最大量日；2來源重合",
+          "strength": "強",
+          "strength_note": "近20日最大量日；7來源重合",
           "plan_trigger": false
         },
         {
@@ -5960,12 +6395,350 @@
               "price": 28000.0
             }
           ],
+          "stars": 2,
+          "evidence_groups": [
+            "選擇權牆"
+          ],
+          "evidence_count": 1,
+          "strength_points": 3,
           "dist_pts": -7788,
           "dist_pct": -21.76,
           "side": "support",
           "strength": "強",
           "strength_note": "OI佔比7.7%",
           "plan_trigger": false
+        }
+      ],
+      "bands": [
+        {
+          "side": "resistance",
+          "low": 36600.0,
+          "high": 36786.0,
+          "is_band": true,
+          "stars": 5,
+          "evidence_groups": [
+            "Max Pain",
+            "前日高/低/收",
+            "前週高/低",
+            "多週期MA",
+            "多週期結構突破",
+            "多週期轉折",
+            "夜盤高/低",
+            "日盤高/低",
+            "跳空缺口",
+            "選擇權牆"
+          ],
+          "evidence_count": 10,
+          "plan_trigger": true,
+          "level_prices": [
+            36600.0,
+            36786.0
+          ],
+          "labels": [
+            "Call Wall＋Gamma Wall＋夜盤高＋前日高＋跳空缺口 12-15＋60分轉折LL（日盤）＋60分結構跌破位（日盤）＋30分轉折LL（夜盤）＋60分轉折LL（夜盤）",
+            "日盤高＋Max Pain＋前週低＋30分MA20（日盤）＋15分MA20（夜盤）＋15分轉折HL（夜盤）＋15分結構跌破位（夜盤）"
+          ],
+          "sources": [
+            {
+              "label": "Call Wall",
+              "kind": "call_wall",
+              "price": 36600.0
+            },
+            {
+              "label": "Gamma Wall",
+              "kind": "gamma_wall",
+              "price": 36600.0
+            },
+            {
+              "label": "夜盤高",
+              "kind": "night_high",
+              "price": 36448.0
+            },
+            {
+              "label": "前日高",
+              "kind": "prev_high",
+              "price": 36694.53
+            },
+            {
+              "label": "跳空缺口 12-15",
+              "kind": "gap",
+              "price": 36560.97
+            },
+            {
+              "label": "60分轉折LL（日盤）",
+              "kind": "mtf_swing",
+              "price": 36480.0
+            },
+            {
+              "label": "60分結構跌破位（日盤）",
+              "kind": "mtf_bos",
+              "price": 36480.0
+            },
+            {
+              "label": "30分轉折LL（夜盤）",
+              "kind": "mtf_swing",
+              "price": 36593.0
+            },
+            {
+              "label": "60分轉折LL（夜盤）",
+              "kind": "mtf_swing",
+              "price": 36593.0
+            },
+            {
+              "label": "日盤高",
+              "kind": "day_high",
+              "price": 36786.0
+            },
+            {
+              "label": "Max Pain",
+              "kind": "max_pain",
+              "price": 36700.0
+            },
+            {
+              "label": "前週低",
+              "kind": "prev_week_low",
+              "price": 36743.82
+            },
+            {
+              "label": "30分MA20（日盤）",
+              "kind": "mtf_ma",
+              "price": 36697.55
+            },
+            {
+              "label": "15分MA20（夜盤）",
+              "kind": "mtf_ma",
+              "price": 36934.15
+            },
+            {
+              "label": "15分轉折HL（夜盤）",
+              "kind": "mtf_swing",
+              "price": 36903.0
+            },
+            {
+              "label": "15分結構跌破位（夜盤）",
+              "kind": "mtf_bos",
+              "price": 36903.0
+            }
+          ]
+        },
+        {
+          "side": "resistance",
+          "low": 36259.15,
+          "high": 36259.15,
+          "is_band": false,
+          "stars": 4,
+          "evidence_groups": [
+            "P樞紐",
+            "多週期MA",
+            "多週期轉折",
+            "量價（VWAP）",
+            "量價（價值區）"
+          ],
+          "evidence_count": 5,
+          "plan_trigger": false,
+          "level_prices": [
+            36259.15
+          ],
+          "labels": [
+            "P 樞紐＋前日價值區上緣＋前日VWAP＋15分MA20（日盤）＋15分轉折LH（日盤）"
+          ],
+          "sources": [
+            {
+              "label": "P 樞紐",
+              "kind": "pivot",
+              "price": 36259.15
+            },
+            {
+              "label": "前日價值區上緣",
+              "kind": "value_area_high",
+              "price": 36320
+            },
+            {
+              "label": "前日VWAP",
+              "kind": "vwap_day",
+              "price": 36233.2
+            },
+            {
+              "label": "15分MA20（日盤）",
+              "kind": "mtf_ma",
+              "price": 36183.5
+            },
+            {
+              "label": "15分轉折LH（日盤）",
+              "kind": "mtf_swing",
+              "price": 36166.0
+            }
+          ]
+        },
+        {
+          "side": "resistance",
+          "low": 35980.87,
+          "high": 35980.87,
+          "is_band": false,
+          "stars": 5,
+          "evidence_groups": [
+            "前日高/低/收",
+            "多週期結構突破",
+            "多週期轉折",
+            "整數關卡",
+            "日盤高/低",
+            "量價（POC）",
+            "量價（價值區）"
+          ],
+          "evidence_count": 7,
+          "plan_trigger": true,
+          "level_prices": [
+            35980.87
+          ],
+          "labels": [
+            "前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣＋15分轉折LL（日盤）＋30分轉折LL（日盤）＋30分結構跌破位（日盤）"
+          ],
+          "sources": [
+            {
+              "label": "前日低",
+              "kind": "prev_low",
+              "price": 35980.87
+            },
+            {
+              "label": "前日收",
+              "kind": "prev_close",
+              "price": 36102.06
+            },
+            {
+              "label": "日盤低",
+              "kind": "day_low",
+              "price": 35966.0
+            },
+            {
+              "label": "整數關卡",
+              "kind": "round_number",
+              "price": 36000
+            },
+            {
+              "label": "前日最大量價位POC",
+              "kind": "poc",
+              "price": 36035.0
+            },
+            {
+              "label": "前日價值區下緣",
+              "kind": "value_area_low",
+              "price": 35970
+            },
+            {
+              "label": "15分轉折LL（日盤）",
+              "kind": "mtf_swing",
+              "price": 35967.0
+            },
+            {
+              "label": "30分轉折LL（日盤）",
+              "kind": "mtf_swing",
+              "price": 36013.0
+            },
+            {
+              "label": "30分結構跌破位（日盤）",
+              "kind": "mtf_bos",
+              "price": 36013.0
+            }
+          ]
+        },
+        {
+          "side": "support",
+          "low": 35770.81,
+          "high": 35770.81,
+          "is_band": false,
+          "stars": 3,
+          "evidence_groups": [
+            "Gamma Flip",
+            "夜盤高/低"
+          ],
+          "evidence_count": 2,
+          "plan_trigger": true,
+          "level_prices": [
+            35770.81
+          ],
+          "labels": [
+            "Gamma Flip＋夜盤低"
+          ],
+          "sources": [
+            {
+              "label": "Gamma Flip",
+              "kind": "flip",
+              "price": 35770.81
+            },
+            {
+              "label": "夜盤低",
+              "kind": "night_low",
+              "price": 35730.0
+            }
+          ]
+        },
+        {
+          "side": "support",
+          "low": 35442.41,
+          "high": 35442.41,
+          "is_band": false,
+          "stars": 3,
+          "evidence_groups": [
+            "前月高/低",
+            "前波高/低",
+            "布林通道",
+            "量價（爆量日）"
+          ],
+          "evidence_count": 4,
+          "plan_trigger": false,
+          "level_prices": [
+            35442.41
+          ],
+          "labels": [
+            "前波低 11-23＋布林下軌＋前月低＋爆量日低 11-23"
+          ],
+          "sources": [
+            {
+              "label": "前波低 11-23",
+              "kind": "swing_low",
+              "price": 35442.41
+            },
+            {
+              "label": "布林下軌",
+              "kind": "bollinger_lower",
+              "price": 35454.45
+            },
+            {
+              "label": "前月低",
+              "kind": "prev_month_low",
+              "price": 35442.41
+            },
+            {
+              "label": "爆量日低 11-23",
+              "kind": "volume_day_low",
+              "price": 35442.41
+            }
+          ]
+        },
+        {
+          "side": "support",
+          "low": 35000,
+          "high": 35000,
+          "is_band": false,
+          "stars": 1,
+          "evidence_groups": [
+            "整數關卡"
+          ],
+          "evidence_count": 1,
+          "plan_trigger": false,
+          "level_prices": [
+            35000
+          ],
+          "labels": [
+            "整數關卡"
+          ],
+          "sources": [
+            {
+              "label": "整數關卡",
+              "kind": "round_number",
+              "price": 35000
+            }
+          ]
         }
       ]
     },
@@ -6058,7 +6831,7 @@
       "date": "2026-12-15",
       "contract_month": "202612",
       "cache_days": 29,
-      "elapsed_s": 2.7
+      "elapsed_s": 1.2
     },
     "mtf_structure": {
       "status": "ok",
@@ -10777,8 +11550,136 @@
           }
         }
       },
+      "ladder_levels": [
+        {
+          "label": "15分MA20（日盤）",
+          "kind": "mtf_ma",
+          "price": 36183.5,
+          "basis": "台指期近月15分K MA20（日盤）"
+        },
+        {
+          "label": "15分轉折LH（日盤）",
+          "kind": "mtf_swing",
+          "price": 36166.0,
+          "basis": "15分K最近轉折高 2026-12-15 1300"
+        },
+        {
+          "label": "15分轉折LL（日盤）",
+          "kind": "mtf_swing",
+          "price": 35967.0,
+          "basis": "15分K最近轉折低 2026-12-15 1245"
+        },
+        {
+          "label": "30分MA20（日盤）",
+          "kind": "mtf_ma",
+          "price": 36697.55,
+          "basis": "台指期近月30分K MA20（日盤）"
+        },
+        {
+          "label": "30分轉折HH（日盤）",
+          "kind": "mtf_swing",
+          "price": 37829.0,
+          "basis": "30分K最近轉折高 2026-12-14 0845"
+        },
+        {
+          "label": "30分轉折LL（日盤）",
+          "kind": "mtf_swing",
+          "price": 36013.0,
+          "basis": "30分K最近轉折低 2026-12-15 0945"
+        },
+        {
+          "label": "30分結構跌破位（日盤）",
+          "kind": "mtf_bos",
+          "price": 36013.0,
+          "basis": "30分K收盤跌破前波低"
+        },
+        {
+          "label": "60分MA20（日盤）",
+          "kind": "mtf_ma",
+          "price": 37159.95,
+          "basis": "台指期近月60分K MA20（日盤）"
+        },
+        {
+          "label": "60分轉折LH（日盤）",
+          "kind": "mtf_swing",
+          "price": 37829.0,
+          "basis": "60分K最近轉折高 2026-12-14 0845"
+        },
+        {
+          "label": "60分轉折LL（日盤）",
+          "kind": "mtf_swing",
+          "price": 36480.0,
+          "basis": "60分K最近轉折低 2026-12-11 1245"
+        },
+        {
+          "label": "60分結構跌破位（日盤）",
+          "kind": "mtf_bos",
+          "price": 36480.0,
+          "basis": "60分K收盤跌破前波低"
+        },
+        {
+          "label": "15分MA20（夜盤）",
+          "kind": "mtf_ma",
+          "price": 36934.15,
+          "basis": "台指期近月15分K MA20（夜盤）"
+        },
+        {
+          "label": "15分轉折LH（夜盤）",
+          "kind": "mtf_swing",
+          "price": 37037.0,
+          "basis": "15分K最近轉折高 2026-12-15 0330"
+        },
+        {
+          "label": "15分轉折HL（夜盤）",
+          "kind": "mtf_swing",
+          "price": 36903.0,
+          "basis": "15分K最近轉折低 2026-12-15 0315"
+        },
+        {
+          "label": "15分結構跌破位（夜盤）",
+          "kind": "mtf_bos",
+          "price": 36903.0,
+          "basis": "15分K收盤跌破前波低"
+        },
+        {
+          "label": "30分MA20（夜盤）",
+          "kind": "mtf_ma",
+          "price": 37094.15,
+          "basis": "台指期近月30分K MA20（夜盤）"
+        },
+        {
+          "label": "30分轉折LH（夜盤）",
+          "kind": "mtf_swing",
+          "price": 37093.0,
+          "basis": "30分K最近轉折高 2026-12-15 0230"
+        },
+        {
+          "label": "30分轉折LL（夜盤）",
+          "kind": "mtf_swing",
+          "price": 36593.0,
+          "basis": "30分K最近轉折低 2026-12-15 0130"
+        },
+        {
+          "label": "60分MA20（夜盤）",
+          "kind": "mtf_ma",
+          "price": 37198.85,
+          "basis": "台指期近月60分K MA20（夜盤）"
+        },
+        {
+          "label": "60分轉折HH（夜盤）",
+          "kind": "mtf_swing",
+          "price": 37719.0,
+          "basis": "60分K最近轉折高 2026-12-15 2200"
+        },
+        {
+          "label": "60分轉折LL（夜盤）",
+          "kind": "mtf_swing",
+          "price": 36593.0,
+          "basis": "60分K最近轉折低 2026-12-15 0100"
+        }
+      ],
       "alignment": "日盤三週期同為空頭結構；[5, 15]分K布林帶寬收縮至近段低檔（波動壓縮，方向未定，不預測突破方向）",
-      "elapsed_s": 0.031,
+      "elapsed_s": 0.064,
       "caveat": "盤後證據：台指期近月5分K快取計算，日夜盤分開、換月分段；不進Bias、不改劇本，預測力前瞻驗證中"
     },
     "institutional_series": {
