@@ -507,6 +507,49 @@ console.log("options narratives actual + missing + zero fixtures PASS");
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("options narratives actual + missing + zero fixtures PASS", result.stdout)
 
+    def test_plan_card_ladder_shows_full_levels_with_family_tags(self):
+        # 2026-12-16: user could not see technical/volume levels because the
+        # plan card rendered only plan_trigger levels and buried far levels
+        # in one dim run-on line, with no family headings.
+        self.assertIn("function v9LevelFamilies(l){", self.html)
+        for fam in ("籌碼面", "技術面", "量價", "價格結構"):
+            self.assertIn(fam, self.html)
+        # full main ladder, not the plan_trigger subset
+        self.assertIn("e?.analysis?.level_ladder?.levels", self.html)
+        self.assertIn("關鍵位階梯", self.html)
+        self.assertIn("劇本位", self.html)
+        # far levels are an expandable readable list, not a dim run-on line
+        self.assertIn('O("details"', self.html)
+        self.assertIn("遠端位階（離參考價較遠，含技術面/量價遠端位）", self.html)
+        self.assertNotIn("遠端結構位（離參考價較遠、今天大概用不到的價位）", self.html)
+        # kind -> family mapping covers every ladder source kind family
+        for kind in ("call_wall", "max_pain", "swing_low", "bollinger_lower",
+                     "ma60", "fib", "gap", "round_number",
+                     "volume_day_high", "vwap20", "night_low", "pivot"):
+            self.assertIn(kind + ":", self.html)
+
+    def test_level_family_mapping_runtime(self):
+        match = re.search(
+            r"function v9LevelFamilies\(l\)\{.*?\n\}\n", self.html, re.S)
+        self.assertIsNotNone(match, "v9LevelFamilies not found")
+        script = match.group(0) + """
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const merged={sources:[{kind:"call_wall"},{kind:"gap"},{kind:"volume_day_low"},{kind:"night_high"}]};
+if(!eq(v9LevelFamilies(merged),["籌碼面","技術面","量價","價格結構"])) throw Error("merged families wrong: "+v9LevelFamilies(merged));
+const tech={sources:[{kind:"swing_low"},{kind:"bollinger_lower"},{kind:"prev_month_low"}]};
+if(!eq(v9LevelFamilies(tech),["技術面"])) throw Error("tech family wrong");
+const vol={sources:[{kind:"ma20"},{kind:"vwap20"}]};
+if(!eq(v9LevelFamilies(vol),["技術面","量價"])) throw Error("volume family wrong");
+if(!eq(v9LevelFamilies({}),[])) throw Error("missing sources must yield no tags");
+if(!eq(v9LevelFamilies(null),[])) throw Error("null level must yield no tags");
+console.log("level families runtime PASS");
+"""
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node.js is required for level family runtime tests")
+        result = run_node_script(node, script)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("level families runtime PASS", result.stdout)
+
     def test_trade_plan_keeps_max_pain_separate_from_support(self):
         self.assertIn("Max Pain 僅作磁吸參考，不作支撐、壓力或交易目標。", self.html)
         self.assertIn("MaxPain 僅作磁吸參考，不當作下跌目標。", self.html)
