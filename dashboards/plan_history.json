@@ -433,7 +433,65 @@
           }
         ]
       },
-      "mtf_structure": null,
+      "mtf_structure": {
+        "alignment": "日盤三週期同為空頭結構；[5, 15]分K布林帶寬收縮至近段低檔（波動壓縮，方向未定，不預測突破方向）",
+        "sessions": {
+          "day": {
+            "contract_month": "202612",
+            "segment_start": "2026-11-18",
+            "frames": {
+              "5": {
+                "state": "downtrend",
+                "bos": null,
+                "bandwidth_percentile": 3,
+                "pct_b": 0.13,
+                "last_close": 35976.0
+              },
+              "15": {
+                "state": "downtrend",
+                "bos": null,
+                "bandwidth_percentile": 9,
+                "pct_b": 0.19,
+                "last_close": 35976.0
+              },
+              "60": {
+                "state": "downtrend",
+                "bos": "down",
+                "bandwidth_percentile": 54,
+                "pct_b": 0.22,
+                "last_close": 35976.0
+              }
+            }
+          },
+          "night": {
+            "contract_month": "202612",
+            "segment_start": "2026-11-18",
+            "frames": {
+              "5": {
+                "state": "downtrend",
+                "bos": "down",
+                "bandwidth_percentile": 57,
+                "pct_b": -0.15,
+                "last_close": 36631.0
+              },
+              "15": {
+                "state": "contracting",
+                "bos": "down",
+                "bandwidth_percentile": 49,
+                "pct_b": 0.1,
+                "last_close": 36631.0
+              },
+              "60": {
+                "state": "expanding",
+                "bos": null,
+                "bandwidth_percentile": 11,
+                "pct_b": -0.12,
+                "last_close": 36631.0
+              }
+            }
+          }
+        }
+      },
       "scenarios": [
         {
           "type": "main",
