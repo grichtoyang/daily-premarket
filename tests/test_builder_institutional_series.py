@@ -123,6 +123,43 @@ class SettlementTest(unittest.TestCase):
         self.assertTrue(info["calendar_unknown"])
         self.assertIsNone(info["trading_days"])
 
+    def test_next_session_is_settlement_day_label(self):
+        # 20261215 instance: T0=12/15, settlement 12/16 is the upcoming
+        # (plan) session -> labelled 今日月結算， not 距今1個交易日.
+        builder._CALENDAR_CLOSED_OVERRIDE = {2026: {"2026-12-25"}}
+        info = builder.build_settlement_info(
+            fake_parsed(36814, -1.0, -1.0), "2026-12-15", anchor=35788)
+        self.assertEqual(info["status"], "next_session")
+        self.assertEqual(info["trading_days"], 1)
+        self.assertEqual(info["sessions_from_next_session"], 0)
+        self.assertEqual(info["next_session_date"], "2026-12-16")
+        self.assertIn("今日（2026-12-16）月結算", info["text"])
+        self.assertNotIn("距今", info["text"])
+
+    def test_t0_is_settlement_day(self):
+        builder._CALENDAR_CLOSED_OVERRIDE = {2026: {"2026-12-25"}}
+        info = builder.build_settlement_info(
+            fake_parsed(36814, -1.0, -1.0), "2026-12-16", anchor=35788)
+        self.assertEqual(info["status"], "today")
+        self.assertEqual(info["trading_days"], 0)
+        self.assertIn("即T0當日結算", info["text"])
+
+    def test_upcoming_label_states_t0_basis(self):
+        builder._CALENDAR_CLOSED_OVERRIDE = {2026: {"2026-12-25"}}
+        info = builder.build_settlement_info(
+            fake_parsed(36814, -1.0, -1.0), "2026-12-11", anchor=37301)
+        self.assertEqual(info["status"], "upcoming")
+        self.assertEqual(info["sessions_from_next_session"], 2)
+        self.assertEqual(info["next_session_date"], "2026-12-14")
+        self.assertIn("距結算3個交易日（自T0起算", info["text"])
+
+    def test_past_settlement(self):
+        builder._CALENDAR_CLOSED_OVERRIDE = {2026: {"2026-12-25"}}
+        info = builder.build_settlement_info(
+            fake_parsed(36814, -1.0, -1.0), "2026-12-17", anchor=35788)
+        self.assertEqual(info["status"], "past")
+        self.assertIn("已過", info["text"])
+
     def test_missing_contract_month_unavailable(self):
         parsed = fake_parsed(36814, -1.0, -1.0)
         parsed["futures"]["contract_month"] = None

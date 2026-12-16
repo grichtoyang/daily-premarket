@@ -2525,7 +2525,9 @@ def _night_scenario_consideration(parsed, night, day, anchor, R, S, direction, l
             return f"{side}無階梯觀察位"
         return f"{side} {level['label']} {_tp_fmt(level['price'])}（{level['dist_pts']:+,.0f}點）"
     if relation=='unavailable':
-        text='夜盤劇本考量：夜盤價格或外資夜盤流量 unavailable，無法分類；計畫不因此調整，不推估。'
+        # No 「夜盤劇本考量：」 prefix here: the template renders that label
+        # as a badge; duplicating it in text showed the label twice.
+        text='夜盤價格或外資夜盤流量 unavailable，無法分類；計畫不因此調整，不推估。'
         effect='無調整（資料不足）'
     else:
         candle_text=f"夜盤開收 {candle:+,.0f}點" if candle is not None else "夜盤開收 unavailable"
@@ -2536,7 +2538,7 @@ def _night_scenario_consideration(parsed, night, day, anchor, R, S, direction, l
                   'conflict':f"與計畫方向「{label}」背離，信心降級、主情境須確認",
                   'diverge':'價格與流量背離，方向證據未確認，等待同向',
                   'neutral':f"與計畫方向「{label}」未形成明確同向或背離"}[relation]
-        text=(f"夜盤劇本考量：{classification}（{candle_text}、{flow_text}）；"
+        text=(f"{classification}（{candle_text}、{flow_text}）；"
               f"{range_text}；{lvl_text(R,'上方最近壓力')}、{lvl_text(S,'下方最近支撐')}；{rel_text}。")
         effect={'agree':'信心強化','conflict':'信心降級＋等待確認',
                 'diverge':'等待同向','neutral':'無調整（中性）'}[relation]
@@ -2758,6 +2760,14 @@ def build_settlement_info(parsed, as_of_iso, anchor=None):
     unknown -> unadjusted date flagged, trading-day count unavailable.
     Missing contract month -> unavailable, never guessed. The weekly
     options expiry code (e.g. 202612F2) is shown as-is, not decoded.
+
+    Distance semantics: the dashboard is the pre-market plan for the
+    session AFTER as_of (T0), so the label is expressed relative to
+    that upcoming session. `trading_days` counts sessions after T0 up
+    to and including settlement (1 = settlement is the upcoming
+    session, status 'next_session', labelled 今日月結算）;
+    `sessions_from_next_session` = trading_days - 1. Status 'today'
+    means settlement == T0 itself; 'past' settlement before T0.
     """
     fut=parsed.get('futures',{}) or {}; options=parsed.get('options',{}) or {}
     info={'contract_month':fut.get('contract_month'),
@@ -2765,6 +2775,7 @@ def build_settlement_info(parsed, as_of_iso, anchor=None):
           'gamma_expiry_date':options.get('gamma_expiry_date'),
           'settlement_date':None,'adjusted':False,'calendar_unknown':False,
           'calendar_days':None,'trading_days':None,'status':'unavailable',
+          'next_session_date':None,'sessions_from_next_session':None,
           'max_pain':_series_num(options.get('maxPain')),
           'max_pain_dist_pts':None,'max_pain_dist_pct':None,'text':None}
     if anchor is not None and info['max_pain'] is not None:
@@ -2790,27 +2801,39 @@ def build_settlement_info(parsed, as_of_iso, anchor=None):
     info['settlement_date']=settle.isoformat()
     as_of_date=datetime.strptime(as_of,'%Y-%m-%d').date()
     info['calendar_days']=(settle-as_of_date).days
+    if not info['calendar_unknown']:
+        info['next_session_date']=_next_trading_day_iso(as_of)
     if info['calendar_days']<0:
         info['status']='past'
     elif info['calendar_days']==0:
         info['status']='today'
+        info['trading_days']=0
     else:
-        info['status']='upcoming'
         gap=_session_gap(as_of,settle.isoformat())
         info['trading_days']=gap  # sessions after as_of up to settlement
-    parts=[f"台指期{month}月結算日 {info['settlement_date']}"]
+        if gap is not None:
+            info['sessions_from_next_session']=gap-1
+        # Settlement on the upcoming (plan) session is settlement day
+        # from the reader's pre-market viewpoint, not "1 day away".
+        info['status']='next_session' if gap==1 else 'upcoming'
+    if info['status']=='next_session':
+        parts=[f"台指期{month}今日（{info['settlement_date']}）月結算"]
+    else:
+        parts=[f"台指期{month}月結算日 {info['settlement_date']}"]
     if info['adjusted']:
         parts.append("（第三週三遇休市順延）")
     if info['calendar_unknown']:
         parts.append("（交易日曆 unavailable，未做休市調整確認）")
     if info['status']=='today':
-        parts.append("即今日結算")
+        parts.append("即T0當日結算")
     elif info['status']=='upcoming':
         if info['trading_days'] is not None:
-            parts.append(f"距今{info['trading_days']}個交易日")
+            nxt=(f"，下一個交易日 {info['next_session_date']}"
+                 if info['next_session_date'] else "")
+            parts.append(f"距結算{info['trading_days']}個交易日（自T0起算{nxt}）")
         else:
             parts.append(f"距今{info['calendar_days']}個日曆日（交易日數 unavailable）")
-    else:
+    elif info['status']=='past':
         parts.append("已過（近月契約月份可能已換月，留意）")
     if info['max_pain'] is not None and info['max_pain_dist_pts'] is not None:
         parts.append(f"Max Pain {info['max_pain']:,.0f}（距錨點{info['max_pain_dist_pts']:+,.0f}點）")
@@ -2992,8 +3015,10 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
     plan['settlement']=settlement
     if settlement and settlement.get('text'):
         trading_days=settlement.get('trading_days')
-        if settlement.get('status')=='today':
+        if settlement.get('status')=='next_session':
             plan['risks'].append("今日月結算：結算價與 Max Pain 引力主導，方向計畫權重降低")
+        elif settlement.get('status')=='today':
+            plan['risks'].append("T0當日月結算，下一個交易日換月，留意新契約基差與部位調整")
         elif trading_days is not None and trading_days<=3:
             plan['risks'].append(
                 f"距月結算 {settlement['settlement_date']} 僅{trading_days}個交易日，"

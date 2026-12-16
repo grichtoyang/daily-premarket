@@ -191,6 +191,18 @@ class NightScenarioConsiderationTests(unittest.TestCase):
         self.assertEqual(plan["night_scenario"]["relation"], "diverge")
         self.assertIn("等待同向", plan["confidence_text"])
 
+    def test_night_text_has_no_duplicated_label(self):
+        # Template renders 「夜盤劇本考量」 as a badge; builder text must
+        # not repeat it (rendered duplication found 2026-12-16).
+        for night, flow in [
+                ({"o": 36659.0, "h": 37499.0, "l": 36180.0, "c": 37301.0}, 2024.0),
+                ({"o": None, "h": None, "l": None, "c": 37301.0}, None)]:
+            plan = self._plan(36, night, flow)
+            self.assertNotIn("夜盤劇本考量", plan["night_scenario"]["text"])
+        template = (ROOT / "templates" / "v9-pro-react-template.html").read_text(
+            encoding="utf-8")
+        self.assertIn('children:"夜盤劇本考量"', template)
+
     def test_missing_night_data_stated_not_fabricated(self):
         plan = self._plan(36, {"o": None, "h": None, "l": None, "c": 37301.0}, None)
         ns = plan["night_scenario"]
