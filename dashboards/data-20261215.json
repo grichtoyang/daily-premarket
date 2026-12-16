@@ -4943,7 +4943,7 @@
           "plan_trigger": true
         },
         {
-          "label": "前日低＋前日收＋日盤低＋整數關卡",
+          "label": "前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣",
           "price": 35980.87,
           "sources": [
             {
@@ -4965,13 +4965,23 @@
               "label": "整數關卡",
               "kind": "round_number",
               "price": 36000
+            },
+            {
+              "label": "前日最大量價位POC",
+              "kind": "poc",
+              "price": 36035.0
+            },
+            {
+              "label": "前日價值區下緣",
+              "kind": "value_area_low",
+              "price": 35970
             }
           ],
           "dist_pts": 193,
           "dist_pct": 0.54,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "4來源重合",
+          "strength_note": "6來源重合",
           "plan_trigger": true
         },
         {
@@ -5162,6 +5172,23 @@
           "plan_trigger": false
         },
         {
+          "label": "夜盤VWAP",
+          "price": 37225.1,
+          "sources": [
+            {
+              "label": "夜盤VWAP",
+              "kind": "vwap_night",
+              "price": 37225.1
+            }
+          ],
+          "dist_pts": 1437,
+          "dist_pct": 4.02,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": "2026-12-15 台指期202612逐筆",
+          "plan_trigger": false
+        },
+        {
           "label": "Put Wall",
           "price": 28000.0,
           "sources": [
@@ -5184,7 +5211,7 @@
           "type": "main",
           "title": "主情境",
           "direction": "做空",
-          "trigger": "反彈至 前日低＋前日收＋日盤低＋整數關卡 35,981 附近不過（站不穩該價位）（夜盤劇本同向支持）",
+          "trigger": "反彈至 前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣 35,981 附近不過（站不穩該價位）（夜盤劇本同向支持）",
           "entry": 35980.87,
           "stop": 36600.0,
           "target": 35770.81,
@@ -5208,7 +5235,7 @@
           "risk_pts": 193,
           "reward_pts": 17,
           "breakeven_win_rate": 92,
-          "plain_text": "白話：開盤站不上錨點 35,788（夜盤收）就順勢做空，不等反彈；開盤站上錨點就不執行。以錨點當參考進場估算：錯了在 前日低＋前日收＋日盤低＋整數關卡 35,981 停損（風險 193 點），對了到 Gamma Flip＋夜盤低 35,771（報酬 17 點）。冒 193 點賺 17 點，風報比 0.09，這個位置勝率要約 92% 以上才不虧，不划算。實際進場是開盤價：開盤跌得離錨點越遠，風險越大、報酬越小，開盤後要重算；開盤若已跌破目標，不要追空在地板。主情境等反彈、順勢情境不等反彈，兩者擇一，不要同時加碼。歷史樣本少，順勢進場方向上較好但未證實，先當備案劇本。",
+          "plain_text": "白話：開盤站不上錨點 35,788（夜盤收）就順勢做空，不等反彈；開盤站上錨點就不執行。以錨點當參考進場估算：錯了在 前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣 35,981 停損（風險 193 點），對了到 Gamma Flip＋夜盤低 35,771（報酬 17 點）。冒 193 點賺 17 點，風報比 0.09，這個位置勝率要約 92% 以上才不虧，不划算。實際進場是開盤價：開盤跌得離錨點越遠，風險越大、報酬越小，開盤後要重算；開盤若已跌破目標，不要追空在地板。主情境等反彈、順勢情境不等反彈，兩者擇一，不要同時加碼。歷史樣本少，順勢進場方向上較好但未證實，先當備案劇本。",
           "condition": "open_lte_anchor",
           "entry_is_reference": true
         },
@@ -5231,7 +5258,7 @@
           "type": "invalidation",
           "title": "失效",
           "direction": "觀望",
-          "trigger": "站穩 前日低＋前日收＋日盤低＋整數關卡 35,981 上方 → 強空失效，觀望不追空",
+          "trigger": "站穩 前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣 35,981 上方 → 強空失效，觀望不追空",
           "entry": null,
           "stop": null,
           "target": null,
@@ -5256,9 +5283,9 @@
         "night_candle_pts": -246.0,
         "foreign_night": -106.0,
         "range_position_pct": 8.1,
-        "nearest_resistance": "前日低＋前日收＋日盤低＋整數關卡",
+        "nearest_resistance": "前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣",
         "nearest_support": "Gamma Flip＋夜盤低",
-        "text": "偏空條件對齊（夜盤收跌 -246點、外資夜盤偏空賣出 -106口）；夜盤收盤在夜盤高低區間的 8% 位置（0%是最低、100%是最高）；上方最近壓力 前日低＋前日收＋日盤低＋整數關卡 35,981（+193點）、下方最近支撐 Gamma Flip＋夜盤低 35,771（-17點）；夜盤和計畫方向「強空」同向，互相支持，可以比較放心照主情境等位置。"
+        "text": "偏空條件對齊（夜盤收跌 -246點、外資夜盤偏空賣出 -106口）；夜盤收盤在夜盤高低區間的 8% 位置（0%是最低、100%是最高）；上方最近壓力 前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣 35,981（+193點）、下方最近支撐 Gamma Flip＋夜盤低 35,771（-17點）；夜盤和計畫方向「強空」同向，互相支持，可以比較放心照主情境等位置。"
       },
       "series_evidence": [
         "外資現貨近5日累計-83.1億元",
@@ -5526,24 +5553,34 @@
           "plan_trigger": true
         },
         {
-          "label": "P 樞紐",
+          "label": "P 樞紐＋前日價值區上緣＋前日VWAP",
           "price": 36259.15,
           "sources": [
             {
               "label": "P 樞紐",
               "kind": "pivot",
               "price": 36259.15
+            },
+            {
+              "label": "前日價值區上緣",
+              "kind": "value_area_high",
+              "price": 36320
+            },
+            {
+              "label": "前日VWAP",
+              "kind": "vwap_day",
+              "price": 36233.2
             }
           ],
           "dist_pts": 471,
           "dist_pct": 1.32,
           "side": "resistance",
-          "strength": "弱",
-          "strength_note": null,
+          "strength": "強",
+          "strength_note": "3來源重合",
           "plan_trigger": false
         },
         {
-          "label": "前日低＋前日收＋日盤低＋整數關卡",
+          "label": "前日低＋前日收＋日盤低＋整數關卡＋前日最大量價位POC＋前日價值區下緣",
           "price": 35980.87,
           "sources": [
             {
@@ -5565,13 +5602,23 @@
               "label": "整數關卡",
               "kind": "round_number",
               "price": 36000
+            },
+            {
+              "label": "前日最大量價位POC",
+              "kind": "poc",
+              "price": 36035.0
+            },
+            {
+              "label": "前日價值區下緣",
+              "kind": "value_area_low",
+              "price": 35970
             }
           ],
           "dist_pts": 193,
           "dist_pct": 0.54,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "4來源重合",
+          "strength_note": "6來源重合",
           "plan_trigger": true
         },
         {
@@ -5806,6 +5853,23 @@
           "plan_trigger": false
         },
         {
+          "label": "夜盤VWAP",
+          "price": 37225.1,
+          "sources": [
+            {
+              "label": "夜盤VWAP",
+              "kind": "vwap_night",
+              "price": 37225.1
+            }
+          ],
+          "dist_pts": 1437,
+          "dist_pct": 4.02,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": "2026-12-15 台指期202612逐筆",
+          "plan_trigger": false
+        },
+        {
           "label": "Put Wall",
           "price": 28000.0,
           "sources": [
@@ -5823,6 +5887,26 @@
           "plan_trigger": false
         }
       ]
+    },
+    "volume_profile": {
+      "bucket_pts": 10,
+      "day_volume": 62442,
+      "night_volume": 37368,
+      "vwap_day": 36233.2,
+      "vwap_night": 37225.1,
+      "poc": 36035.0,
+      "vah": 36320,
+      "val": 35970,
+      "poc_bucket": [
+        36030,
+        36040
+      ],
+      "poc_volume": 2489,
+      "status": "ok",
+      "date": "2026-12-15",
+      "contract_month": "202612",
+      "cache_days": 28,
+      "elapsed_s": 77.7
     },
     "institutional_series": {
       "window": 20,
