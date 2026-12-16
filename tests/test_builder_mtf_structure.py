@@ -173,12 +173,15 @@ class BuildMtfTests(unittest.TestCase):
 
 class TemplateTests(unittest.TestCase):
     def test_mtf_card_rendered_below_plan_card(self):
+        # Overview restructure 2026-12-16: evidence cards collapsed by
+        # default below the plan card (conclusion -> operation -> evidence).
         template = pathlib.Path(
             "templates/v9-pro-react-template.html").read_text(
                 encoding="utf-8")
         self.assertIn("多週期結構（台指期近月", template)
-        self.assertIn("p(v9TradePlanCard,{data:e}),p(v9MtfCard,{data:e})",
-                      template)
+        self.assertIn("證據：多週期結構", template)
+        self.assertLess(template.index("p(v9TradePlanCard,{data:e})"),
+                        template.index("p(v9MtfCard,{data:e})"))
         self.assertIn("mtf_structure", template)
 
 
