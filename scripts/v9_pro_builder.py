@@ -2849,6 +2849,282 @@ def ensure_tx_volume_profile(t0_iso, cache_path=TX_5M_CACHE_PATH,
                 'note': f"前日（{t0_iso}）台指期逐筆資料 unavailable，"
                         "量價位階缺席，不沿用舊資料"}
 
+# ===== Phase 2 technical expansion: multi-timeframe structure =====
+# Post-market evidence from the cached TX 5m bars: 5/15/60-minute
+# market structure (swing HH/HL/LH/LL) + Bollinger (20,2) bandwidth /
+# %B, day and night sessions separate (user-accepted default).
+# Evidence only: never feeds Bias, plan direction, or scenario
+# selection. The daily state is archived in plan_history so its
+# relation to next-day direction/range can be validated forward;
+# no predictive claim until that sample supports it.
+MTF_TIMEFRAMES = (5, 15, 60)
+MTF_MIN_BARS = 25          # Bollinger(20) + swing confirmation room
+
+def _mtf_chronological(bars, session):
+    """Cache bars in true time order.
+
+    Night bars are stored label-sorted (0000..0455 then 1500..2355)
+    but the session runs 15:00 -> 05:00, so rotate at 1500.
+    """
+    bars = [b for b in (bars or [])
+            if isinstance(b, (list, tuple)) and len(b) >= 6]
+    if session == 'night':
+        return ([b for b in bars if str(b[0]) >= '1500']
+                + [b for b in bars if str(b[0]) < '1500'])
+    return sorted(bars, key=lambda b: str(b[0]))
+
+def _mtf_series(cache, t0_iso, session):
+    """Chronological 5m bars for one session, latest contract only.
+
+    Rollover segmentation: bars from older contract months are
+    excluded (price jump at settlement would corrupt swings and
+    Bollinger); the segment start is reported honestly. Only days
+    <= T0 are used — never future bars.
+    """
+    days = (cache or {}).get('days') or {}
+    dates = sorted(d for d in days if t0_iso and d <= t0_iso)
+    if not dates:
+        return [], None, None
+    contract = days[dates[-1]].get('contract_month')
+    series, segment_start = [], None
+    for date in dates:
+        entry = days[date]
+        if entry.get('contract_month') != contract:
+            series, segment_start = [], None
+            continue
+        if segment_start is None:
+            segment_start = date
+        for bar in _mtf_chronological(entry.get(session), session):
+            series.append({'date': date, 'label': str(bar[0]),
+                           'o': bar[1], 'h': bar[2], 'l': bar[3],
+                           'c': bar[4], 'v': bar[5]})
+    return series, contract, segment_start
+
+def _mtf_resample(series, minutes):
+    """Resample 5m bars to 15/60m within each date+session segment.
+
+    Buckets align to the first bar of each date's session (day
+    08:45, night 15:00), so a 60m day bar is 08:45-09:45 etc. and
+    bars never merge across dates or sessions.
+    """
+    if minutes == 5:
+        return list(series)
+    step = minutes // 5
+    out = []
+    current_date, group = None, []
+    def flush(group):
+        if not group:
+            return
+        out.append({'date': group[0]['date'], 'label': group[0]['label'],
+                    'o': group[0]['o'],
+                    'h': max(b['h'] for b in group),
+                    'l': min(b['l'] for b in group),
+                    'c': group[-1]['c'],
+                    'v': sum(b['v'] for b in group)})
+    for bar in series:
+        if bar['date'] != current_date:
+            flush(group); group = []; current_date = bar['date']
+        group.append(bar)
+        if len(group) == step:
+            flush(group); group = []
+    flush(group)
+    return out
+
+def _mtf_swings(bars, wing=2):
+    """Confirmed fractal swing highs/lows (2 bars each side)."""
+    highs, lows = [], []
+    for i in range(wing, len(bars) - wing):
+        window = bars[i - wing:i + wing + 1]
+        if bars[i]['h'] == max(b['h'] for b in window) and \
+                sum(1 for b in window if b['h'] == bars[i]['h']) == 1:
+            highs.append({'price': bars[i]['h'], 'date': bars[i]['date'],
+                          'label': bars[i]['label'], 'index': i})
+        if bars[i]['l'] == min(b['l'] for b in window) and \
+                sum(1 for b in window if b['l'] == bars[i]['l']) == 1:
+            lows.append({'price': bars[i]['l'], 'date': bars[i]['date'],
+                         'label': bars[i]['label'], 'index': i})
+    return highs, lows
+
+def _mtf_structure(bars):
+    """Classify swing sequence; last close vs last swing = BOS."""
+    highs, lows = _mtf_swings(bars)
+    if len(highs) < 2 or len(lows) < 2:
+        return {'state': 'unavailable', 'label': '結構資料不足',
+                'swing_high': highs[-1] if highs else None,
+                'swing_low': lows[-1] if lows else None,
+                'bos': None}
+    hh = highs[-1]['price'] > highs[-2]['price']
+    lh = highs[-1]['price'] < highs[-2]['price']
+    hl = lows[-1]['price'] > lows[-2]['price']
+    ll = lows[-1]['price'] < lows[-2]['price']
+    if hh and hl:
+        state, label = 'uptrend', '多頭結構（高點墊高、低點墊高）'
+    elif lh and ll:
+        state, label = 'downtrend', '空頭結構（高點降低、低點降低）'
+    elif hh and ll:
+        state, label = 'expanding', '盤整擴張（高點墊高、低點降低）'
+    elif lh and hl:
+        state, label = 'contracting', '盤整收斂（高點降低、低點墊高）'
+    else:
+        state, label = 'range', '盤整（高低點未分方向）'
+    close = bars[-1]['c']
+    bos = None
+    if close > highs[-1]['price']:
+        bos = 'up'
+    elif close < lows[-1]['price']:
+        bos = 'down'
+    return {'state': state, 'label': label,
+            'swing_high': {k: highs[-1][k] for k in ('price', 'date', 'label')},
+            'swing_low': {k: lows[-1][k] for k in ('price', 'date', 'label')},
+            'bos': bos}
+
+def _mtf_bollinger(bars, period=20, mult=2.0):
+    """Bollinger(20,2): bandwidth, its percentile in segment, %B."""
+    closes = [b['c'] for b in bars]
+    if len(closes) < period:
+        return None
+    widths = []
+    for i in range(period - 1, len(closes)):
+        window = closes[i - period + 1:i + 1]
+        mid = sum(window) / period
+        var = sum((x - mid) ** 2 for x in window) / period
+        widths.append((4 * mult / 2 * math.sqrt(var)) / mid * 100
+                      if mid else 0.0)
+    window = closes[-period:]
+    mid = sum(window) / period
+    sd = math.sqrt(sum((x - mid) ** 2 for x in window) / period)
+    upper, lower = mid + mult * sd, mid - mult * sd
+    bandwidth = (upper - lower) / mid * 100 if mid else 0.0
+    pct = (sum(1 for w in widths if w <= bandwidth) / len(widths) * 100
+           if widths else None)
+    pct_b = ((closes[-1] - lower) / (upper - lower)
+             if upper > lower else 0.5)
+    if pct is not None and pct <= 20:
+        state = '帶寬收縮（近段低檔，波動壓縮中）'
+    elif pct is not None and pct >= 80:
+        state = '帶寬擴張（近段高檔，波動放大中）'
+    else:
+        state = '帶寬中性'
+    if pct_b >= 1:
+        position = '收盤在上軌之上（沿上軌走強）'
+    elif pct_b <= 0:
+        position = '收盤在下軌之下（沿下軌走弱）'
+    elif pct_b >= 0.8:
+        position = '收盤靠近上軌'
+    elif pct_b <= 0.2:
+        position = '收盤靠近下軌'
+    else:
+        position = '收盤在通道中段'
+    return {'mid': round(mid, 1), 'upper': round(upper, 1),
+            'lower': round(lower, 1),
+            'bandwidth_pct': round(bandwidth, 2),
+            'bandwidth_percentile': round(pct) if pct is not None else None,
+            'pct_b': round(pct_b, 2), 'state': state,
+            'position': position, 'samples': len(widths)}
+
+def build_mtf_structure(t0_iso, cache_path=TX_5M_CACHE_PATH, cache=None):
+    """Multi-timeframe structure evidence card data (failure-safe)."""
+    started = time.time()
+    try:
+        if not t0_iso:
+            return {'status': 'unavailable',
+                    'note': 'T0 日期不明，多週期結構缺席，不推估'}
+        if cache is None:
+            cache = _load_tx_cache(cache_path)
+        sessions = {}
+        for session in ('day', 'night'):
+            series, contract, segment_start = _mtf_series(
+                cache, t0_iso, session)
+            frames = {}
+            for minutes in MTF_TIMEFRAMES:
+                bars = _mtf_resample(series, minutes)
+                if len(bars) < MTF_MIN_BARS:
+                    frames[str(minutes)] = {
+                        'status': 'unavailable', 'bars': len(bars),
+                        'note': f"{minutes}分K 僅 {len(bars)} 根"
+                                f"（需 {MTF_MIN_BARS}），樣本不足"}
+                    continue
+                structure = _mtf_structure(bars)
+                frames[str(minutes)] = {
+                    'status': 'ok', 'bars': len(bars),
+                    'last_close': bars[-1]['c'],
+                    'last_date': bars[-1]['date'],
+                    'last_label': bars[-1]['label'],
+                    'structure': structure,
+                    'bollinger': _mtf_bollinger(bars)}
+            sessions[session] = {'contract_month': contract,
+                                 'segment_start': segment_start,
+                                 'bars_5m': len(series),
+                                 'frames': frames}
+        # Alignment across timeframes (day session is primary).
+        states = []
+        for minutes in MTF_TIMEFRAMES:
+            frame = sessions['day']['frames'][str(minutes)]
+            if frame.get('status') == 'ok':
+                states.append((minutes,
+                               frame['structure']['state'],
+                               frame['bollinger']))
+        ups = [m for m, s, _ in states if s == 'uptrend']
+        downs = [m for m, s, _ in states if s == 'downtrend']
+        if states and len(ups) == len(states):
+            alignment = '日盤三週期同為多頭結構'
+        elif states and len(downs) == len(states):
+            alignment = '日盤三週期同為空頭結構'
+        elif ups and downs:
+            alignment = (f"日盤週期背離：{ups}分K多頭、{downs}分K空頭，"
+                         "大小週期方向不一致")
+        elif ups:
+            alignment = f"日盤 {ups}分K多頭結構，其餘盤整/轉換中"
+        elif downs:
+            alignment = f"日盤 {downs}分K空頭結構，其餘盤整/轉換中"
+        else:
+            alignment = '日盤各週期盤整/轉換中，無明確結構方向'
+        squeeze = [m for m, _, bb in states
+                   if bb and bb.get('bandwidth_percentile') is not None
+                   and bb['bandwidth_percentile'] <= 20]
+        if squeeze:
+            alignment += (f"；{squeeze}分K布林帶寬收縮至近段低檔"
+                          "（波動壓縮，方向未定，不預測突破方向）")
+        elapsed = round(time.time() - started, 3)
+        result = {'status': 'ok', 'date': t0_iso, 'sessions': sessions,
+                  'alignment': alignment, 'elapsed_s': elapsed,
+                  'caveat': ('盤後證據：台指期近月5分K快取計算，'
+                             '日夜盤分開、換月分段；不進Bias、'
+                             '不改劇本，預測力前瞻驗證中')}
+        print(f"[V9-17F] MTF structure {t0_iso} {alignment} "
+              f"elapsed={elapsed}s")
+        return result
+    except Exception as e:
+        print(f"[V9-17F] MTF structure unavailable: "
+              f"{type(e).__name__}: {e}")
+        return {'status': 'unavailable', 'date': t0_iso,
+                'note': '多週期結構 unavailable（快取讀取失敗），不沿用舊判讀'}
+
+def _mtf_archive_state(mtf):
+    """Compact daily structure state for plan_history forward checks."""
+    if not mtf or mtf.get('status') != 'ok':
+        return None
+    out = {'alignment': mtf.get('alignment'), 'sessions': {}}
+    for session, data in (mtf.get('sessions') or {}).items():
+        frames = {}
+        for minutes, frame in (data.get('frames') or {}).items():
+            if frame.get('status') != 'ok':
+                frames[minutes] = {'status': 'unavailable',
+                                   'bars': frame.get('bars')}
+                continue
+            bb = frame.get('bollinger') or {}
+            frames[minutes] = {
+                'state': frame['structure']['state'],
+                'bos': frame['structure'].get('bos'),
+                'bandwidth_percentile': bb.get('bandwidth_percentile'),
+                'pct_b': bb.get('pct_b'),
+                'last_close': frame.get('last_close')}
+        out['sessions'][session] = {
+            'contract_month': data.get('contract_month'),
+            'segment_start': data.get('segment_start'),
+            'frames': frames}
+    return out
+
 def _volume_profile_candidates(profile, current_contract_month=None):
     """Ladder candidates from prev-day TX volume profile (evidence-only).
 
@@ -3686,7 +3962,7 @@ def _archive_key_levels(ladder):
                    for l in (ladder.get('levels') or [])],
     }
 
-def _plan_archive_entry(plan, t0_iso, ladder=None):
+def _plan_archive_entry(plan, t0_iso, ladder=None, mtf=None):
     ns = plan.get('night_scenario') or {}
     return {
         'date': t0_iso,
@@ -3702,6 +3978,7 @@ def _plan_archive_entry(plan, t0_iso, ladder=None):
                     'side': l.get('side'), 'strength': l.get('strength')}
                    for l in (plan.get('levels') or [])],
         'key_levels': _archive_key_levels(ladder),
+        'mtf_structure': _mtf_archive_state(mtf),
         'scenarios': [{'type': s.get('type'), 'title': s.get('title'),
                        'direction': s.get('direction'), 'entry': s.get('entry'),
                        'stop': s.get('stop'), 'target': s.get('target'),
@@ -4066,7 +4343,7 @@ def _key_level_stats(entries):
                        '不宣稱精準度。')}
 
 def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
-                        report_dir="data_reports", ladder=None):
+                        report_dir="data_reports", ladder=None, mtf=None):
     """Archive today's plan, settle prior plans, return review summary.
 
     Idempotent per T0 date: rebuilding the same date overwrites only that
@@ -4096,7 +4373,7 @@ def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
 
     # Upsert today's plan (preserve any settled outcome for same date).
     if t0_iso and plan and plan.get('direction'):
-        fresh = _plan_archive_entry(plan, t0_iso, ladder)
+        fresh = _plan_archive_entry(plan, t0_iso, ladder, mtf=mtf)
         existing = by_date.get(t0_iso)
         if existing and existing.get('outcome'):
             fresh['outcome'] = existing['outcome']
@@ -4108,6 +4385,11 @@ def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
         elif (existing is not None
               and (existing.get('outcome') or {}).get('status') == 'settled'):
             fresh['key_levels'] = existing.get('key_levels')
+        if existing is not None and 'mtf_structure' not in existing:
+            fresh['mtf_structure'] = None  # pre-Phase-2 entry, no backfill
+        elif (existing is not None
+              and (existing.get('outcome') or {}).get('status') == 'settled'):
+            fresh['mtf_structure'] = existing.get('mtf_structure')
         by_date[t0_iso] = fresh
 
     # Settle unsettled entries whose true next session report exists.
@@ -4219,6 +4501,10 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
     # (failure-safe; unavailable -> ladder simply lacks 量價 levels).
     volume_profile=ensure_tx_volume_profile(
         _t0_iso_date(parsed['meta'].get('t0_date')))
+    # Phase 2: multi-timeframe structure evidence from the same cache
+    # (after profile maintenance so today's bars are present).
+    mtf_structure=build_mtf_structure(
+        _t0_iso_date(parsed['meta'].get('t0_date')))
     level_ladder=build_level_ladder(parsed, tech,
                                     volume_profile=volume_profile)
     _ladder_sources={}
@@ -4249,7 +4535,8 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
     # Phase 5 forward review loop: archive + settle. Failure-safe by
     # contract — the dashboard build must never break on archive I/O.
     try:
-        plan_review=update_plan_archive(parsed, trade_plan, ladder=level_ladder)
+        plan_review=update_plan_archive(parsed, trade_plan, ladder=level_ladder,
+                                       mtf=mtf_structure)
     except Exception as e:
         print(f"[V9-17F] plan review unavailable, build continues: {e}")
         plan_review={'status':'unavailable',
@@ -4304,6 +4591,7 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
             'plan_review': plan_review,
             'level_ladder': level_ladder,
             'volume_profile': volume_profile,
+            'mtf_structure': mtf_structure,
             'institutional_series': institutional_series,
             'settlement': settlement_info,
             'cards': cards_41,
