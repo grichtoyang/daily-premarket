@@ -26,6 +26,27 @@ try {
     page.on("console", message => {
       if (message.type() === "error") errors.push(`${viewport.name} console: ${message.text()}`);
     });
+    // Record every canvas fillText so the audit can fail on chart labels
+    // overprinting each other (2026-12-16 user report: overlapping numbers
+    // on options charts). Coordinates are CSS px (charts scale by DPR).
+    await page.addInitScript(() => {
+      window.__chartTexts = [];
+      const ids = new WeakMap();
+      let seq = 0;
+      const orig = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+        try {
+          if (!ids.has(this.canvas)) ids.set(this.canvas, ++seq);
+          const fs = parseFloat((this.font.match(/([\d.]+)px/) || [])[1] || 10);
+          window.__chartTexts.push({
+            c: ids.get(this.canvas), t: String(text), x, y,
+            w: this.measureText(String(text)).width, fs,
+            align: this.textAlign, base: this.textBaseline
+          });
+        } catch (e) { /* recording must never break rendering */ }
+        return orig.call(this, text, x, y, ...rest);
+      };
+    });
     await page.goto("file://" + path.resolve(htmlPath), { waitUntil: "domcontentloaded" });
     await page.waitForSelector("#root", { state: "attached" });
     await page.waitForFunction(() => document.querySelector("#main-content")?.innerText?.trim().length > 0, null, { timeout: 30000 });
@@ -35,6 +56,7 @@ try {
       const button = page.locator(`button[data-tab="${tab.key}"]`);
       await button.waitFor({ state: "visible", timeout: 15000 });
       const beforePulse = await page.locator("#main-content").getAttribute("data-pulse");
+      await page.evaluate(() => { window.__chartTexts = []; });
       await button.click();
       try {
         await page.waitForFunction(({ key, beforePulse }) => {
@@ -319,6 +341,46 @@ try {
           visibleText: document.querySelector("#main-content")?.innerText?.slice(0, 240) ?? ""
         };
       });
+      await page.waitForTimeout(350); // let ResizeObserver chart draws land
+      const textOverlaps = await page.evaluate(() => {
+        const seen = new Set(), items = [];
+        for (const it of window.__chartTexts || []) {
+          const k = JSON.stringify(it);
+          if (seen.has(k)) continue;
+          seen.add(k); items.push(it);
+        }
+        const box = it => {
+          let x0 = it.x;
+          if (it.align === "center") x0 -= it.w / 2;
+          else if (it.align === "right" || it.align === "end") x0 -= it.w;
+          let y0 = it.y - it.fs;
+          if (it.base === "middle") y0 = it.y - it.fs / 2;
+          else if (it.base === "top" || it.base === "hanging") y0 = it.y;
+          return { x0, x1: x0 + it.w, y0, y1: y0 + it.fs };
+        };
+        const out = [];
+        for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+          const a = items[i], b = items[j];
+          if (a.c !== b.c) continue;
+          const A = box(a), B = box(b);
+          const ox = Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0);
+          const oy = Math.min(A.y1, B.y1) - Math.max(A.y0, B.y0);
+          if (ox > 4 && oy > 3) out.push(`canvas#${a.c} "${a.t}" x "${b.t}" (${Math.round(ox)}x${Math.round(oy)}px)`);
+        }
+        const svgTexts = [...document.querySelectorAll("#main-content svg text")]
+          .filter(e => e.getBoundingClientRect().width > 0);
+        for (let i = 0; i < svgTexts.length; i++) for (let j = i + 1; j < svgTexts.length; j++) {
+          if (svgTexts[i].ownerSVGElement !== svgTexts[j].ownerSVGElement) continue;
+          const A = svgTexts[i].getBoundingClientRect(), B = svgTexts[j].getBoundingClientRect();
+          const ox = Math.min(A.right, B.right) - Math.max(A.left, B.left);
+          const oy = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top);
+          if (ox > 4 && oy > 2) out.push(`svg "${svgTexts[i].textContent}" x "${svgTexts[j].textContent}" (${Math.round(ox)}x${Math.round(oy)}px)`);
+        }
+        return out.slice(0, 8);
+      });
+      if (textOverlaps.length) {
+        throw new Error(`${viewport.name} / ${tab.label}: chart text overlap: ${textOverlaps.join(" | ")}`);
+      }
       if (state.documentWidth > viewport.width + 1 || state.bodyWidth > viewport.width + 1 || state.mainWidth > viewport.width + 1 || state.uncontainedOverflow.length) {
         throw new Error(`${viewport.name} / ${tab.label}: horizontal overflow document=${state.documentWidth}, body=${state.bodyWidth}, main=${state.mainWidth}, viewport=${viewport.width}, uncontained=${state.uncontainedOverflow.join(" | ")}`);
       }
