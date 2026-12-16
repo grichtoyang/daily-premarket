@@ -224,3 +224,89 @@ class TradePlanPlainLanguageTests(unittest.TestCase):
         self.assertNotIn("夜盤劇本考量", plan["night_scenario"]["text"])
         for s in plan["scenarios"]:
             self.assertEqual(s["plain_text"].count("白話："), 1)
+
+
+class TradePlanTrendScenarioTests(unittest.TestCase):
+    """順勢情境 (user 2026-12-16): additional scenario on strong days.
+
+    Replay variant B: enter at day open only if open has not reclaimed
+    the anchor; stop nearest resistance/support; target breakdown/
+    breakout target. Existing main/breakdown/breakout unchanged.
+    """
+
+    def test_strong_short_trend_scenario(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(29))
+        types = [s["type"] for s in plan["scenarios"]]
+        self.assertEqual(types, ["main", "trend", "breakdown",
+                                 "invalidation"])
+        trend = plan["scenarios"][1]
+        self.assertEqual(trend["title"], "順勢情境")
+        self.assertEqual(trend["direction"], "做空")
+        self.assertEqual(trend["condition"], "open_lte_anchor")
+        self.assertTrue(trend["entry_is_reference"])
+        self.assertEqual(trend["entry"], 37301.0)   # anchor reference
+        self.assertEqual(trend["stop"], 37499.0)    # nearest resistance
+        self.assertEqual(trend["target"], 36600.0)  # breakdown target
+        self.assertEqual(trend["risk_pts"], 198)
+        self.assertEqual(trend["reward_pts"], 701)
+        self.assertEqual(trend["breakeven_win_rate"], 22)
+        self.assertIn("開盤站不上錨點 37,301", trend["trigger"])
+        self.assertIn("不等反彈", trend["plain_text"])
+        self.assertIn("兩者擇一，不要同時加碼", trend["plain_text"])
+        self.assertIn("未證實，先當備案劇本", trend["plain_text"])
+        self.assertIn("不要追空在地板", trend["plain_text"])
+        # Existing scenarios unchanged by the addition.
+        main = plan["scenarios"][0]
+        self.assertEqual((main["entry"], main["stop"], main["target"]),
+                         (37499.0, 37758.85, 36900.0))
+
+    def test_long_trend_mirror(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(60))
+        types = [s["type"] for s in plan["scenarios"]]
+        self.assertEqual(types, ["main", "trend", "breakout",
+                                 "invalidation"])
+        trend = plan["scenarios"][1]
+        self.assertEqual(trend["direction"], "做多")
+        self.assertEqual(trend["condition"], "open_gte_anchor")
+        self.assertEqual(trend["entry"], 37301.0)
+        self.assertEqual(trend["stop"], 36900.0)     # nearest support
+        self.assertEqual(trend["target"], 37758.85)  # breakout target
+        self.assertIn("不等回檔", trend["plain_text"])
+        self.assertIn("不要追高", trend["plain_text"])
+
+    def test_weak_and_neutral_have_no_trend(self):
+        for bias in (30, 36, 39, 40, 45, 49):
+            plan = build_trade_plan(_parsed_20261211(), _Analyzer(bias))
+            self.assertNotIn("trend",
+                             [s["type"] for s in plan["scenarios"]], bias)
+
+    def test_trend_missing_levels_honest(self):
+        parsed = {"spot": {"close": None, "high": None, "low": None},
+                  "tx": {"day": {}, "night": {"c": 37000.0}},
+                  "options": {}}
+        plan = build_trade_plan(parsed, _Analyzer(29))
+        trend = {s["type"]: s for s in plan["scenarios"]}["trend"]
+        self.assertIsNone(trend["stop"])
+        self.assertIsNone(trend["target"])
+        self.assertIsNone(trend["rr"])
+        self.assertIn("缺停損、目標價位", trend["plain_text"])
+        self.assertIn("不硬做", trend["plain_text"])
+
+    def test_trend_rr_below_one_flagged(self):
+        # 20261215 shape: anchor close to support, resistance far.
+        parsed = {
+            "spot": {"close": 35900.0, "open": 36100.0,
+                     "high": 36200.0, "low": 35980.87},
+            "tx": {"day": {"o": 36100.0, "h": 36200.0, "l": 35900.0,
+                           "c": 35950.0},
+                   "night": {"o": 36034.0, "h": 36448.0, "l": 35730.0,
+                             "c": 35788.0}},
+            "options": {"putWall": None, "callWall": 36600.0,
+                        "gammaWall": None, "flip": 35770.81},
+        }
+        plan = build_trade_plan(parsed, _Analyzer(29))
+        trend = {s["type"]: s for s in plan["scenarios"]}["trend"]
+        self.assertEqual(trend["entry"], 35788.0)
+        self.assertLess(trend["rr"], 1)
+        self.assertIn("不划算", trend["rr_flag"])
+        self.assertIn("不划算", trend["plain_text"])

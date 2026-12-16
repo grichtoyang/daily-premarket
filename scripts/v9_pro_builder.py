@@ -2938,12 +2938,78 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
                 'breakeven_win_rate':breakeven,'plain_text':plain}
     def px(level):
         return level['price'] if level else None
+    def trend_scenario(short):
+        """順勢情境 (user 2026-12-16): additional scenario, existing
+        main/breakdown/breakout rules unchanged. Replay variant B
+        (strong-short-trend-entry-replay-20261216): enter at the day
+        open only if the open has not reclaimed the anchor (short:
+        open <= anchor; long: open >= anchor), stop at nearest
+        resistance/support, target the breakdown/breakout target
+        (fallback nearest support/resistance). Shown only on
+        strong_short (Bias <30) and long (Bias >=50, the replay's
+        symmetric side; existing buckets have no 強多) days.
+        Entry price is condition-based, so `entry` carries the anchor
+        as the reference entry for pre-market arithmetic only;
+        settlement re-prices entry at the actual open.
+        """
+        stop_lvl=R if short else S
+        first_lvl=S if short else R
+        target_lvl=(S2 or S) if short else (R2 or R)
+        dir_text='做空' if short else '做多'
+        anchor_name=f"錨點 {_tp_fmt(anchor)}（{anchor_label or '參考價'}）"
+        if short:
+            trigger=(f"開盤站不上{anchor_name}就順勢做空（不等反彈）；"
+                     "開盤站上錨點不執行這個劇本")
+        else:
+            trigger=(f"開盤站上{anchor_name}就順勢做多（不等回檔）；"
+                     "開盤跌破錨點不執行這個劇本")
+        scen=scenario('trend','順勢情境',dir_text,trigger,
+                      anchor,px(stop_lvl),px(target_lvl))
+        scen['condition']='open_lte_anchor' if short else 'open_gte_anchor'
+        scen['entry_is_reference']=True
+        wait_word='反彈' if short else '回檔'
+        parts=[f"白話：開盤{'站不上' if short else '站上'}{anchor_name}"
+               f"就順勢{dir_text}，不等{wait_word}；"
+               f"開盤{'站上' if short else '跌破'}錨點就不執行。"]
+        if scen['rr'] is not None:
+            parts.append(
+                f"以錨點當參考進場估算：錯了在 {stop_lvl['label']} "
+                f"{_tp_fmt(stop_lvl['price'])} 停損（風險 {scen['risk_pts']:,} 點），"
+                f"對了到 {target_lvl['label']} {_tp_fmt(target_lvl['price'])}"
+                f"（報酬 {scen['reward_pts']:,} 點）。冒 {scen['risk_pts']:,} 點"
+                f"賺 {scen['reward_pts']:,} 點，風報比 {scen['rr']:.2f}，"
+                f"這個位置勝率要約 {scen['breakeven_win_rate']}% 以上才不虧"
+                +("，不划算。" if scen['rr']<1 else "。"))
+            if first_lvl is not None and target_lvl is not first_lvl:
+                parts.append(f"路上先看最近{'支撐' if short else '壓力'} "
+                             f"{first_lvl['label']} {_tp_fmt(first_lvl['price'])}。")
+        else:
+            missing="、".join(name for name,val in
+                              (("停損",scen['stop']),("目標",scen['target']))
+                              if val is None)
+            parts.append(f"缺{missing}價位（錨點 ±3% 內無對應階梯位），"
+                         "算不出風險和報酬，不硬做。")
+        if short:
+            parts.append("實際進場是開盤價：開盤跌得離錨點越遠，風險越大、"
+                         "報酬越小，開盤後要重算；開盤若已跌破目標，"
+                         "不要追空在地板。")
+        else:
+            parts.append("實際進場是開盤價：開盤漲得離錨點越遠，風險越大、"
+                         "報酬越小，開盤後要重算；開盤若已突破目標，"
+                         "不要追高。")
+        parts.append(f"主情境等{wait_word}、順勢情境不等{wait_word}，"
+                     "兩者擇一，不要同時加碼。歷史樣本少，順勢進場"
+                     "方向上較好但未證實，先當備案劇本。")
+        scen['plain_text']="".join(parts)
+        return scen
     if direction in ("strong_short","weak_short"):
         if R is not None:
             plan['scenarios'].append(scenario(
                 'main','主情境','做空',
                 f"反彈至 {R['label']} {_tp_fmt(R['price'])} 附近不過（站不穩該價位）",
                 R['price'],px(R2),px(S)))
+        if direction=="strong_short":
+            plan['scenarios'].append(trend_scenario(short=True))
         if S is not None:
             plan['scenarios'].append(scenario(
                 'breakdown','跌破情境','做空',
@@ -2965,6 +3031,7 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
                 'main','主情境','做多',
                 f"回檔至 {S['label']} {_tp_fmt(S['price'])} 附近有撐（跌不破該價位）",
                 S['price'],px(S2),px(R)))
+        plan['scenarios'].append(trend_scenario(short=False))
         if R is not None:
             plan['scenarios'].append(scenario(
                 'breakout','突破情境','做多',
@@ -3024,6 +3091,12 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
     elif ns['relation']=='diverge':
         plan['confidence_text']=(plan['confidence_text'] or '')+'；夜盤價格與流量背離（價格和外資買賣方向相反），方向還沒確認，等待同向'
         plan['risks'].append('夜盤價格和外資買賣方向相反，方向還沒確認')
+    trend=next((s for s in plan['scenarios'] if s['type']=='trend'),None)
+    if trend is not None:
+        if ns['relation']=='agree':
+            trend['trigger']+='（夜盤同向，順勢條件較一致）'
+        elif ns['relation'] in ('conflict','diverge'):
+            trend['trigger']+='（夜盤未同向，順勢劇本更要等開盤確認）'
     # Risk notes from actual numbers only.
     nh,nl=_tp_num(night.get('h')),_tp_num(night.get('l'))
     if nh is not None and nl is not None:
@@ -3103,7 +3176,12 @@ def _plan_archive_entry(plan, t0_iso):
         'scenarios': [{'type': s.get('type'), 'title': s.get('title'),
                        'direction': s.get('direction'), 'entry': s.get('entry'),
                        'stop': s.get('stop'), 'target': s.get('target'),
-                       'rr': s.get('rr')}
+                       'rr': s.get('rr'),
+                       # Trend scenario only: entry is the anchor
+                       # reference; settlement re-prices at the open
+                       # when the open-vs-anchor condition holds.
+                       **({'condition': s.get('condition')}
+                          if s.get('type') == 'trend' else {})}
                       for s in (plan.get('scenarios') or [])],
         'outcome': None,
     }
@@ -3130,6 +3208,44 @@ def _settle_scenario(scenario, ohlc):
         base['points_optimistic'] = None
         return base
     short = direction == '做空'
+    if stype == 'trend':
+        # Condition-based entry (replay variant B): triggered only if
+        # the day open has not reclaimed the anchor reference entry;
+        # actual entry is the open price. A target already passed at
+        # the open (gap through it) is invalid and settles at close,
+        # mirroring the replay definition.
+        if o is None:
+            base['status'] = 'unavailable'
+            base['points_conservative'] = None
+            base['points_optimistic'] = None
+            return base
+        if (o > entry) if short else (o < entry):
+            return base  # open reclaimed anchor: not triggered
+        entry = o
+        if target is not None and ((target >= entry) if short
+                                   else (target <= entry)):
+            target = None
+        base['triggered'] = True
+        base['entry_actual'] = entry
+        def pts(price):
+            return round((entry - price) if short else (price - entry), 1)
+        stop_hit = stop is not None and (h >= stop if short else l <= stop)
+        target_hit = target is not None and (l <= target if short
+                                             else h >= target)
+        if stop_hit and target_hit:
+            base['status'] = 'ambiguous'
+            base['points_conservative'] = pts(stop)
+            base['points_optimistic'] = pts(target)
+        elif stop_hit:
+            base['status'] = 'stop'
+            base['points_conservative'] = base['points_optimistic'] = pts(stop)
+        elif target_hit:
+            base['status'] = 'target'
+            base['points_conservative'] = base['points_optimistic'] = pts(target)
+        else:
+            base['status'] = 'close'
+            base['points_conservative'] = base['points_optimistic'] = pts(c)
+        return base
     if stype == 'breakdown':
         triggered = l <= entry
     elif stype == 'breakout':
@@ -3166,8 +3282,10 @@ def _settle_plan_entry(entry, session_date, ohlc):
     """Outcome dict for an archived plan settled on `session_date` OHLC."""
     scenarios = [_settle_scenario(s, ohlc)
                  for s in (entry.get('scenarios') or [])
-                 if s.get('type') in ('main', 'breakdown', 'breakout')]
+                 if s.get('type') in ('main', 'trend', 'breakdown',
+                                      'breakout')]
     main = next((s for s in scenarios if s['type'] == 'main'), None)
+    trend = next((s for s in scenarios if s['type'] == 'trend'), None)
     anchor = _tp_num(entry.get('anchor'))
     close = _tp_num(ohlc.get('c'))
     direction = entry.get('direction')
@@ -3186,6 +3304,12 @@ def _settle_plan_entry(entry, session_date, ohlc):
         'scenarios': scenarios,
         'main_status': main['status'] if main else None,
         'main_triggered': bool(main and main['triggered']),
+        'trend_status': trend['status'] if trend else None,
+        'trend_triggered': bool(trend and trend['triggered']),
+        'trend_points_conservative': (trend['points_conservative']
+                                      if trend else None),
+        'trend_points_optimistic': (trend['points_optimistic']
+                                    if trend else None),
         'points_conservative': main['points_conservative'] if main else None,
         'points_optimistic': main['points_optimistic'] if main else None,
         'direction_hit': direction_hit,
@@ -3228,6 +3352,41 @@ def _plan_review_stats(entries, key):
                                       round(opt / g['n_triggered'], 1)]
                                      if g['n_triggered'] else None)
     return groups
+
+def _plan_trend_stats(entries):
+    """Forward evidence for the trend scenario; settled entries only.
+
+    Counts only days that carried a trend scenario (strong_short/long).
+    Expectancy bounds mirror the main-scenario stats; no single
+    win-rate headline.
+    """
+    stats = {'n_settled': 0, 'n_triggered': 0, 'target': 0, 'stop': 0,
+              'ambiguous': 0, 'close': 0, 'not_triggered': 0}
+    cons = opt = 0.0
+    for e in entries:
+        outcome = e.get('outcome') or {}
+        if outcome.get('status') != 'settled':
+            continue
+        status = outcome.get('trend_status')
+        if status is None:
+            continue
+        stats['n_settled'] += 1
+        if status in ('target', 'stop', 'ambiguous', 'close',
+                      'not_triggered'):
+            stats[status] += 1
+        if outcome.get('trend_triggered'):
+            stats['n_triggered'] += 1
+        if outcome.get('trend_points_conservative') is not None:
+            cons += outcome['trend_points_conservative']
+            opt += outcome['trend_points_optimistic']
+    stats['ev_per_settled_day'] = (
+        [round(cons / stats['n_settled'], 1),
+         round(opt / stats['n_settled'], 1)] if stats['n_settled'] else None)
+    stats['ev_per_triggered_day'] = (
+        [round(cons / stats['n_triggered'], 1),
+         round(opt / stats['n_triggered'], 1)]
+        if stats['n_triggered'] else None)
+    return stats
 
 def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
                         report_dir="data_reports"):
@@ -3323,6 +3482,9 @@ def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
             'main_status': o.get('main_status'),
             'points_conservative': o.get('points_conservative'),
             'points_optimistic': o.get('points_optimistic'),
+            'trend_status': o.get('trend_status'),
+            'trend_points_conservative': o.get('trend_points_conservative'),
+            'trend_points_optimistic': o.get('trend_points_optimistic'),
             'direction_hit': o.get('direction_hit'),
         })
     return {
@@ -3334,6 +3496,7 @@ def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
         'recent': recent,
         'stats_by_bucket': _plan_review_stats(entries, 'direction'),
         'stats_by_night': _plan_review_stats(entries, 'night_relation'),
+        'trend_stats': _plan_trend_stats(entries),
         'caveat': _PLAN_REVIEW_CAVEAT,
     }
 

@@ -223,7 +223,7 @@ function v9TradePlanCard({data:e}){
     ]}),
     p("div",{className:"text-[12px] leading-[1.6] mt-1",style:{color:"#a9bdd4"},children:s.trigger}),
     s.plain_text?p("div",{className:"text-[12px] leading-[1.6] mt-1",style:{color:s.rr_flag?"#ffb26b":"#d6e2f0"},children:s.plain_text}):null,
-    (s.entry!=null||s.stop!=null||s.target!=null)?p("div",{className:"mono text-[11px] mt-1",style:{color:"#8ea7c3"},children:"進場 "+fmt(s.entry)+" · 停損 "+fmt(s.stop)+" · 目標 "+fmt(s.target)}):null
+    (s.entry!=null||s.stop!=null||s.target!=null)?p("div",{className:"mono text-[11px] mt-1",style:{color:"#8ea7c3"},children:(s.type==="trend"?"參考進場（錨點，實際以開盤價） ":"進場 ")+fmt(s.entry)+" · 停損 "+fmt(s.stop)+" · 目標 "+fmt(s.target)}):null
   ]},s.type+s.title);
   return O("div",{className:"rounded-[12px] border p-4",style:{background:"linear-gradient(135deg,rgba(107,182,255,0.10),rgba(12,21,36,0.9))",borderColor:"#2a4a73"},children:[
     O("div",{className:"flex items-end gap-3 flex-wrap",children:[
@@ -241,7 +241,7 @@ function v9TradePlanCard({data:e}){
       O("div",{children:[p("div",{className:"text-[11px] font-bold",style:{color:"#ff6b6b"},children:"上方壓力（賣壓區：漲到這裡容易被賣下來）"}),...res.map(l=>row(l,"#ff9f9f"))]}),
       O("div",{children:[p("div",{className:"text-[11px] font-bold",style:{color:"#3dd68c"},children:"下方支撐（買盤區：跌到這裡容易有人接）"}),...sup.map(l=>row(l,"#7fe3b1"))]})
     ]}):null,
-    O("div",{className:"grid md:grid-cols-3 gap-3 mt-3",children:(tp.scenarios||[]).map(scen)}),
+    O("div",{className:(tp.scenarios||[]).length>3?"grid md:grid-cols-2 xl:grid-cols-4 gap-3 mt-3":"grid md:grid-cols-3 gap-3 mt-3",children:(tp.scenarios||[]).map(scen)}),
     (tp.far_levels||[]).length?p("div",{className:"text-[11px] leading-[1.6] mt-2",style:{color:"#5a718a"},children:"遠端結構位（離參考價較遠、今天大概用不到的價位）："+tp.far_levels.map(l=>l.label+" "+g(l.price)+"（"+(l.dist_pct>0?"+":"")+B(l.dist_pct,1)+"%）").join("、")}):null,
     (tp.series_evidence||[]).length?p("div",{className:"text-[11px] leading-[1.6] mt-2",style:{color:"#8ea7c3"},children:"法人連續動向（證據）："+tp.series_evidence.join("；")}):null,
     tp.settlement?.text?p("div",{className:"text-[11px] leading-[1.6] mt-1",style:{color:"#ffd93d"},children:tp.settlement.text}):null,
@@ -260,6 +260,9 @@ function v9PlanReviewCard({data:e}){
   const bucketLabel={strong_short:"強空",weak_short:"弱空",neutral:"中性等待",long:"偏多"};
   const dirColor=row=>{const t=row.direction_label||"";return t.includes("多")?"#ff6b6b":t.includes("空")?"#3dd68c":"#ffd93d";};
   const ptsColor=row=>row.points_conservative==null?"#d6e2f0":row.points_conservative>0?"#ff6b6b":row.points_optimistic<0?"#3dd68c":row.points_conservative===0&&row.points_optimistic===0?"#8ea7c3":"#ffd93d";
+  const trendBounds=row=>row.trend_points_conservative==null?"—":(row.trend_points_conservative===row.trend_points_optimistic?pts(row.trend_points_conservative)+"點":pts(row.trend_points_conservative)+"～"+pts(row.trend_points_optimistic)+"點");
+  const ts=r.trend_stats;
+  const trendLine=ts&&ts.n_settled?("順勢情境（強空/偏多日備案劇本）：已結算 n="+ts.n_settled+"，觸發 "+ts.n_triggered+"（目標 "+ts.target+"／停損 "+ts.stop+"／模糊 "+ts.ambiguous+"／收盤 "+ts.close+"／未觸發 "+ts.not_triggered+"），期望值/觸發日 "+evText(ts.ev_per_triggered_day)+"點、/結算日 "+evText(ts.ev_per_settled_day)+"點；樣本累積中，未證實"):null;
   const bucketLines=Object.entries(r.stats_by_bucket||{}).map(([k,s])=>statLine(bucketLabel[k]||k,s));
   const nightLines=Object.entries(r.stats_by_night||{}).map(([k,s])=>statLine(relText[k]||k,s));
   const recent=(r.recent||[]).slice().reverse();
@@ -269,8 +272,8 @@ function v9PlanReviewCard({data:e}){
       p("span",{className:"mono text-[11px]",style:{color:"#8ea7c3"},children:"已存檔 "+(r.total||0)+" 日 · 已結算 "+(r.settled||0)+" · 待結算 "+(r.pending||0)})
     ]}),
     r.note?p("div",{className:"text-[11px] leading-[1.6] mt-1",style:{color:"#ff9f43"},children:r.note}):null,
-    recent.length?O("div",{className:"overflow-x-auto mt-2",children:p("table",{className:"w-full text-[11px]",children:[
-      p("thead",{children:p("tr",{style:{color:"#5a718a"},children:["計畫日","方向","夜盤關係","結算","主情境結果","點數（保守～樂觀）","方向命中"].map((h,i)=>p("th",{className:"text-left px-2 py-1",children:h},i))})}),
+    recent.length?O("div",{className:"overflow-x-auto mt-2",children:p("table",{className:"w-full min-w-[680px] text-[11px]",children:[
+      p("thead",{children:p("tr",{style:{color:"#5a718a"},children:["計畫日","方向","夜盤關係","結算","主情境結果","點數（保守～樂觀）","順勢情境","方向命中"].map((h,i)=>p("th",{className:"text-left px-2 py-1",children:h},i))})}),
       p("tbody",{children:recent.map(row=>O("tr",{style:{borderTop:"1px solid #1a2a42"},children:[
         p("td",{className:"mono px-2 py-1",style:{color:"#8ea7c3"},children:row.date}),
         p("td",{className:"px-2 py-1",style:{color:dirColor(row)},children:(row.direction_label||"—")+(row.bias!=null?" "+row.bias+"分":"")}),
@@ -278,9 +281,11 @@ function v9PlanReviewCard({data:e}){
         p("td",{className:"mono px-2 py-1",style:{color:"#8ea7c3"},children:row.status==="settled"?row.session_date:"待結算"}),
         p("td",{className:"px-2 py-1",style:{color:"#a9bdd4"},children:row.status==="settled"?(statusText[row.main_status]||"無主情境"):(row.reason||"等待次一交易日")}),
         p("td",{className:"mono px-2 py-1",style:{color:ptsColor(row)},children:bounds(row)}),
+        p("td",{className:"px-2 py-1",style:{color:"#a9bdd4"},children:row.trend_status?(statusText[row.trend_status]||row.trend_status)+" "+trendBounds(row):"—"}),
         p("td",{className:"px-2 py-1",style:{color:"#a9bdd4"},children:row.direction_hit==null?"—":row.direction_hit?"命中":"未命中"})
       ]},row.date))})
     ]})}):p("div",{className:"text-[12px] leading-[1.6] mt-2",style:{color:"#a9bdd4"},children:"尚無存檔計畫；自本日起每日計畫自動存檔，次一交易日自動結算。"}),
+    trendLine?p("div",{className:"text-[11px] leading-[1.7] mt-2",style:{color:"#a9bdd4"},children:trendLine}):null,
     bucketLines.length?p("div",{className:"text-[11px] leading-[1.7] mt-2",style:{color:"#a9bdd4"},children:"依方向分區間："+bucketLines.join("；")}):null,
     nightLines.length?p("div",{className:"text-[11px] leading-[1.7] mt-1",style:{color:"#a9bdd4"},children:"依夜盤關係："+nightLines.join("；")}):null,
     p("div",{className:"text-[10px] leading-[1.6] mt-2",style:{color:"#5a718a"},children:r.caveat||""})
@@ -1190,10 +1195,11 @@ function v9ProSynthesisAnalysis({day,night,futures,institutional,spot,options,an
   const factorContext=bias==null||!visibleFactors.length?"因子交叉檢查：Bias 或可見因子資料不足，不增加方向權重。":bias>50&&visibleNet>0?"因子交叉檢查：Bias 高於 50，且圖表前 8 項可見淨貢獻偏多；僅代表可見子集合，不等於全部因子。":bias<50&&visibleNet<0?"因子交叉檢查：Bias 低於 50，且圖表前 8 項可見淨貢獻偏空；僅代表可見子集合，不等於全部因子。":bias>50&&visibleNet<0||bias<50&&visibleNet>0?"因子交叉檢查：Bias 與前 8 項可見淨貢獻方向不同；降低方向判讀權重，不能將可見子集合當成全部因子。":"因子交叉檢查：Bias／前 8 項可見淨貢獻未形成明確同向，不單獨增加方向權重。";
   const sessionContext=nightDelta==null||!valid(closeDay)||!valid(closeNight)?"日夜盤確認：日盤或夜盤收盤缺值，暫不提供日夜方向確認。":nightDelta>0?"日夜盤確認：夜盤收高於日盤收盤 "+priceFmt(closeDay,0)+"；開盤偏多仍須守住該價位，若跌回其下則夜盤偏強尚未獲確認。":nightDelta<0?"日夜盤確認：夜盤收低於日盤收盤 "+priceFmt(closeDay,0)+"；開盤偏空仍須觀察反彈是否受阻"+(nightLowReady?"並再跌破夜盤低點 "+priceFmt(nightLow,0):"；夜盤低點缺值時僅以日夜收盤價作初步參考")+"，不可單憑夜盤下跌追空。":"日夜盤確認：日夜收盤差距不明顯，不提供單邊方向加權，等待開盤價格反應。";
   const planScenarios=Array.isArray(plan?.scenarios)?plan.scenarios:[];
-  const scenText=i=>planScenarios[i]?(planScenarios[i].title+"｜"+(planScenarios[i].direction||"")+"："+(planScenarios[i].trigger||"")):"未提供";
-  const mainScenario=scenText(0);
-  const secondScenario=scenText(1);
-  const planInvalidation=scenText(2);
+  const scenText=s=>s?(s.title+"｜"+(s.direction||"")+"："+(s.trigger||"")):"未提供";
+  const scenByType=t=>planScenarios.find(s=>s.type===t);
+  const mainScenario=scenText(scenByType("main")||planScenarios[0]);
+  const secondScenario=scenText(scenByType("trend")||scenByType("breakdown")||scenByType("breakout")||planScenarios[1]);
+  const planInvalidation=scenText(scenByType("invalidation"));
   const flowGate=nightFlowConflict?"方向證據降級：日盤現貨／期貨外資同向，但期貨夜盤淨交易反向。":!nightFlowAvailable?"方向證據不足：期貨外資夜盤淨交易缺值。":futNight===0?"方向證據不足：期貨外資夜盤淨交易為零，屬中性，不能確認方向。":foreignBullConfirm?"現貨與期貨日盤外資淨流量同向偏多，期貨夜盤亦偏多。":foreignBearConfirm?"現貨與期貨日盤外資淨流量同向偏空，期貨夜盤亦偏空。":foreignAvailable.length<2?"現貨／期貨日盤外資可比較資料不足，不作方向確認。":foreignBull>0&&foreignBear>0?"現貨與期貨日盤外資方向背離，不作方向確認。":"現貨與期貨日盤外資未形成同向訊號，不作方向確認。";
   const tradeStatus=plan?(plan.direction_label+"（操作計畫卡）"):"操作計畫未提供";
   const tradeCompass="唯一權威計畫見總覽操作計畫卡；本區彙整證據與風險，不另設觸發、停損或目標。現價 "+priceFmt(current,0)+"；Bias "+fmt(bias,0)+" 分只作背景評分，不是勝率或進場訊號。"+(flip==null?"Gamma Flip 缺值，不納入證據。":flipInfo.estimated?"擴大範圍估算 Gamma Flip "+priceFmt(flip,0)+" 僅作次級參考。":"標準 Gamma Flip "+priceFmt(flip,0)+" 作為階梯證據。")+" "+flowGate+" "+factorContext+" "+sessionContext;

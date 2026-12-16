@@ -83,6 +83,55 @@ class SettleScenarioTests(unittest.TestCase):
         self.assertTrue(out["gap_through_stop"])
 
 
+class TrendSettleTests(unittest.TestCase):
+    """順勢情境 settlement: condition-based entry at the day open."""
+
+    def _trend(self):
+        return {"type": "trend", "title": "順勢情境", "direction": "做空",
+                "entry": 37301.0, "stop": 37499.0, "target": 36600.0,
+                "rr": 3.54, "condition": "open_lte_anchor"}
+
+    def test_open_reclaims_anchor_not_triggered(self):
+        out = _settle_scenario(
+            self._trend(), {"o": 37400, "h": 37500, "l": 37000, "c": 37100})
+        self.assertEqual(out["status"], "not_triggered")
+        self.assertFalse(out["triggered"])
+
+    def test_entry_repriced_at_open_target(self):
+        out = _settle_scenario(
+            self._trend(), {"o": 37200, "h": 37350, "l": 36550, "c": 36700})
+        self.assertEqual(out["status"], "target")
+        self.assertEqual(out["entry_actual"], 37200.0)
+        self.assertEqual(out["points_conservative"], 600.0)
+
+    def test_gap_below_target_settles_at_close(self):
+        # Open already below target: target invalid, close settlement
+        # (replay variant B definition), never a fabricated fill.
+        out = _settle_scenario(
+            self._trend(), {"o": 36500, "h": 36800, "l": 36400, "c": 36700})
+        self.assertEqual(out["status"], "close")
+        self.assertEqual(out["points_conservative"], -200.0)
+
+    def test_ambiguous_bounds_from_open(self):
+        out = _settle_scenario(
+            self._trend(), {"o": 37200, "h": 37550, "l": 36550, "c": 37000})
+        self.assertEqual(out["status"], "ambiguous")
+        self.assertEqual(out["points_conservative"], -299.0)
+        self.assertEqual(out["points_optimistic"], 600.0)
+
+    def test_long_trend_mirror(self):
+        scen = {"type": "trend", "title": "順勢情境", "direction": "做多",
+                "entry": 37301.0, "stop": 36900.0, "target": 37759.0,
+                "rr": 1.14, "condition": "open_gte_anchor"}
+        out = _settle_scenario(
+            scen, {"o": 37200, "h": 37600, "l": 37100, "c": 37500})
+        self.assertEqual(out["status"], "not_triggered")
+        out = _settle_scenario(
+            scen, {"o": 37400, "h": 37800, "l": 37300, "c": 37700})
+        self.assertEqual(out["status"], "target")
+        self.assertEqual(out["points_conservative"], 359.0)
+
+
 class ArchiveTests(unittest.TestCase):
     def setUp(self):
         self._saved = builder._CALENDAR_CLOSED_OVERRIDE
@@ -123,6 +172,35 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(stats["n_settled"], 1)
         self.assertEqual(stats["ev_per_triggered_day"], [599.0, 599.0])
         self.assertIn("conflict", review["stats_by_night"])
+
+    def test_trend_scenario_archived_and_settled(self):
+        plan = _plan(direction="strong_short", label="強空",
+                     relation="agree")
+        plan["scenarios"].insert(1, {
+            "type": "trend", "title": "順勢情境", "direction": "做空",
+            "entry": 37301.0, "stop": 37499.0, "target": 36600.0,
+            "rr": 3.54, "condition": "open_lte_anchor"})
+        self._update("2026-12-11", plan=plan)
+        data = json.loads(pathlib.Path(self.archive).read_text(
+            encoding="utf-8"))
+        archived = {s["type"]: s
+                    for s in data["entries"][0]["scenarios"]}
+        self.assertEqual(archived["trend"]["condition"],
+                         "open_lte_anchor")
+        self.assertNotIn("condition", archived["main"])
+        # Next session opens below anchor, falls to trend target.
+        review = self._update(
+            "2026-12-14",
+            day={"o": 37200.0, "h": 37350.0, "l": 36550.0,
+                 "c": 36700.0})
+        settled = [r for r in review["recent"]
+                   if r["status"] == "settled"][0]
+        self.assertEqual(settled["trend_status"], "target")
+        self.assertEqual(settled["trend_points_conservative"], 600.0)
+        stats = review["trend_stats"]
+        self.assertEqual((stats["n_settled"], stats["n_triggered"]),
+                         (1, 1))
+        self.assertEqual(stats["ev_per_triggered_day"], [600.0, 600.0])
 
     def test_rebuild_same_date_idempotent_preserves_outcome(self):
         self._update("2026-12-11")
