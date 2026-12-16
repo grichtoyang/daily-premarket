@@ -243,7 +243,176 @@
           "strength": "強"
         }
       ],
-      "key_levels": null,
+      "key_levels": {
+        "anchor": 35788.0,
+        "anchor_label": "夜盤收",
+        "max_pain": 36700.0,
+        "levels": [
+          {
+            "label": "日盤高＋Max Pain＋前週低",
+            "price": 36786.0,
+            "side": "resistance",
+            "strength": "強",
+            "plan_trigger": false,
+            "sources": [
+              {
+                "label": "日盤高",
+                "kind": "day_high",
+                "price": 36786.0
+              },
+              {
+                "label": "Max Pain",
+                "kind": "max_pain",
+                "price": 36700.0
+              },
+              {
+                "label": "前週低",
+                "kind": "prev_week_low",
+                "price": 36743.82
+              }
+            ]
+          },
+          {
+            "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高＋跳空缺口 12-15＋爆量日低 11-25",
+            "price": 36600.0,
+            "side": "resistance",
+            "strength": "強",
+            "plan_trigger": true,
+            "sources": [
+              {
+                "label": "Call Wall",
+                "kind": "call_wall",
+                "price": 36600.0
+              },
+              {
+                "label": "Gamma Wall",
+                "kind": "gamma_wall",
+                "price": 36600.0
+              },
+              {
+                "label": "夜盤高",
+                "kind": "night_high",
+                "price": 36448.0
+              },
+              {
+                "label": "前日高",
+                "kind": "prev_high",
+                "price": 36694.53
+              },
+              {
+                "label": "跳空缺口 12-15",
+                "kind": "gap",
+                "price": 36560.97
+              },
+              {
+                "label": "爆量日低 11-25",
+                "kind": "volume_day_low",
+                "price": 36681.9
+              }
+            ]
+          },
+          {
+            "label": "P 樞紐",
+            "price": 36259.15,
+            "side": "resistance",
+            "strength": "弱",
+            "plan_trigger": false,
+            "sources": [
+              {
+                "label": "P 樞紐",
+                "kind": "pivot",
+                "price": 36259.15
+              }
+            ]
+          },
+          {
+            "label": "前日低＋前日收＋日盤低＋整數關卡",
+            "price": 35980.87,
+            "side": "resistance",
+            "strength": "強",
+            "plan_trigger": true,
+            "sources": [
+              {
+                "label": "前日低",
+                "kind": "prev_low",
+                "price": 35980.87
+              },
+              {
+                "label": "前日收",
+                "kind": "prev_close",
+                "price": 36102.06
+              },
+              {
+                "label": "日盤低",
+                "kind": "day_low",
+                "price": 35966.0
+              },
+              {
+                "label": "整數關卡",
+                "kind": "round_number",
+                "price": 36000
+              }
+            ]
+          },
+          {
+            "label": "Gamma Flip＋夜盤低",
+            "price": 35770.81,
+            "side": "support",
+            "strength": "強",
+            "plan_trigger": true,
+            "sources": [
+              {
+                "label": "Gamma Flip",
+                "kind": "flip",
+                "price": 35770.81
+              },
+              {
+                "label": "夜盤低",
+                "kind": "night_low",
+                "price": 35730.0
+              }
+            ]
+          },
+          {
+            "label": "前波低 11-23＋布林下軌＋前月低",
+            "price": 35442.41,
+            "side": "support",
+            "strength": "強",
+            "plan_trigger": false,
+            "sources": [
+              {
+                "label": "前波低 11-23",
+                "kind": "swing_low",
+                "price": 35442.41
+              },
+              {
+                "label": "布林下軌",
+                "kind": "bollinger_lower",
+                "price": 35454.45
+              },
+              {
+                "label": "前月低",
+                "kind": "prev_month_low",
+                "price": 35442.41
+              }
+            ]
+          },
+          {
+            "label": "整數關卡",
+            "price": 35000,
+            "side": "support",
+            "strength": "弱",
+            "plan_trigger": false,
+            "sources": [
+              {
+                "label": "整數關卡",
+                "kind": "round_number",
+                "price": 35000
+              }
+            ]
+          }
+        ]
+      },
       "scenarios": [
         {
           "type": "main",
