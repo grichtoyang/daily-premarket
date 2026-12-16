@@ -3158,7 +3158,37 @@ def _next_trading_day_iso(iso):
             return cursor.isoformat()
     return None
 
-def _plan_archive_entry(plan, t0_iso):
+def _archive_key_levels(ladder):
+    """Snapshot of the day's main level ladder for touch measurement.
+
+    Forward-only (user 2026-12-16): entries archived before this field
+    existed keep key_levels=None (unavailable) and are never
+    reconstructed retroactively. Main ±3% ladder only; far levels are
+    context and would dilute touch statistics. Max Pain is recorded
+    separately because it often merges into another level's sources.
+    """
+    if not ladder or _tp_num(ladder.get('anchor')) is None:
+        return None
+    max_pain = None
+    for lvl in (ladder.get('levels') or []) + (ladder.get('far_levels') or []):
+        for src in lvl.get('sources') or []:
+            if src.get('kind') == 'max_pain':
+                max_pain = _tp_num(src.get('price'))
+    return {
+        'anchor': ladder.get('anchor'),
+        'anchor_label': ladder.get('anchor_label'),
+        'max_pain': max_pain,
+        'levels': [{'label': l.get('label'), 'price': l.get('price'),
+                    'side': l.get('side'), 'strength': l.get('strength'),
+                    'plan_trigger': bool(l.get('plan_trigger')),
+                    'sources': [{'label': s.get('label'),
+                                 'kind': s.get('kind'),
+                                 'price': s.get('price')}
+                                for s in (l.get('sources') or [])]}
+                   for l in (ladder.get('levels') or [])],
+    }
+
+def _plan_archive_entry(plan, t0_iso, ladder=None):
     ns = plan.get('night_scenario') or {}
     return {
         'date': t0_iso,
@@ -3173,6 +3203,7 @@ def _plan_archive_entry(plan, t0_iso):
         'levels': [{'label': l.get('label'), 'price': l.get('price'),
                     'side': l.get('side'), 'strength': l.get('strength')}
                    for l in (plan.get('levels') or [])],
+        'key_levels': _archive_key_levels(ladder),
         'scenarios': [{'type': s.get('type'), 'title': s.get('title'),
                        'direction': s.get('direction'), 'entry': s.get('entry'),
                        'stop': s.get('stop'), 'target': s.get('target'),
@@ -3278,6 +3309,60 @@ def _settle_scenario(scenario, ohlc):
         base['points_conservative'] = base['points_optimistic'] = pts(c)
     return base
 
+_KEY_LEVEL_PIERCE_PCT = 0.5  # extreme beyond level by >0.5% = 貫穿
+
+def _classify_key_level(level, ohlc):
+    """Touch outcome of one archived ladder level vs next-session OHLC.
+
+    Close-based classification (OHLC cannot tell intraday order):
+    resistance touched when high>=price, reversed when close<price,
+    broken when close>=price; support mirrored. Exact touch counts.
+    overshoot_pts is signed beyond the level (negative = never
+    reached); close_distance_pts likewise. pierced is an additional
+    flag (extreme >0.5% beyond), not a replacement status, so a level
+    pierced intraday but recovered by close still counts as reversed
+    with the pierce visible. Anchor-side levels are reported but
+    excluded from aggregation.
+    """
+    price = _tp_num(level.get('price'))
+    side = level.get('side')
+    h, l, c = (_tp_num(ohlc.get(k)) for k in ('h', 'l', 'c'))
+    base = {'label': level.get('label'), 'price': price, 'side': side,
+            'strength': level.get('strength'),
+            'plan_trigger': bool(level.get('plan_trigger')),
+            'sources': level.get('sources') or [],
+            'status': 'unavailable', 'touched': False, 'pierced': False,
+            'overshoot_pts': None, 'close_distance_pts': None}
+    if price is None or h is None or l is None or c is None:
+        return base
+    if side == 'resistance':
+        overshoot = h - price
+        close_dist = c - price
+        touched = h >= price
+        reversed_ = c < price
+    elif side == 'support':
+        overshoot = price - l
+        close_dist = price - c
+        touched = l <= price
+        reversed_ = c > price
+    else:  # anchor-side level: report close side only
+        base['status'] = 'anchor'
+        base['touched'] = l <= price <= h
+        base['close_distance_pts'] = round(c - price, 1)
+        return base
+    base['touched'] = bool(touched)
+    base['overshoot_pts'] = round(overshoot, 1)
+    base['close_distance_pts'] = round(close_dist, 1)
+    base['pierced'] = bool(touched and price > 0
+                           and overshoot > price * _KEY_LEVEL_PIERCE_PCT / 100)
+    if not touched:
+        base['status'] = 'untouched'
+    elif reversed_:
+        base['status'] = 'touched_reversed'
+    else:
+        base['status'] = 'touched_broken'
+    return base
+
 def _settle_plan_entry(entry, session_date, ohlc):
     """Outcome dict for an archived plan settled on `session_date` OHLC."""
     scenarios = [_settle_scenario(s, ohlc)
@@ -3314,6 +3399,17 @@ def _settle_plan_entry(entry, session_date, ohlc):
         'points_optimistic': main['points_optimistic'] if main else None,
         'direction_hit': direction_hit,
         'anchor_move_pts': anchor_move,
+        'anchor_close_side': (None if anchor is None or close is None
+                              else 'above' if close > anchor
+                              else 'below' if close < anchor else 'at'),
+        # Key-level touch measurement; pre-2026-12-16 archive entries
+        # have no ladder snapshot and stay honestly unavailable.
+        'key_levels_status': ('ok' if isinstance(entry.get('key_levels'), dict)
+                              else 'unavailable'),
+        'key_level_outcomes': (
+            [_classify_key_level(l, ohlc)
+             for l in entry['key_levels'].get('levels') or []]
+            if isinstance(entry.get('key_levels'), dict) else []),
     }
 
 def _plan_review_stats(entries, key):
@@ -3388,8 +3484,77 @@ def _plan_trend_stats(entries):
         if stats['n_triggered'] else None)
     return stats
 
+_KEY_LEVEL_SOURCE_GROUPS = {
+    'put_wall': '選擇權牆', 'call_wall': '選擇權牆',
+    'gamma_wall': '選擇權牆', 'flip': 'Gamma Flip',
+    'night_high': '夜盤高/低', 'night_low': '夜盤高/低',
+    'day_high': '日盤高/低', 'day_low': '日盤高/低',
+    'prev_high': '前日高/低/收', 'prev_low': '前日高/低/收',
+    'prev_close': '前日高/低/收', 'max_pain': 'Max Pain',
+    'pivot': 'P樞紐', 'ma5': '均線', 'ma20': '均線',
+}
+
+def _key_level_stats(entries):
+    """Touch-outcome aggregation by source group and strength.
+
+    Multi-source levels count once in EACH source group they belong to
+    (deduplicated within a group, e.g. Call+Gamma wall = one 選擇權牆
+    count), so group totals exceed the level count by design; strength
+    counts each level once. Rates are over touched levels only.
+    """
+    def blank():
+        return {'n_levels': 0, 'n_touched': 0, 'untouched': 0,
+                'reversed': 0, 'broken': 0, 'pierced': 0,
+                '_overshoot': 0.0}
+    by_source, by_strength, overall = {}, {}, blank()
+    n_days = 0
+    for e in entries:
+        outcome = e.get('outcome') or {}
+        if outcome.get('status') != 'settled':
+            continue
+        outcomes = [o for o in (outcome.get('key_level_outcomes') or [])
+                    if o.get('status') in ('untouched', 'touched_reversed',
+                                           'touched_broken')]
+        if outcome.get('key_levels_status') == 'ok':
+            n_days += 1
+        for o in outcomes:
+            groups = {_KEY_LEVEL_SOURCE_GROUPS.get(s.get('kind'), '其他')
+                      for s in (o.get('sources') or [])} or {'其他'}
+            targets = [overall,
+                       by_strength.setdefault(o.get('strength') or '未知',
+                                              blank())]
+            targets += [by_source.setdefault(g, blank()) for g in groups]
+            for t in targets:
+                t['n_levels'] += 1
+                if o['status'] == 'untouched':
+                    t['untouched'] += 1
+                else:
+                    t['n_touched'] += 1
+                    t['reversed' if o['status'] == 'touched_reversed'
+                      else 'broken'] += 1
+                    if o.get('pierced'):
+                        t['pierced'] += 1
+                    if o.get('overshoot_pts') is not None:
+                        t['_overshoot'] += o['overshoot_pts']
+    def finish(t):
+        over = t.pop('_overshoot')
+        t['reversal_rate'] = (round(t['reversed'] / t['n_touched'] * 100, 1)
+                              if t['n_touched'] else None)
+        t['break_rate'] = (round(t['broken'] / t['n_touched'] * 100, 1)
+                           if t['n_touched'] else None)
+        t['avg_overshoot_pts'] = (round(over / t['n_touched'], 1)
+                                  if t['n_touched'] else None)
+        return t
+    return {'n_days': n_days, 'overall': finish(overall),
+            'by_source': {k: finish(v) for k, v in by_source.items()},
+            'by_strength': {k: finish(v) for k, v in by_strength.items()},
+            'caveat': ('關鍵位驗證：以次一交易日收盤判定觸及後反轉或突破'
+                       '（日K看不出盤中先後）；貫穿指盤中越過關鍵位超過'
+                       '0.5%。樣本累積中，觸及次數少時比率不可靠，'
+                       '不宣稱精準度。')}
+
 def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
-                        report_dir="data_reports"):
+                        report_dir="data_reports", ladder=None):
     """Archive today's plan, settle prior plans, return review summary.
 
     Idempotent per T0 date: rebuilding the same date overwrites only that
@@ -3419,10 +3584,18 @@ def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
 
     # Upsert today's plan (preserve any settled outcome for same date).
     if t0_iso and plan and plan.get('direction'):
-        fresh = _plan_archive_entry(plan, t0_iso)
+        fresh = _plan_archive_entry(plan, t0_iso, ladder)
         existing = by_date.get(t0_iso)
         if existing and existing.get('outcome'):
             fresh['outcome'] = existing['outcome']
+        if existing is not None and 'key_levels' not in existing:
+            # Archived before key-level measurement existed: never
+            # backfill the ladder retroactively, even on same-day
+            # rebuild; the entry settles as unavailable.
+            fresh['key_levels'] = None
+        elif (existing is not None
+              and (existing.get('outcome') or {}).get('status') == 'settled'):
+            fresh['key_levels'] = existing.get('key_levels')
         by_date[t0_iso] = fresh
 
     # Settle unsettled entries whose true next session report exists.
@@ -3486,6 +3659,18 @@ def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
             'trend_points_conservative': o.get('trend_points_conservative'),
             'trend_points_optimistic': o.get('trend_points_optimistic'),
             'direction_hit': o.get('direction_hit'),
+            'key_levels_status': o.get('key_levels_status'),
+            'key_levels_summary': (
+                {'touched': sum(1 for x in o.get('key_level_outcomes') or []
+                                if x.get('touched')
+                                and x.get('status') != 'anchor'),
+                 'reversed': sum(1 for x in o.get('key_level_outcomes') or []
+                                 if x.get('status') == 'touched_reversed'),
+                 'broken': sum(1 for x in o.get('key_level_outcomes') or []
+                               if x.get('status') == 'touched_broken'),
+                 'pierced': sum(1 for x in o.get('key_level_outcomes') or []
+                                if x.get('pierced'))}
+                if o.get('key_levels_status') == 'ok' else None),
         })
     return {
         'status': 'ok' if not save_error else 'save_failed',
@@ -3497,6 +3682,7 @@ def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
         'stats_by_bucket': _plan_review_stats(entries, 'direction'),
         'stats_by_night': _plan_review_stats(entries, 'night_relation'),
         'trend_stats': _plan_trend_stats(entries),
+        'key_level_stats': _key_level_stats(entries),
         'caveat': _PLAN_REVIEW_CAVEAT,
     }
 
@@ -3546,13 +3732,13 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
     # Phase 5 forward review loop: archive + settle. Failure-safe by
     # contract — the dashboard build must never break on archive I/O.
     try:
-        plan_review=update_plan_archive(parsed, trade_plan)
+        plan_review=update_plan_archive(parsed, trade_plan, ladder=level_ladder)
     except Exception as e:
         print(f"[V9-17F] plan review unavailable, build continues: {e}")
         plan_review={'status':'unavailable',
                      'note':f'計畫覆盤 unavailable（{type(e).__name__}），不影響計畫本身',
                      'total':0,'settled':0,'pending':0,'recent':[],
-                     'stats_by_bucket':{},'stats_by_night':{},
+                     'stats_by_bucket':{},'stats_by_night':{},'key_level_stats':None,
                      'caveat':_PLAN_REVIEW_CAVEAT}
 
     final={
