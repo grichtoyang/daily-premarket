@@ -433,6 +433,7 @@
           }
         ]
       },
+      "mtf_structure": null,
       "scenarios": [
         {
           "type": "main",
