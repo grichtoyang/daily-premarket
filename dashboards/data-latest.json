@@ -4901,7 +4901,7 @@
       "atr14": 1308,
       "levels": [
         {
-          "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高",
+          "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高＋跳空缺口 12-15＋爆量日低 11-25",
           "price": 36600.0,
           "sources": [
             {
@@ -4923,17 +4923,27 @@
               "label": "前日高",
               "kind": "prev_high",
               "price": 36694.53
+            },
+            {
+              "label": "跳空缺口 12-15",
+              "kind": "gap",
+              "price": 36560.97
+            },
+            {
+              "label": "爆量日低 11-25",
+              "kind": "volume_day_low",
+              "price": 36681.9
             }
           ],
           "dist_pts": 812,
           "dist_pct": 2.27,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "GEX佔比12.2%；4來源重合",
+          "strength_note": "GEX佔比12.2%；6來源重合",
           "plan_trigger": true
         },
         {
-          "label": "前日低＋前日收＋日盤低",
+          "label": "前日低＋前日收＋日盤低＋整數關卡",
           "price": 35980.87,
           "sources": [
             {
@@ -4950,13 +4960,18 @@
               "label": "日盤低",
               "kind": "day_low",
               "price": 35966.0
+            },
+            {
+              "label": "整數關卡",
+              "kind": "round_number",
+              "price": 36000
             }
           ],
           "dist_pts": 193,
           "dist_pct": 0.54,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "3來源重合",
+          "strength_note": "4來源重合",
           "plan_trigger": true
         },
         {
@@ -4984,20 +4999,149 @@
       ],
       "far_levels": [
         {
-          "label": "20MA",
+          "label": "前月高",
+          "price": 45156.17,
+          "sources": [
+            {
+              "label": "前月高",
+              "kind": "prev_month_high",
+              "price": 45156.17
+            }
+          ],
+          "dist_pts": 9368,
+          "dist_pct": 26.18,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "60MA",
+          "price": 43710.79,
+          "sources": [
+            {
+              "label": "60MA",
+              "kind": "ma60",
+              "price": 43710.79
+            }
+          ],
+          "dist_pts": 7923,
+          "dist_pct": 22.14,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "布林上軌",
+          "price": 42593.94,
+          "sources": [
+            {
+              "label": "布林上軌",
+              "kind": "bollinger_upper",
+              "price": 42593.94
+            }
+          ],
+          "dist_pts": 6806,
+          "dist_pct": 19.02,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "前週高",
+          "price": 40456.67,
+          "sources": [
+            {
+              "label": "前週高",
+              "kind": "prev_week_high",
+              "price": 40456.67
+            }
+          ],
+          "dist_pts": 4669,
+          "dist_pct": 13.05,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "前波高 11-24",
+          "price": 40180.38,
+          "sources": [
+            {
+              "label": "前波高 11-24",
+              "kind": "swing_high",
+              "price": 40180.38
+            }
+          ],
+          "dist_pts": 4392,
+          "dist_pct": 12.27,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "爆量日高 11-25",
+          "price": 39983.91,
+          "sources": [
+            {
+              "label": "爆量日高 11-25",
+              "kind": "volume_day_high",
+              "price": 39983.91
+            }
+          ],
+          "dist_pts": 4196,
+          "dist_pct": 11.72,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": "近20日最大量日",
+          "plan_trigger": false
+        },
+        {
+          "label": "前波高 12-10",
+          "price": 39600.83,
+          "sources": [
+            {
+              "label": "前波高 12-10",
+              "kind": "swing_high",
+              "price": 39600.83
+            }
+          ],
+          "dist_pts": 3813,
+          "dist_pct": 10.65,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "20MA＋10MA＋20日量加權均價",
           "price": 39024.2,
           "sources": [
             {
               "label": "20MA",
               "kind": "ma20",
               "price": 39024.2
+            },
+            {
+              "label": "10MA",
+              "kind": "ma10",
+              "price": 38957.97
+            },
+            {
+              "label": "20日量加權均價",
+              "kind": "vwap20",
+              "price": 39045.02
             }
           ],
           "dist_pts": 3236,
           "dist_pct": 9.04,
           "side": "resistance",
-          "strength": "弱",
-          "strength_note": null,
+          "strength": "強",
+          "strength_note": "3來源重合",
           "plan_trigger": false
         },
         {
@@ -5040,7 +5184,7 @@
           "type": "main",
           "title": "主情境",
           "direction": "做空",
-          "trigger": "反彈至 前日低＋前日收＋日盤低 35,981 附近不過（站不穩該價位）（夜盤劇本同向支持）",
+          "trigger": "反彈至 前日低＋前日收＋日盤低＋整數關卡 35,981 附近不過（站不穩該價位）（夜盤劇本同向支持）",
           "entry": 35980.87,
           "stop": 36600.0,
           "target": 35770.81,
@@ -5064,7 +5208,7 @@
           "risk_pts": 193,
           "reward_pts": 17,
           "breakeven_win_rate": 92,
-          "plain_text": "白話：開盤站不上錨點 35,788（夜盤收）就順勢做空，不等反彈；開盤站上錨點就不執行。以錨點當參考進場估算：錯了在 前日低＋前日收＋日盤低 35,981 停損（風險 193 點），對了到 Gamma Flip＋夜盤低 35,771（報酬 17 點）。冒 193 點賺 17 點，風報比 0.09，這個位置勝率要約 92% 以上才不虧，不划算。實際進場是開盤價：開盤跌得離錨點越遠，風險越大、報酬越小，開盤後要重算；開盤若已跌破目標，不要追空在地板。主情境等反彈、順勢情境不等反彈，兩者擇一，不要同時加碼。歷史樣本少，順勢進場方向上較好但未證實，先當備案劇本。",
+          "plain_text": "白話：開盤站不上錨點 35,788（夜盤收）就順勢做空，不等反彈；開盤站上錨點就不執行。以錨點當參考進場估算：錯了在 前日低＋前日收＋日盤低＋整數關卡 35,981 停損（風險 193 點），對了到 Gamma Flip＋夜盤低 35,771（報酬 17 點）。冒 193 點賺 17 點，風報比 0.09，這個位置勝率要約 92% 以上才不虧，不划算。實際進場是開盤價：開盤跌得離錨點越遠，風險越大、報酬越小，開盤後要重算；開盤若已跌破目標，不要追空在地板。主情境等反彈、順勢情境不等反彈，兩者擇一，不要同時加碼。歷史樣本少，順勢進場方向上較好但未證實，先當備案劇本。",
           "condition": "open_lte_anchor",
           "entry_is_reference": true
         },
@@ -5087,7 +5231,7 @@
           "type": "invalidation",
           "title": "失效",
           "direction": "觀望",
-          "trigger": "站穩 前日低＋前日收＋日盤低 35,981 上方 → 強空失效，觀望不追空",
+          "trigger": "站穩 前日低＋前日收＋日盤低＋整數關卡 35,981 上方 → 強空失效，觀望不追空",
           "entry": null,
           "stop": null,
           "target": null,
@@ -5112,9 +5256,9 @@
         "night_candle_pts": -246.0,
         "foreign_night": -106.0,
         "range_position_pct": 8.1,
-        "nearest_resistance": "前日低＋前日收＋日盤低",
+        "nearest_resistance": "前日低＋前日收＋日盤低＋整數關卡",
         "nearest_support": "Gamma Flip＋夜盤低",
-        "text": "偏空條件對齊（夜盤收跌 -246點、外資夜盤偏空賣出 -106口）；夜盤收盤在夜盤高低區間的 8% 位置（0%是最低、100%是最高）；上方最近壓力 前日低＋前日收＋日盤低 35,981（+193點）、下方最近支撐 Gamma Flip＋夜盤低 35,771（-17點）；夜盤和計畫方向「強空」同向，互相支持，可以比較放心照主情境等位置。"
+        "text": "偏空條件對齊（夜盤收跌 -246點、外資夜盤偏空賣出 -106口）；夜盤收盤在夜盤高低區間的 8% 位置（0%是最低、100%是最高）；上方最近壓力 前日低＋前日收＋日盤低＋整數關卡 35,981（+193點）、下方最近支撐 Gamma Flip＋夜盤低 35,771（-17點）；夜盤和計畫方向「強空」同向，互相支持，可以比較放心照主情境等位置。"
       },
       "series_evidence": [
         "外資現貨近5日累計-83.1億元",
@@ -5162,7 +5306,9 @@
           "trend_status": null,
           "trend_points_conservative": null,
           "trend_points_optimistic": null,
-          "direction_hit": true
+          "direction_hit": true,
+          "key_levels_status": null,
+          "key_levels_summary": null
         },
         {
           "date": "2026-12-14",
@@ -5178,7 +5324,9 @@
           "trend_status": null,
           "trend_points_conservative": null,
           "trend_points_optimistic": null,
-          "direction_hit": null
+          "direction_hit": null,
+          "key_levels_status": null,
+          "key_levels_summary": null
         },
         {
           "date": "2026-12-15",
@@ -5194,7 +5342,9 @@
           "trend_status": null,
           "trend_points_conservative": null,
           "trend_points_optimistic": null,
-          "direction_hit": null
+          "direction_hit": null,
+          "key_levels_status": null,
+          "key_levels_summary": null
         }
       ],
       "stats_by_bucket": {
@@ -5280,6 +5430,23 @@
         "ev_per_settled_day": null,
         "ev_per_triggered_day": null
       },
+      "key_level_stats": {
+        "n_days": 0,
+        "overall": {
+          "n_levels": 0,
+          "n_touched": 0,
+          "untouched": 0,
+          "reversed": 0,
+          "broken": 0,
+          "pierced": 0,
+          "reversal_rate": null,
+          "break_rate": null,
+          "avg_overshoot_pts": null
+        },
+        "by_source": {},
+        "by_strength": {},
+        "caveat": "關鍵位驗證：以次一交易日收盤判定觸及後反轉或突破（日K看不出盤中先後）；貫穿指盤中越過關鍵位超過0.5%。樣本累積中，觸及次數少時比率不可靠，不宣稱精準度。"
+      },
       "caveat": "前瞻實盤累積中，樣本小；停損與目標同日觸及時先後不可知（無盤中路徑），點數以保守～樂觀上下限呈現，不給單一勝率；未計交易成本與滑價。"
     },
     "level_ladder": {
@@ -5290,7 +5457,7 @@
       "atr14": 1308,
       "levels": [
         {
-          "label": "日盤高＋Max Pain",
+          "label": "日盤高＋Max Pain＋前週低",
           "price": 36786.0,
           "sources": [
             {
@@ -5302,17 +5469,22 @@
               "label": "Max Pain",
               "kind": "max_pain",
               "price": 36700.0
+            },
+            {
+              "label": "前週低",
+              "kind": "prev_week_low",
+              "price": 36743.82
             }
           ],
           "dist_pts": 998,
           "dist_pct": 2.79,
           "side": "resistance",
-          "strength": "中",
-          "strength_note": "2來源重合",
+          "strength": "強",
+          "strength_note": "3來源重合",
           "plan_trigger": false
         },
         {
-          "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高",
+          "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高＋跳空缺口 12-15＋爆量日低 11-25",
           "price": 36600.0,
           "sources": [
             {
@@ -5334,13 +5506,23 @@
               "label": "前日高",
               "kind": "prev_high",
               "price": 36694.53
+            },
+            {
+              "label": "跳空缺口 12-15",
+              "kind": "gap",
+              "price": 36560.97
+            },
+            {
+              "label": "爆量日低 11-25",
+              "kind": "volume_day_low",
+              "price": 36681.9
             }
           ],
           "dist_pts": 812,
           "dist_pct": 2.27,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "GEX佔比12.2%；4來源重合",
+          "strength_note": "GEX佔比12.2%；6來源重合",
           "plan_trigger": true
         },
         {
@@ -5361,7 +5543,7 @@
           "plan_trigger": false
         },
         {
-          "label": "前日低＋前日收＋日盤低",
+          "label": "前日低＋前日收＋日盤低＋整數關卡",
           "price": 35980.87,
           "sources": [
             {
@@ -5378,13 +5560,18 @@
               "label": "日盤低",
               "kind": "day_low",
               "price": 35966.0
+            },
+            {
+              "label": "整數關卡",
+              "kind": "round_number",
+              "price": 36000
             }
           ],
           "dist_pts": 193,
           "dist_pct": 0.54,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "3來源重合",
+          "strength_note": "4來源重合",
           "plan_trigger": true
         },
         {
@@ -5408,24 +5595,197 @@
           "strength": "強",
           "strength_note": "Gamma regime分界；2來源重合",
           "plan_trigger": true
+        },
+        {
+          "label": "前波低 11-23＋布林下軌＋前月低",
+          "price": 35442.41,
+          "sources": [
+            {
+              "label": "前波低 11-23",
+              "kind": "swing_low",
+              "price": 35442.41
+            },
+            {
+              "label": "布林下軌",
+              "kind": "bollinger_lower",
+              "price": 35454.45
+            },
+            {
+              "label": "前月低",
+              "kind": "prev_month_low",
+              "price": 35442.41
+            }
+          ],
+          "dist_pts": -346,
+          "dist_pct": -0.97,
+          "side": "support",
+          "strength": "強",
+          "strength_note": "3來源重合",
+          "plan_trigger": false
+        },
+        {
+          "label": "整數關卡",
+          "price": 35000,
+          "sources": [
+            {
+              "label": "整數關卡",
+              "kind": "round_number",
+              "price": 35000
+            }
+          ],
+          "dist_pts": -788,
+          "dist_pct": -2.2,
+          "side": "support",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
         }
       ],
       "far_levels": [
         {
-          "label": "20MA",
+          "label": "前月高",
+          "price": 45156.17,
+          "sources": [
+            {
+              "label": "前月高",
+              "kind": "prev_month_high",
+              "price": 45156.17
+            }
+          ],
+          "dist_pts": 9368,
+          "dist_pct": 26.18,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "60MA",
+          "price": 43710.79,
+          "sources": [
+            {
+              "label": "60MA",
+              "kind": "ma60",
+              "price": 43710.79
+            }
+          ],
+          "dist_pts": 7923,
+          "dist_pct": 22.14,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "布林上軌",
+          "price": 42593.94,
+          "sources": [
+            {
+              "label": "布林上軌",
+              "kind": "bollinger_upper",
+              "price": 42593.94
+            }
+          ],
+          "dist_pts": 6806,
+          "dist_pct": 19.02,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "前週高",
+          "price": 40456.67,
+          "sources": [
+            {
+              "label": "前週高",
+              "kind": "prev_week_high",
+              "price": 40456.67
+            }
+          ],
+          "dist_pts": 4669,
+          "dist_pct": 13.05,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "前波高 11-24",
+          "price": 40180.38,
+          "sources": [
+            {
+              "label": "前波高 11-24",
+              "kind": "swing_high",
+              "price": 40180.38
+            }
+          ],
+          "dist_pts": 4392,
+          "dist_pct": 12.27,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "爆量日高 11-25",
+          "price": 39983.91,
+          "sources": [
+            {
+              "label": "爆量日高 11-25",
+              "kind": "volume_day_high",
+              "price": 39983.91
+            }
+          ],
+          "dist_pts": 4196,
+          "dist_pct": 11.72,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": "近20日最大量日",
+          "plan_trigger": false
+        },
+        {
+          "label": "前波高 12-10",
+          "price": 39600.83,
+          "sources": [
+            {
+              "label": "前波高 12-10",
+              "kind": "swing_high",
+              "price": 39600.83
+            }
+          ],
+          "dist_pts": 3813,
+          "dist_pct": 10.65,
+          "side": "resistance",
+          "strength": "弱",
+          "strength_note": null,
+          "plan_trigger": false
+        },
+        {
+          "label": "20MA＋10MA＋20日量加權均價",
           "price": 39024.2,
           "sources": [
             {
               "label": "20MA",
               "kind": "ma20",
               "price": 39024.2
+            },
+            {
+              "label": "10MA",
+              "kind": "ma10",
+              "price": 38957.97
+            },
+            {
+              "label": "20日量加權均價",
+              "kind": "vwap20",
+              "price": 39045.02
             }
           ],
           "dist_pts": 3236,
           "dist_pct": 9.04,
           "side": "resistance",
-          "strength": "弱",
-          "strength_note": null,
+          "strength": "強",
+          "strength_note": "3來源重合",
           "plan_trigger": false
         },
         {
