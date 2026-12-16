@@ -34,10 +34,11 @@ class LevelLadder20261211Tests(unittest.TestCase):
         self.assertEqual(ladder["gap_pct"], 1.32)
         got = [(l["label"], l["price"], l["side"]) for l in ladder["levels"]]
         self.assertEqual(got, [
+            ("整數關卡", 38000.0, "resistance"),
             ("前日高", 37758.85, "resistance"),
             ("夜盤高＋日盤高＋Max Pain", 37499.0, "resistance"),
             ("P 樞紐", 37105.69, "support"),
-            ("Put Wall＋前日收", 36900.0, "support"),
+            ("Put Wall＋前日收＋整數關卡", 36900.0, "support"),
             ("Gamma Wall＋前日低＋日盤低", 36600.0, "support"),
             ("夜盤低", 36180.0, "support"),
         ])
@@ -52,7 +53,7 @@ class LevelLadder20261211Tests(unittest.TestCase):
     def test_strength_from_oi_gex_and_merges(self):
         ladder = build_level_ladder(_parsed_full())
         by_label = {l["label"]: l for l in ladder["levels"]}
-        put = by_label["Put Wall＋前日收"]
+        put = by_label["Put Wall＋前日收＋整數關卡"]
         self.assertEqual(put["strength"], "強")          # OI share 9.11%
         self.assertIn("OI佔比9.1%", put["strength_note"])
         gamma = by_label["Gamma Wall＋前日低＋日盤低"]
@@ -89,7 +90,9 @@ class LevelLadderDegradationTests(unittest.TestCase):
         parsed = {"spot": {}, "tx": {"day": {}, "night": {"c": 37000.0}},
                   "options": {}}
         ladder = build_level_ladder(parsed)
-        self.assertEqual(ladder["levels"], [])
+        # Only anchor-derived round numbers survive with no other data.
+        self.assertEqual([l["label"] for l in ladder["levels"]],
+                         ["整數關卡", "整數關卡"])
         self.assertEqual(ladder["far_levels"], [])
         self.assertIsNone(ladder["gap_pts"])
 

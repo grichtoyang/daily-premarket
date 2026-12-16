@@ -93,6 +93,7 @@ def fetch_yahoo_twii_30d(t0_date=None, attempts=3):
                 timestamps = result.get('timestamp', [])
                 indicators = result.get('indicators', {}).get('quote', [{}])[0]
                 closes = indicators.get('close', [])
+                opens = indicators.get('open', []) or []
                 highs = indicators.get('high', [])
                 lows = indicators.get('low', [])
                 volumes = indicators.get('volume', []) or []
@@ -100,7 +101,7 @@ def fetch_yahoo_twii_30d(t0_date=None, attempts=3):
                 for i in range(len(closes)):
                     if closes[i] is not None:
                         ts=timestamps[i] if i < len(timestamps) else None
-                        record={'close': float(closes[i]), 'high': float(highs[i]) if highs[i] is not None else None, 'low': float(lows[i]) if lows[i] is not None else None, 'volume': float(volumes[i]) if i < len(volumes) and volumes[i] is not None else None, 'ts': ts}
+                        record={'close': float(closes[i]), 'open': float(opens[i]) if i < len(opens) and opens[i] is not None else None, 'high': float(highs[i]) if highs[i] is not None else None, 'low': float(lows[i]) if lows[i] is not None else None, 'volume': float(volumes[i]) if i < len(volumes) and volumes[i] is not None else None, 'ts': ts}
                         trade_date=_history_record_date(record)
                         if trade_date:
                             record['date']=trade_date
@@ -141,7 +142,7 @@ def fetch_finmind_twii_history(t0_date=None):
         valid = []
         for d in data:
             try:
-                valid.append({'date': str(d.get('date',''))[:10], 'close': float(d['close']), 'high': float(d['max']) if d.get('max') not in (None,'') else None, 'low': float(d['min']) if d.get('min') not in (None,'') else None, 'volume': float(d['Trading_Volume']) if d.get('Trading_Volume') not in (None,'') else None, 'ts': None})
+                valid.append({'date': str(d.get('date',''))[:10], 'close': float(d['close']), 'open': float(d['open']) if d.get('open') not in (None,'') else None, 'high': float(d['max']) if d.get('max') not in (None,'') else None, 'low': float(d['min']) if d.get('min') not in (None,'') else None, 'volume': float(d['Trading_Volume']) if d.get('Trading_Volume') not in (None,'') else None, 'ts': None})
             except (TypeError, ValueError, KeyError):
                 continue
         valid=_filter_history_to_t0(valid,t0_date)[-90:]
@@ -171,7 +172,7 @@ def fetch_db_history(t0_date=None):
                     rows = conn.execute("SELECT date,spot_close FROM v9_pro_history ORDER BY date DESC LIMIT 90").fetchall()
                 conn.close()
                 if len(rows) >=14:
-                    valid = [{'date': r[0], 'close': float(r[1]), 'high': None, 'low': None, 'ts': None} for r in reversed(rows)]
+                    valid = [{'date': r[0], 'close': float(r[1]), 'open': None, 'high': None, 'low': None, 'volume': None, 'ts': None} for r in reversed(rows)]
                     if t0_date and not _history_matches_t0(valid, t0_date):
                         print(f"[V9-17F] DB history stale: latest={valid[-1].get('date') if valid else None}, required T0={t0_iso}")
                         continue
@@ -264,8 +265,8 @@ def fetch_technical_indicators_with_fallback(t0_date=None, yahoo_attempts=3):
             if data: source="db"
     if not data:
         print("[V9-17F] All 3 layers failed, RSI/MACD weight 0% -> 15 factors")
-        return {'rsi':None,'macd':None,'macd_signal':None,'macd_hist':None,'k':None,'d':None,'source':'none','closes':[],'dates':[],'latest_date':None,'valid':False,'volumes':[],'volume_ratio':None}
-    closes=[d['close'] for d in data]; highs=[d.get('high') for d in data]; lows=[d.get('low') for d in data]
+        return {'rsi':None,'macd':None,'macd_signal':None,'macd_hist':None,'k':None,'d':None,'source':'none','closes':[],'opens':[],'dates':[],'latest_date':None,'valid':False,'volumes':[],'volume_ratio':None}
+    closes=[d['close'] for d in data]; opens=[d.get('open') for d in data]; highs=[d.get('high') for d in data]; lows=[d.get('low') for d in data]
     volumes=[d.get('volume') for d in data]
     # Volume ratio: T0 session volume vs the mean of the prior 20 sessions.
     volume_ratio=_calc_volume_ratio(volumes)
@@ -275,7 +276,7 @@ def fetch_technical_indicators_with_fallback(t0_date=None, yahoo_attempts=3):
     print(f"[V9-17F] Tech RSI={rsi} MACD={macd}/{macd_signal} hist={macd_hist} K={k} D={d} source={source}")
     dates=[_history_record_date(item) for item in data]
     latest_date=dates[-1] if dates else None
-    return {'rsi':rsi,'macd':macd,'macd_signal':macd_signal,'macd_hist':macd_hist,'k':k,'d':d,'source':source,'closes':closes,'highs':highs,'lows':lows,'dates':dates,'latest_date':latest_date,'valid':any(v is not None for v in (rsi,macd,macd_hist,k,d)),'validity':{'rsi':rsi is not None,'macd':macd is not None and macd_signal is not None and macd_hist is not None,'kd':k is not None and d is not None},'raw':data,'volumes':volumes,'volume_ratio':volume_ratio}
+    return {'rsi':rsi,'macd':macd,'macd_signal':macd_signal,'macd_hist':macd_hist,'k':k,'d':d,'source':source,'closes':closes,'opens':opens,'highs':highs,'lows':lows,'dates':dates,'latest_date':latest_date,'valid':any(v is not None for v in (rsi,macd,macd_hist,k,d)),'validity':{'rsi':rsi is not None,'macd':macd is not None and macd_signal is not None and macd_hist is not None,'kd':k is not None and d is not None},'raw':data,'volumes':volumes,'volume_ratio':volume_ratio}
 
 # ===== SQLite真DB + 歷史相似度 + 無DB回退 =====
 def _ensure_history_table(conn, table_name):
@@ -2384,6 +2385,186 @@ def _wall_strength(options, dist_keys, strike):
 _PLAN_TRIGGER_KINDS={'put_wall','call_wall','gamma_wall','flip',
                      'night_high','night_low','prev_high','prev_low','prev_close'}
 
+def _technical_ladder_candidates(tech, anchor):
+    """Technical / volume-price ladder candidates (user 2026-12-16).
+
+    The ladder was mostly chip-based （選擇權牆/Max Pain/GEX); these add
+    technical families so key-level measurement can compare source
+    accuracy. All computed from builder technical history already at
+    hand (TWII daily OHLCV, up to ~90 sessions); no new sources, and
+    insufficient history means the level is honestly absent.
+
+    Basis: spot (TWII) prices, unadjusted — the same basis the existing
+    pivot/MA/prev-day spot levels already use against the futures
+    night-close anchor, so measurement stays comparable across sources.
+
+    Every candidate is evidence-only (kind not in _PLAN_TRIGGER_KINDS)
+    and starts at strength 弱 (1 point); only the shared 0.5% merge
+    with other sources upgrades it. Scenario entry/stop/target
+    selection is unchanged until measurement proves accuracy.
+    Returns candidate tuples (label, kind, price, prio, points, basis).
+    """
+    tech=tech or {}
+    def series(key):
+        return tech.get(key) or []
+    closes,opens,highs,lows,volumes,dates=(series(k) for k in
+        ('closes','opens','highs','lows','volumes','dates'))
+    n=max(len(closes),len(highs),len(lows))
+    def at(arr,i):
+        v=arr[i] if i<len(arr) else None
+        return float(v) if isinstance(v,(int,float)) and math.isfinite(v) and v>0 else None
+    rows=[]
+    for i in range(n):
+        c=at(closes,i)
+        if c is None:
+            continue
+        d=dates[i] if i<len(dates) and isinstance(dates[i],str) else None
+        rows.append({'date':d,'open':at(opens,i),'high':at(highs,i),
+                     'low':at(lows,i),'close':c,
+                     'volume':at(volumes,i)})
+    out=[]
+    def add(label,kind,price,basis=None):
+        if price is not None and math.isfinite(price) and price>0:
+            out.append((label,kind,round(price,2),7,1,basis))
+    def md(row):
+        d=row.get('date') or ''
+        return f" {d[5:]}" if len(d)>=10 else ""
+    hl=[r for r in rows if r['high'] is not None and r['low'] is not None]
+    recent=hl[-60:]
+    # 1. Swing highs/lows: fractal 2-left/2-right over last 60 sessions,
+    #    nearest two on each side of the anchor.
+    swing_hi,swing_lo=[],[]
+    for i in range(2,len(recent)-2):
+        h,l=recent[i]['high'],recent[i]['low']
+        if all(h>recent[j]['high'] for j in (i-2,i-1,i+1,i+2)):
+            swing_hi.append(recent[i])
+        if all(l<recent[j]['low'] for j in (i-2,i-1,i+1,i+2)):
+            swing_lo.append(recent[i])
+    for r in sorted((r for r in swing_hi if r['high']>anchor),
+                    key=lambda r:r['high'])[:2]:
+        add(f"前波高{md(r)}",'swing_high',r['high'])
+    for r in sorted((r for r in swing_lo if r['low']<anchor),
+                    key=lambda r:-r['low'])[:2]:
+        add(f"前波低{md(r)}",'swing_low',r['low'])
+    # 2. Fibonacci retracement of the last-60-session major range:
+    #    highest high vs lowest low, direction by which came first.
+    #    Only levels inside the ±3% main band (1-decimal rule) enter.
+    if len(recent)>=10:
+        hi_row=max(recent,key=lambda r:r['high'])
+        lo_row=min(recent,key=lambda r:r['low'])
+        hi,lo=hi_row['high'],lo_row['low']
+        if hi>lo:
+            down=recent.index(hi_row)<recent.index(lo_row)
+            for ratio in (0.382,0.5,0.618):
+                price=(lo+ratio*(hi-lo)) if down else (hi-ratio*(hi-lo))
+                if abs(round((price-anchor)/anchor*100,1))<=3.0:
+                    add(f"Fib {ratio*100:.1f}%",'fib',price,
+                        "近60日高低點回檔" if down else "近60日低高點回檔")
+    # 3. Bollinger Bands (20,2), population stdev of last 20 closes.
+    if len(rows)>=20:
+        c20=[r['close'] for r in rows[-20:]]
+        mean=sum(c20)/20
+        sd=math.sqrt(sum((c-mean)**2 for c in c20)/20)
+        add("布林上軌",'bollinger_upper',mean+2*sd)
+        add("布林下軌",'bollinger_lower',mean-2*sd)
+    # 4. 10MA / 60MA (60MA honestly absent under 60 closes).
+    if len(rows)>=10:
+        add("10MA",'ma10',sum(r['close'] for r in rows[-10:])/10)
+    if len(rows)>=60:
+        add("60MA",'ma60',sum(r['close'] for r in rows[-60:])/60)
+    # 5. Prior week / prior month high-low (needs dated rows).
+    dated=[r for r in hl if r['date'] and len(r['date'])>=10]
+    if dated:
+        try:
+            last=datetime.strptime(dated[-1]['date'][:10],'%Y-%m-%d').date()
+        except ValueError:
+            last=None
+        if last is not None:
+            def period_rows(pred):
+                sel=[]
+                for r in dated:
+                    try:
+                        d=datetime.strptime(r['date'][:10],'%Y-%m-%d').date()
+                    except ValueError:
+                        continue
+                    if pred(d):
+                        sel.append(r)
+                return sel
+            last_iso=last.isocalendar()[:2]
+            prev_week=period_rows(
+                lambda d:d.isocalendar()[:2]<last_iso and
+                (last-d).days<=14)
+            # Keep only the most recent prior ISO week present.
+            if prev_week:
+                wk=max(datetime.strptime(r['date'][:10],'%Y-%m-%d').date()
+                       .isocalendar()[:2] for r in prev_week)
+                prev_week=[r for r in prev_week
+                           if datetime.strptime(r['date'][:10],'%Y-%m-%d')
+                           .date().isocalendar()[:2]==wk]
+                add("前週高",'prev_week_high',max(r['high'] for r in prev_week))
+                add("前週低",'prev_week_low',min(r['low'] for r in prev_week))
+            prev_month=period_rows(
+                lambda d:(d.year,d.month)<(last.year,last.month))
+            if prev_month:
+                ym=max((int(r['date'][:4]),int(r['date'][5:7]))
+                       for r in prev_month)
+                prev_month=[r for r in prev_month
+                            if (int(r['date'][:4]),int(r['date'][5:7]))==ym]
+                add("前月高",'prev_month_high',
+                    max(r['high'] for r in prev_month))
+                add("前月低",'prev_month_low',
+                    min(r['low'] for r in prev_month))
+    # 6. Unfilled gaps: open beyond prior day's range, zone not yet
+    #    traded back through. Level = zone edge nearest the anchor;
+    #    nearest unfilled gap on each side. Needs opens (DB fallback
+    #    has none -> honestly absent).
+    gaps=[]
+    for i in range(1,len(rows)):
+        prev,cur=rows[i-1],rows[i]
+        if cur['open'] is None or prev['high'] is None or prev['low'] is None:
+            continue
+        if cur['open']>prev['high']:
+            zone=(prev['high'],cur['open'])
+            filled=any(r['low'] is not None and r['low']<=zone[0]
+                       for r in rows[i:])
+        elif cur['open']<prev['low']:
+            zone=(cur['open'],prev['low'])
+            filled=any(r['high'] is not None and r['high']>=zone[1]
+                       for r in rows[i:])
+        else:
+            continue
+        if not filled:
+            edge=min(zone,key=lambda p:abs(p-anchor))
+            gaps.append((edge,cur))
+    for side_rows in ([g for g in gaps if g[0]>anchor],
+                      [g for g in gaps if g[0]<anchor]):
+        if side_rows:
+            edge,row=min(side_rows,key=lambda g:abs(g[0]-anchor))
+            add(f"跳空缺口{md(row)}",'gap',edge,"未回補缺口近錨點邊")
+    # 7. Volume-price from daily OHLCV only (no intraday profile/POC
+    #    is fabricated): max-volume day high/low of last 20 sessions
+    #    and 20-session volume-weighted average typical price.
+    vol_rows=[r for r in rows[-20:]
+              if r['volume'] is not None and r['high'] is not None
+              and r['low'] is not None]
+    if len(vol_rows)>=10:
+        peak=max(vol_rows,key=lambda r:r['volume'])
+        add(f"爆量日高{md(peak)}",'volume_day_high',peak['high'],
+            "近20日最大量日")
+        add(f"爆量日低{md(peak)}",'volume_day_low',peak['low'],
+            "近20日最大量日")
+        total_vol=sum(r['volume'] for r in vol_rows)
+        if total_vol>0:
+            vwap=sum((r['high']+r['low']+r['close'])/3*r['volume']
+                     for r in vol_rows)/total_vol
+            add("20日量加權均價",'vwap20',vwap,"日K典型價量加權")
+    # 8. Round-number psychological levels: nearest 千點 each side.
+    add("整數關卡",'round_number',math.floor(anchor/1000)*1000
+        if anchor%1000 else anchor-1000)
+    add("整數關卡",'round_number',math.ceil(anchor/1000)*1000
+        if anchor%1000 else anchor+1000)
+    return out
+
 def build_level_ladder(parsed, tech=None):
     """Single key-level ladder (audit integration Phase 1, design 6.1).
 
@@ -2450,6 +2631,9 @@ def build_level_ladder(parsed, tech=None):
         ("5MA",'ma5',ma5,6,1,None),
         ("20MA",'ma20',ma20,6,1,None),
     ]
+    # Technical / volume-price evidence levels (2026-12-16): merged by
+    # the same 0.5% rule, evidence-only, never scenario triggers.
+    candidates+=_technical_ladder_candidates(tech,anchor)
     merge=anchor*0.005
     entries=[]
     for cand in sorted((c for c in candidates if c and c[2] is not None),
@@ -3492,6 +3676,15 @@ _KEY_LEVEL_SOURCE_GROUPS = {
     'prev_high': '前日高/低/收', 'prev_low': '前日高/低/收',
     'prev_close': '前日高/低/收', 'max_pain': 'Max Pain',
     'pivot': 'P樞紐', 'ma5': '均線', 'ma20': '均線',
+    # Technical / volume-price families (2026-12-16).
+    'swing_high': '前波高/低', 'swing_low': '前波高/低',
+    'fib': 'Fibonacci', 'bollinger_upper': '布林通道',
+    'bollinger_lower': '布林通道', 'ma10': '均線', 'ma60': '均線',
+    'prev_week_high': '前週高/低', 'prev_week_low': '前週高/低',
+    'prev_month_high': '前月高/低', 'prev_month_low': '前月高/低',
+    'gap': '跳空缺口', 'volume_day_high': '量價（爆量日）',
+    'volume_day_low': '量價（爆量日）', 'vwap20': '量價（VWAP）',
+    'round_number': '整數關卡',
 }
 
 def _key_level_stats(entries):

@@ -65,7 +65,7 @@ class TradePlanLadderTests(unittest.TestCase):
         self.assertEqual(got, [
             ("前日高", 37758.85, 458),
             ("夜盤高＋日盤高", 37499.0, 198),
-            ("Put Wall＋前日收", 36900.0, -401),
+            ("Put Wall＋前日收＋整數關卡", 36900.0, -401),
             ("Gamma Wall＋前日低＋日盤低", 36600.0, -701),
             ("夜盤低", 36180.0, -1121),
         ])
