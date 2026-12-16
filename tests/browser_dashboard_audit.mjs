@@ -47,7 +47,22 @@ try {
         return orig.call(this, text, x, y, ...rest);
       };
     });
-    await page.goto("file://" + path.resolve(htmlPath), { waitUntil: "domcontentloaded" });
+    // The dashboard is a self-contained file:// page except the Google
+    // Fonts @import in the template <style>. domcontentloaded waits on
+    // that stylesheet, so a slow CI egress path to fonts.googleapis.com
+    // timed out page.goto at 30s in V9 #849 even though the page itself
+    // was fine (#848 passed with the same template head). The audit does
+    // not need webfonts: fulfill external requests with an empty 200 so
+    // layout/text checks stay deterministic and offline.
+    await page.route(/^https?:\/\//, route =>
+      route.fulfill({ status: 200, contentType: "text/css", body: "" }));
+    try {
+      await page.goto("file://" + path.resolve(htmlPath), { waitUntil: "domcontentloaded" });
+    } catch (error) {
+      // One retry: a genuine render hang fails both attempts and the
+      // waitForSelector/waitForFunction below; a transient stall does not.
+      await page.goto("file://" + path.resolve(htmlPath), { waitUntil: "domcontentloaded" });
+    }
     await page.waitForSelector("#root", { state: "attached" });
     await page.waitForFunction(() => document.querySelector("#main-content")?.innerText?.trim().length > 0, null, { timeout: 30000 });
 
