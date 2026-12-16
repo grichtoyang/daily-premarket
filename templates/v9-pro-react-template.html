@@ -222,6 +222,7 @@ function v9TradePlanCard({data:e}){
       s.rr!=null?p("span",{className:"mono text-[11px]",style:{color:s.rr_flag?"#ff9f43":"#8ea7c3"},children:"風報比 "+B(s.rr,2)+(s.rr_flag?"（"+s.rr_flag+"）":"")}):null
     ]}),
     p("div",{className:"text-[12px] leading-[1.6] mt-1",style:{color:"#a9bdd4"},children:s.trigger}),
+    s.plain_text?p("div",{className:"text-[12px] leading-[1.6] mt-1",style:{color:s.rr_flag?"#ffb26b":"#d6e2f0"},children:s.plain_text}):null,
     (s.entry!=null||s.stop!=null||s.target!=null)?p("div",{className:"mono text-[11px] mt-1",style:{color:"#8ea7c3"},children:"進場 "+fmt(s.entry)+" · 停損 "+fmt(s.stop)+" · 目標 "+fmt(s.target)}):null
   ]},s.type+s.title);
   return O("div",{className:"rounded-[12px] border p-4",style:{background:"linear-gradient(135deg,rgba(107,182,255,0.10),rgba(12,21,36,0.9))",borderColor:"#2a4a73"},children:[
@@ -229,19 +230,20 @@ function v9TradePlanCard({data:e}){
       p("span",{className:"text-[11px] tracking-wide",style:{color:"#8ea7c3"},children:"操作計畫"}),
       p("span",{className:"text-[26px] font-bold leading-none",style:{color:dirColor},children:tp.direction_label}),
       p("span",{className:"mono text-[12px]",style:{color:"#8ea7c3"},children:"Bias "+tp.bias+"分"}),
-      tp.anchor!=null?p("span",{className:"mono text-[12px] ml-auto",style:{color:"#d6e2f0"},children:(tp.anchor_label||"錨點")+" "+g(tp.anchor)}):null,
-      tp.gap_pts!=null?p("span",{className:"mono text-[12px]",style:{color:"#8ea7c3"},children:"跳空 "+(tp.gap_pts>0?"+":"")+g(tp.gap_pts)+"點（"+(tp.gap_pct>0?"+":"")+B(tp.gap_pct,2)+"%）"}):null
+      tp.anchor!=null?p("span",{className:"mono text-[12px] ml-auto",style:{color:"#d6e2f0"},children:(tp.anchor_label||"錨點")+" "+g(tp.anchor)+(tp.anchor_label&&tp.anchor_label.includes("夜盤收")?"（夜盤收盤價，計畫的參考價）":"")}):null,
+      tp.gap_pts!=null?p("span",{className:"mono text-[12px]",style:{color:"#8ea7c3"},children:"跳空 "+(tp.gap_pts>0?"+":"")+g(tp.gap_pts)+"點（"+(tp.gap_pct>0?"+":"")+B(tp.gap_pct,2)+"%；夜盤收盤比前日收盤"+(tp.gap_pts>0?"高":tp.gap_pts<0?"低":"持平")+"）"}):null
     ]}),
+    tp.direction_plain?p("div",{className:"text-[13px] leading-[1.6] mt-2",style:{color:"#d6e2f0"},children:tp.direction_plain}):null,
     p("div",{className:"text-[12px] leading-[1.6] mt-2",style:{color:"#a9bdd4"},children:tp.confidence_text}),
     tp.basis_text?p("div",{className:"text-[11px] leading-[1.6]",style:{color:"#8ea7c3"},children:tp.basis_text}):null,
     tp.night_scenario?.text?p("div",{className:"rounded-[9px] border px-3 py-2 mt-2 text-[12px] leading-[1.6]",style:{borderColor:tp.night_scenario.relation==="conflict"||tp.night_scenario.relation==="diverge"?"#ffd93d66":"#2a4a73",background:tp.night_scenario.relation==="conflict"||tp.night_scenario.relation==="diverge"?"rgba(255,217,61,0.10)":"rgba(107,182,255,0.08)",color:"#d6e2f0"},children:[p("span",{className:"mono font-bold text-[10px] mr-2 px-1.5 py-0.5 rounded bg-[#ffd93d22] text-[#ffd93d]",children:"夜盤劇本考量"}),p("span",{children:tp.night_scenario.text})]}):null,
     levels.length?O("div",{className:"grid md:grid-cols-2 gap-x-6 mt-3",children:[
-      O("div",{children:[p("div",{className:"text-[11px] font-bold",style:{color:"#ff6b6b"},children:"上方壓力"}),...res.map(l=>row(l,"#ff9f9f"))]}),
-      O("div",{children:[p("div",{className:"text-[11px] font-bold",style:{color:"#3dd68c"},children:"下方支撐"}),...sup.map(l=>row(l,"#7fe3b1"))]})
+      O("div",{children:[p("div",{className:"text-[11px] font-bold",style:{color:"#ff6b6b"},children:"上方壓力（賣壓區：漲到這裡容易被賣下來）"}),...res.map(l=>row(l,"#ff9f9f"))]}),
+      O("div",{children:[p("div",{className:"text-[11px] font-bold",style:{color:"#3dd68c"},children:"下方支撐（買盤區：跌到這裡容易有人接）"}),...sup.map(l=>row(l,"#7fe3b1"))]})
     ]}):null,
     O("div",{className:"grid md:grid-cols-3 gap-3 mt-3",children:(tp.scenarios||[]).map(scen)}),
-    (tp.far_levels||[]).length?p("div",{className:"text-[11px] leading-[1.6] mt-2",style:{color:"#5a718a"},children:"遠端結構位："+tp.far_levels.map(l=>l.label+" "+g(l.price)+"（"+(l.dist_pct>0?"+":"")+B(l.dist_pct,1)+"%）").join("、")}):null,
-    (tp.series_evidence||[]).length?p("div",{className:"text-[11px] leading-[1.6] mt-2",style:{color:"#8ea7c3"},children:"連續序列證據："+tp.series_evidence.join("；")}):null,
+    (tp.far_levels||[]).length?p("div",{className:"text-[11px] leading-[1.6] mt-2",style:{color:"#5a718a"},children:"遠端結構位（離參考價較遠、今天大概用不到的價位）："+tp.far_levels.map(l=>l.label+" "+g(l.price)+"（"+(l.dist_pct>0?"+":"")+B(l.dist_pct,1)+"%）").join("、")}):null,
+    (tp.series_evidence||[]).length?p("div",{className:"text-[11px] leading-[1.6] mt-2",style:{color:"#8ea7c3"},children:"法人連續動向（證據）："+tp.series_evidence.join("；")}):null,
     tp.settlement?.text?p("div",{className:"text-[11px] leading-[1.6] mt-1",style:{color:"#ffd93d"},children:tp.settlement.text}):null,
     (tp.risks||[]).length?p("div",{className:"text-[11px] leading-[1.6] mt-3",style:{color:"#ff9f43"},children:"風險："+tp.risks.join("；")}):null
   ]});

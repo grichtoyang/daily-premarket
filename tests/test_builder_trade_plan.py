@@ -168,3 +168,59 @@ class TradePlanRiskTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TradePlanPlainLanguageTests(unittest.TestCase):
+    """白話 plan card (user 2026-12-16): plain arithmetic + breakeven."""
+
+    def test_rr_above_one_plain_arithmetic(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(36))
+        main = {s["type"]: s for s in plan["scenarios"]}["main"]
+        # entry 37,499 stop 37,758.85 target 36,900
+        self.assertEqual(main["risk_pts"], 260)
+        self.assertEqual(main["reward_pts"], 599)
+        # breakeven = risk/(risk+reward) = 259.85/858.85 ~= 30%
+        self.assertEqual(main["breakeven_win_rate"], 30)
+        self.assertIn("冒 260 點賺 599 點", main["plain_text"])
+        self.assertIn("勝率要約 30% 以上才不虧", main["plain_text"])
+        self.assertNotIn("不划算", main["plain_text"])
+
+    def test_rr_below_one_plain_arithmetic_and_breakeven(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(36))
+        bd = {s["type"]: s for s in plan["scenarios"]}["breakdown"]
+        # entry 36,900 stop 37,301 (anchor) target 36,600
+        self.assertEqual(bd["risk_pts"], 401)
+        self.assertEqual(bd["reward_pts"], 300)
+        self.assertEqual(bd["breakeven_win_rate"], 57)  # 401/701
+        self.assertIn("冒 401 點賺 300 點", bd["plain_text"])
+        self.assertIn("不划算，等更好的位置", bd["plain_text"])
+
+    def test_long_plain_mirrored(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(60))
+        main = {s["type"]: s for s in plan["scenarios"]}["main"]
+        self.assertIn("做多", main["plain_text"])
+        self.assertEqual(main["risk_pts"], 300)
+        self.assertEqual(main["reward_pts"], 599)
+        self.assertEqual(main["breakeven_win_rate"], 33)  # 300/899
+
+    def test_wait_and_invalidation_plain(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(45))
+        wait = plan["scenarios"][0]
+        self.assertIn("先不進場", wait["plain_text"])
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(36))
+        inv = {s["type"]: s for s in plan["scenarios"]}["invalidation"]
+        self.assertIn("方向判斷錯了", inv["plain_text"])
+
+    def test_direction_plain_and_confidence_plain(self):
+        for bias, needle in [(29, "偏空而且力道強"), (36, "稍微偏空"),
+                             (45, "看不出方向"), (60, "偏多")]:
+            plan = build_trade_plan(_parsed_20261211(), _Analyzer(bias))
+            self.assertIn(needle, plan["direction_plain"], bias)
+            self.assertIn("歷史上 Bias", plan["confidence_text"], bias)
+            self.assertIn("歷史樣本有限", plan["confidence_text"], bias)
+
+    def test_no_duplicate_night_label_in_texts(self):
+        plan = build_trade_plan(_parsed_20261211(), _Analyzer(36))
+        self.assertNotIn("夜盤劇本考量", plan["night_scenario"]["text"])
+        for s in plan["scenarios"]:
+            self.assertEqual(s["plain_text"].count("白話："), 1)

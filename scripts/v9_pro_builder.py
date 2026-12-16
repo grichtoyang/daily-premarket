@@ -2315,11 +2315,19 @@ def _tp_fmt(value):
 # Bias bucket -> (direction, label, calibration confidence). Calibration from
 # 2026-12-12 offline study (n=45): next-session mean return per bucket.
 _TRADE_PLAN_BUCKETS=(
-    (30,"strong_short","強空","Bias <30 區間歷史隔天平均 -2.20%（n=10），校準訊號最強；歷史樣本有限"),
-    (40,"weak_short","弱空","Bias 30–40 區間歷史隔天平均 -0.24%（n=14），訊號弱，不追空；歷史樣本有限"),
-    (50,"neutral","中性等待","Bias 40–50 區間歷史隔天平均 -0.04%（n=7），接近無訊號；歷史樣本有限"),
-    (None,"long","偏多","Bias >=50 區間歷史隔天平均 +0.60%、勝率 79%（n=14）；歷史樣本有限"),
+    (30,"strong_short","強空","歷史上 Bias 低於30的日子共10天（n=10），隔天平均 -2.20%（平均跌2.20%），是四組裡方向最明確的；但只有10天，歷史樣本有限"),
+    (40,"weak_short","弱空","歷史上 Bias 30–40 的日子共14天（n=14），隔天平均 -0.24%（只小跌），方向訊號弱，所以不追空、等好位置；歷史樣本有限"),
+    (50,"neutral","中性等待","歷史上 Bias 40–50 的日子共7天（n=7），隔天平均 -0.04%（幾乎沒方向），接近無訊號，先等待；歷史樣本有限"),
+    (None,"long","偏多","歷史上 Bias 50以上的日子共14天（n=14），隔天平均 +0.60%（平均漲0.60%）、上漲機率79%（勝率 79%）；歷史樣本有限"),
 )
+
+# Plain-language meaning of each direction bucket, shown on the plan card.
+_TRADE_PLAN_DIRECTION_PLAIN={
+    "strong_short":"偏空而且力道強：優先找做空機會，但不追價，等反彈到壓力站不穩、或跌破支撐確認再動手。",
+    "weak_short":"稍微偏空：方向有但不強，不追空，等反彈到壓力或跌破支撐確認，位置不好就等。",
+    "neutral":"看不出方向：今天先不進場，等價格突破壓力或跌破支撐、方向確認了再評估。",
+    "long":"偏多：優先找做多機會，等回檔到支撐有撐、或突破壓力站穩再動手，不追高。",
+}
 
 def _ladder_oi_share(options, dist_key, strike):
     """OI share (%) of a strike from callOiDist/putOiDist rows, or None."""
@@ -2527,17 +2535,20 @@ def _night_scenario_consideration(parsed, night, day, anchor, R, S, direction, l
     if relation=='unavailable':
         # No 「夜盤劇本考量：」 prefix here: the template renders that label
         # as a badge; duplicating it in text showed the label twice.
-        text='夜盤價格或外資夜盤流量 unavailable，無法分類；計畫不因此調整，不推估。'
+        text='夜盤價格或外資夜盤買賣資料 unavailable，看不出夜盤方向；計畫不因此調整，不推估。'
         effect='無調整（資料不足）'
     else:
-        candle_text=f"夜盤開收 {candle:+,.0f}點" if candle is not None else "夜盤開收 unavailable"
-        flow_text=f"外資夜盤淨交易 {flow:+,.0f}口" if flow is not None else "外資夜盤流量 unavailable"
-        range_text=(f"錨點位於夜盤區間 {range_pct:.0f}% 位置" if range_pct is not None
+        candle_text=(f"夜盤{'收漲' if candle>0 else '收跌' if candle<0 else '收平'}"
+                     f" {candle:+,.0f}點" if candle is not None else "夜盤開收 unavailable")
+        flow_text=(f"外資夜盤{'偏多買進' if flow>0 else '偏空賣出' if flow<0 else '買賣平衡'}"
+                   f" {flow:+,.0f}口" if flow is not None else "外資夜盤流量 unavailable")
+        range_text=(f"夜盤收盤在夜盤高低區間的 {range_pct:.0f}% 位置"
+                    "（0%是最低、100%是最高）" if range_pct is not None
                     else "夜盤區間位置 unavailable")
-        rel_text={'agree':f"與計畫方向「{label}」一致，支持主情境",
-                  'conflict':f"與計畫方向「{label}」背離，信心降級、主情境須確認",
-                  'diverge':'價格與流量背離，方向證據未確認，等待同向',
-                  'neutral':f"與計畫方向「{label}」未形成明確同向或背離"}[relation]
+        rel_text={'agree':f"夜盤和計畫方向「{label}」同向，互相支持，可以比較放心照主情境等位置",
+                  'conflict':f"夜盤和計畫方向「{label}」反向（背離），信心降級：主情境要等價格確認才執行，否則先等待",
+                  'diverge':'夜盤價格和外資買賣方向相反，證據互相矛盾，先等兩邊同向再說',
+                  'neutral':f"夜盤和計畫方向「{label}」沒有明顯同向或反向，不加分也不扣分"}[relation]
         text=(f"{classification}（{candle_text}、{flow_text}）；"
               f"{range_text}；{lvl_text(R,'上方最近壓力')}、{lvl_text(S,'下方最近支撐')}；{rel_text}。")
         effect={'agree':'信心強化','conflict':'信心降級＋等待確認',
@@ -2871,9 +2882,10 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
             parts.append(f"最大負貢獻 {top_neg['name']} {top_neg['contribution']:+.2f}")
         if top_pos['contribution']>0:
             parts.append(f"最大正貢獻 {top_pos['name']} {top_pos['contribution']:+.2f}")
-        basis_text="；".join(parts)
+        basis_text=("分數怎麼來的："+"；".join(parts)+"（負貢獻是把分數往下拉、偏空的力量；正貢獻是往上推、偏多的力量）") if parts else ""
     plan={'direction':direction,'direction_label':label,'bias':bias,
           'confidence_text':("歷史校準信心："+confidence) if confidence else confidence,'basis_text':basis_text,
+          'direction_plain':_TRADE_PLAN_DIRECTION_PLAIN.get(direction),
           'anchor':anchor,'anchor_label':anchor_label if anchor is not None else None,
           'gap_pts':ladder.get('gap_pts'),'gap_pct':ladder.get('gap_pct'),
           'atr14':ladder.get('atr14'),
@@ -2882,7 +2894,9 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
     if anchor is None:
         plan['scenarios'].append({'type':'wait','title':'等待','direction':'等待',
             'trigger':'錨點價位缺值（夜盤／日盤／現貨收盤皆 unavailable），不設定操作計畫',
-            'entry':None,'stop':None,'target':None,'rr':None,'rr_flag':None})
+            'entry':None,'stop':None,'target':None,'rr':None,'rr_flag':None,
+            'risk_pts':None,'reward_pts':None,'breakeven_win_rate':None,
+            'plain_text':'白話：連參考價都沒有，今天不設定計畫，先不進場。'})
         return plan
     # Plan levels are the ladder's structural (plan_trigger) entries;
     # reference entries (pivot/Max Pain/MA/day) stay in level_ladder as
@@ -2894,15 +2908,34 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
     R=res[-1] if res else None; R2=res[-2] if len(res)>1 else None
     S=sup[0] if sup else None; S2=sup[1] if len(sup)>1 else None
     def scenario(stype,title,dir_text,trigger,entry,stop,target):
-        rr=None; flag=None
+        rr=None; flag=None; risk_pts=reward_pts=breakeven=None
         if entry is not None and stop is not None and target is not None:
             risk=abs(stop-entry); reward=abs(target-entry)
+            risk_pts=round(risk); reward_pts=round(reward)
             if risk>0:
                 rr=round(reward/risk,2)
+                # Breakeven win rate: p*reward=(1-p)*risk -> p=risk/(risk+reward)
+                breakeven=round(risk/(risk+reward)*100) if reward>0 else 100
                 if rr<1:
                     flag="風報比 <1，不划算"
+        if rr is not None:
+            plain=(f"白話：在 {_tp_fmt(entry)} {dir_text}，錯了在 {_tp_fmt(stop)} 停損"
+                   f"（風險 {risk_pts:,} 點），對了到 {_tp_fmt(target)}"
+                   f"（報酬 {reward_pts:,} 點）。冒 {risk_pts:,} 點賺 {reward_pts:,} 點，"
+                   f"風報比 {rr:.2f}，這個位置勝率要約 {breakeven}% 以上才不虧"
+                   +("，不划算，等更好的位置。" if rr<1 else "。"))
+        elif entry is not None:
+            missing="、".join(name for name,val in
+                              (("停損",stop),("目標",target)) if val is None)
+            plain=f"白話：缺{missing}價位，算不出風險和報酬，不硬做。"
+        elif stype=='invalidation':
+            plain="白話：價格走到這裡，代表原來的方向判斷錯了，先觀望、不要硬凹。"
+        else:
+            plain="白話：先不進場，等價格到上面說的位置、方向確認了再評估。"
         return {'type':stype,'title':title,'direction':dir_text,'trigger':trigger,
-                'entry':entry,'stop':stop,'target':target,'rr':rr,'rr_flag':flag}
+                'entry':entry,'stop':stop,'target':target,'rr':rr,'rr_flag':flag,
+                'risk_pts':risk_pts,'reward_pts':reward_pts,
+                'breakeven_win_rate':breakeven,'plain_text':plain}
     def px(level):
         return level['price'] if level else None
     if direction in ("strong_short","weak_short"):
@@ -2980,33 +3013,35 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
         parsed, night, day, anchor, R, S, direction, label)
     ns=plan['night_scenario']
     if ns['relation']=='agree':
-        plan['confidence_text']=(plan['confidence_text'] or '')+'；夜盤劇本同向支持，判讀權重提高'
+        plan['confidence_text']=(plan['confidence_text'] or '')+'；夜盤劇本同向支持（夜盤和計畫同一個方向），可以比較放心'
         if plan['scenarios']:
             plan['scenarios'][0]['trigger']+='（夜盤劇本同向支持）'
     elif ns['relation']=='conflict':
-        plan['confidence_text']=(plan['confidence_text'] or '')+'；夜盤劇本與計畫方向背離，信心降級：主情境須價格確認後才執行，優先等待'
+        plan['confidence_text']=(plan['confidence_text'] or '')+'；夜盤劇本與計畫方向背離（夜盤走反方向），信心降級：主情境要等價格確認才執行，優先等待'
         if plan['scenarios']:
             plan['scenarios'][0]['trigger']+='（夜盤劇本背離，須確認後才執行，否則等待）'
-        plan['risks'].append('夜盤劇本與計畫方向背離，追價風險高')
+        plan['risks'].append('夜盤和計畫方向相反（背離），追價容易被反向掃，宜等確認')
     elif ns['relation']=='diverge':
-        plan['confidence_text']=(plan['confidence_text'] or '')+'；夜盤價格與流量背離，方向證據未確認，等待同向'
-        plan['risks'].append('夜盤價格與外資流量背離，方向證據未確認')
+        plan['confidence_text']=(plan['confidence_text'] or '')+'；夜盤價格與流量背離（價格和外資買賣方向相反），方向還沒確認，等待同向'
+        plan['risks'].append('夜盤價格和外資買賣方向相反，方向還沒確認')
     # Risk notes from actual numbers only.
     nh,nl=_tp_num(night.get('h')),_tp_num(night.get('l'))
     if nh is not None and nl is not None:
         rng=(nh-nl)/anchor*100
         if rng>=2:
-            plan['risks'].append(f"夜盤振幅 {rng:.1f}%，停損距離需放大")
+            plan['risks'].append(f"夜盤振幅 {rng:.1f}%（夜盤高低差很大，波動大：停損距離需放大、倉位宜小）")
         else:
-            plan['risks'].append(f"夜盤振幅 {rng:.1f}%")
+            plan['risks'].append(f"夜盤振幅 {rng:.1f}%（夜盤高低差，波動相對平穩）")
     prem=day.get('prem')
     if isinstance(prem,(int,float)) and math.isfinite(prem) and abs(prem)>=0.5:
-        plan['risks'].append(f"期現基差 {prem:+.2f}%，期現背離，留意收斂方向")
+        plan['risks'].append(
+                f"期現基差 {prem:+.2f}%（期貨比現貨{'貴' if prem>0 else '便宜'} "
+                f"{abs(prem):.2f}%，兩邊價格不一致，留意往哪邊靠攏）")
     vix=(analyzer.signals or {}).get('vix')
     if isinstance(vix,(int,float)) and math.isfinite(vix) and vix>=25:
-        plan['risks'].append(f"VIX {vix:.2f} 高檔，波動風險高")
+        plan['risks'].append(f"VIX {vix:.2f} 高檔（市場恐慌指數偏高，盤勢容易大起大落）")
     if plan.get('atr14'):
-        plan['risks'].append(f"ATR14 約 {plan['atr14']:,} 點，停損距離需與波動匹配")
+        plan['risks'].append(f"ATR14 約 {plan['atr14']:,} 點（最近14天平均一天波動約 {plan['atr14']:,} 點，停損太窄容易被掃出場）")
     # Phase 3 evidence: multi-day series facts + settlement. Evidence only;
     # direction/scenarios above are unchanged (no new instruction logic).
     _facts=list((series or {}).get('facts') or [])
