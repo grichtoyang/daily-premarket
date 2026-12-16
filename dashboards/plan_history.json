@@ -225,7 +225,7 @@
       "night_classification": "偏空條件對齊",
       "levels": [
         {
-          "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高＋跳空缺口 12-15＋爆量日低 11-25",
+          "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高＋跳空缺口 12-15",
           "price": 36600.0,
           "side": "resistance",
           "strength": "強"
@@ -273,7 +273,7 @@
             ]
           },
           {
-            "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高＋跳空缺口 12-15＋爆量日低 11-25",
+            "label": "Call Wall＋Gamma Wall＋夜盤高＋前日高＋跳空缺口 12-15",
             "price": 36600.0,
             "side": "resistance",
             "strength": "強",
@@ -303,11 +303,6 @@
                 "label": "跳空缺口 12-15",
                 "kind": "gap",
                 "price": 36560.97
-              },
-              {
-                "label": "爆量日低 11-25",
-                "kind": "volume_day_low",
-                "price": 36681.9
               }
             ]
           },
@@ -394,7 +389,7 @@
             ]
           },
           {
-            "label": "前波低 11-23＋布林下軌＋前月低",
+            "label": "前波低 11-23＋布林下軌＋前月低＋爆量日低 11-23",
             "price": 35442.41,
             "side": "support",
             "strength": "強",
@@ -413,6 +408,11 @@
               {
                 "label": "前月低",
                 "kind": "prev_month_low",
+                "price": 35442.41
+              },
+              {
+                "label": "爆量日低 11-23",
+                "kind": "volume_day_low",
                 "price": 35442.41
               }
             ]
