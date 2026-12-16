@@ -5977,7 +5977,7 @@
       "date": "2026-12-15",
       "contract_month": "202612",
       "cache_days": 29,
-      "elapsed_s": 10.1
+      "elapsed_s": 1.3
     },
     "mtf_structure": {
       "status": "ok",
@@ -10697,7 +10697,7 @@
         }
       },
       "alignment": "日盤三週期同為空頭結構；[5, 15]分K布林帶寬收縮至近段低檔（波動壓縮，方向未定，不預測突破方向）",
-      "elapsed_s": 0.048,
+      "elapsed_s": 0.031,
       "caveat": "盤後證據：台指期近月5分K快取計算，日夜盤分開、換月分段；不進Bias、不改劇本，預測力前瞻驗證中"
     },
     "institutional_series": {
