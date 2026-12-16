@@ -72,26 +72,48 @@ Error generating stack: `+u.message+`
     const series=[{label:"Call OI",color:"#ff6b6b",rows:parse(callData)},{label:"Put OI",color:"#3dd68c",rows:parse(putData)}].filter(item=>item.rows.length);
     const all=series.flatMap(item=>item.rows);
     if(!all.length){ctx.fillStyle="#8ea7c3";ctx.font="11px sans-serif";ctx.textAlign="center";ctx.fillText("Call／Put OI 分布資料不足",width/2,h/2);return;}
-    const left=42,right=18,top=34,bottom=30,plotW=Math.max(1,width-left-right),plotH=Math.max(1,h-top-bottom);
-    const minStrike=Math.min(...all.map(row=>row.strike)),maxStrike=Math.max(...all.map(row=>row.strike)),maxOi=Math.max(...all.map(row=>row.oi),1);
-    const x=value=>left+(value-minStrike)/(maxStrike-minStrike||1)*plotW,y=value=>top+plotH-(value/maxOi)*plotH*.88,base=top+plotH;
+    const left=52,right=18,top=46,bottom=30,plotW=Math.max(1,width-left-right),plotH=Math.max(1,h-top-bottom);
+    const cur=Number(current);
+    // Focus domain on strikes within +-25% of spot so a far strike
+    // (e.g. Call 46,000 beside the 36,500 cluster) does not compress
+    // the action; out-of-domain stems are drawn at the edge and
+    // annotated with strike + OI instead of distorting the scale.
+    let minStrike=Math.min(...all.map(row=>row.strike)),maxStrike=Math.max(...all.map(row=>row.strike));
+    if(Number.isFinite(cur)&&cur>0){minStrike=Math.max(minStrike,cur*.75);maxStrike=Math.min(maxStrike,cur*1.25);}
+    const maxOi=Math.max(...all.map(row=>row.oi),1);
+    const x=value=>left+(value-minStrike)/(maxStrike-minStrike||1)*plotW,y=value=>top+plotH-(value/maxOi)*plotH*.82,base=top+plotH;
     let legendX=left;series.forEach(item=>{ctx.fillStyle=item.color;ctx.fillRect(legendX,13,8,8);ctx.fillStyle="#8ea7c3";ctx.font="9px JetBrains Mono";ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(item.label,legendX+12,17);legendX+=item.label==="Call OI"?82:78;});
-    for(let tick=0;tick<=3;tick++){const yy=top+plotH*tick/3;ctx.strokeStyle="rgba(30,46,71,.65)";ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(width-right,yy);ctx.stroke();}
+    ctx.font="9px JetBrains Mono";ctx.textBaseline="middle";
+    for(let tick=0;tick<=2;tick++){const val=maxOi*tick/2,yy=y(val);ctx.strokeStyle="rgba(30,46,71,.65)";ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(width-right,yy);ctx.stroke();ctx.fillStyle="#8ea7c3";ctx.textAlign="right";ctx.fillText(g(Math.round(val)),left-4,yy);}
+    const farNotes=[];
     series.forEach((item,index)=>item.rows.forEach(row=>{
-      const xx=x(row.strike)+(index===0?-3:3),yy=y(row.oi);
-      ctx.strokeStyle=item.color;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(xx,base);ctx.lineTo(xx,yy);ctx.stroke();
+      const out=row.strike<minStrike||row.strike>maxStrike;
+      const xx=out?(row.strike<minStrike?left+5:width-right-5):x(row.strike)+(index===0?-3:3),yy=y(row.oi);
+      ctx.strokeStyle=item.color;ctx.lineWidth=2;if(out)ctx.setLineDash([2,3]);
+      ctx.beginPath();ctx.moveTo(xx,base);ctx.lineTo(xx,yy);ctx.stroke();ctx.setLineDash([]);
       ctx.beginPath();ctx.arc(xx,yy,4,0,Math.PI*2);ctx.fillStyle=item.color;ctx.fill();ctx.strokeStyle="#d6e2f0";ctx.lineWidth=1;ctx.stroke();
+      if(out)farNotes.push({text:(row.strike<minStrike?"«":"")+g(row.strike)+"·"+g(row.oi)+(row.strike>maxStrike?"»":""),color:item.color,side:row.strike<minStrike?"left":"right",yy});
     }));
-    const marker=(value,color)=>{const v=Number(value);if(!Number.isFinite(v)||v<=0||v<minStrike||v>maxStrike)return;const xx=x(v);ctx.strokeStyle=color;ctx.lineWidth=1.1;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(xx,top);ctx.lineTo(xx,base);ctx.stroke();ctx.setLineDash([]);};
-    marker(callWall,"#ff6b6b");marker(putWall,"#3dd68c");marker(current,"#ffd93d");
-    const strikes=[...new Set(all.map(row=>row.strike))].sort((a,b)=>a-b);
+    // OI value above the largest stem per side only; clustered strikes
+    // (36,000/36,500/36,600) would overprint, full values are in chips.
+    series.forEach((item,index)=>{
+      const inRows=item.rows.filter(row=>row.strike>=minStrike&&row.strike<=maxStrike);
+      if(!inRows.length)return;
+      const row=inRows.reduce((a,b)=>b.oi>a.oi?b:a);
+      ctx.fillStyle=item.color;ctx.font="9px JetBrains Mono";ctx.textAlign="center";ctx.textBaseline="alphabetic";
+      ctx.fillText(g(row.oi),Math.max(left+16,Math.min(width-right-16,x(row.strike)+(index===0?-3:3))),Math.max(top-14,y(row.oi)-9));
+    });
+    farNotes.forEach((note,i)=>{ctx.fillStyle=note.color;ctx.font="9px JetBrains Mono";ctx.textBaseline="alphabetic";ctx.textAlign=note.side==="left"?"left":"right";ctx.fillText(note.text,note.side==="left"?left+2:width-right-2,Math.max(top-24,note.yy-9-i*0));});
+    const marker=(value,color,label)=>{const v=Number(value);if(!Number.isFinite(v)||v<=0||v<minStrike||v>maxStrike)return null;const xx=x(v);ctx.strokeStyle=color;ctx.lineWidth=1.1;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(xx,top);ctx.lineTo(xx,base);ctx.stroke();ctx.setLineDash([]);return{xx,color,label};};
+    const marks=[marker(putWall,"#3dd68c","Put Wall"),marker(current,"#ffd93d","現價"),marker(callWall,"#ff6b6b","Call Wall")].filter(Boolean).sort((a,b)=>a.xx-b.xx);
+    let lastMarkX=-1e9,markRow=0;
+    marks.forEach(m=>{if(m.xx-lastMarkX<52){markRow=1-markRow;}else markRow=0;lastMarkX=m.xx;ctx.fillStyle=m.color;ctx.font="9px sans-serif";ctx.textAlign="center";ctx.textBaseline="alphabetic";ctx.fillText(m.label,Math.max(left+20,Math.min(width-right-20,m.xx)),top-16-markRow*11);});
+    const strikes=[...new Set(all.map(row=>row.strike).filter(v=>v>=minStrike&&v<=maxStrike))].sort((a,b)=>a-b);
     ctx.fillStyle="#8ea7c3";ctx.font="9px JetBrains Mono";ctx.textAlign="center";ctx.textBaseline="alphabetic";
-    // Thin by pixel distance, not index stride: clustered strikes (e.g.
-    // 36,400/36,600/37,000 beside a far 46,000) otherwise overprint.
     const kept=[];let lastX=-1e9;
     strikes.forEach(value=>{const xx=x(value);if(xx-lastX>=46){kept.push(value);lastX=xx;}});
     const lastStrike=strikes[strikes.length-1];
-    if(kept[kept.length-1]!==lastStrike){
+    if(lastStrike!=null&&kept[kept.length-1]!==lastStrike){
       if(kept.length>1&&x(lastStrike)-x(kept[kept.length-1])<46)kept.pop();
       kept.push(lastStrike);
     }
@@ -104,19 +126,37 @@ function Ct({data:e,current:n,callWall:r,putWall:l,height:o=220,type:u="call"}){
     t.clearRect(0,0,s,d);Be(t,s,d);
     const rows=(Array.isArray(e)?e:[]).map(row=>({strike:Number(String(row?.[1]??"").replace(/,/g,"")),oi:Number(String(row?.[2]??"").replace(/,/g,""))})).filter(row=>Number.isFinite(row.strike)&&Number.isFinite(row.oi)&&row.oi>=0).sort((a,b)=>a.strike-b.strike);
     if(!rows.length){t.fillStyle="#8ea7c3";t.font="11px sans-serif";t.textAlign="center";t.fillText("OI 分布資料不足",s/2,d/2);return;}
-    const left=42,right=18,top=24,bottom=30,plotW=Math.max(1,s-left-right),plotH=Math.max(1,d-top-bottom);
-    const minStrike=Math.min(...rows.map(x=>x.strike)),maxStrike=Math.max(...rows.map(x=>x.strike)),maxOi=Math.max(...rows.map(x=>x.oi),1);
-    const x=v=>left+(v-minStrike)/(maxStrike-minStrike||1)*plotW,y=v=>top+plotH-(v/maxOi)*plotH*.88,base=top+plotH,color=u==="call"?"#ff6b6b":"#3dd68c";
-    for(let tick=0;tick<=3;tick++){const yy=top+plotH*tick/3;t.strokeStyle="rgba(30,46,71,.65)";t.lineWidth=.8;t.beginPath();t.moveTo(left,yy);t.lineTo(s-right,yy);t.stroke();}
-    rows.forEach(row=>{const xx=x(row.strike),yy=y(row.oi);t.strokeStyle=color;t.lineWidth=2;t.beginPath();t.moveTo(xx,base);t.lineTo(xx,yy);t.stroke();t.beginPath();t.arc(xx,yy,4,0,Math.PI*2);t.fillStyle=color;t.fill();t.strokeStyle="#d6e2f0";t.lineWidth=1;t.stroke();});
-    const marker=(value,markerColor)=>{const v=Number(value);if(!Number.isFinite(v)||v<=0||v<minStrike||v>maxStrike)return;const xx=x(v);t.strokeStyle=markerColor;t.lineWidth=1.1;t.setLineDash([3,4]);t.beginPath();t.moveTo(xx,top);t.lineTo(xx,base);t.stroke();t.setLineDash([]);};
-    marker(n,"#ffd93d");marker(r,"#ff6b6b");marker(l,"#3dd68c");
-    const strikes=[...new Set(rows.map(row=>row.strike))].sort((a,b)=>a-b);
+    const left=52,right=18,top=36,bottom=30,plotW=Math.max(1,s-left-right),plotH=Math.max(1,d-top-bottom);
+    const cur=Number(n);
+    let minStrike=Math.min(...rows.map(x=>x.strike)),maxStrike=Math.max(...rows.map(x=>x.strike));
+    if(Number.isFinite(cur)&&cur>0){minStrike=Math.max(minStrike,cur*.75);maxStrike=Math.min(maxStrike,cur*1.25);}
+    const maxOi=Math.max(...rows.map(x=>x.oi),1);
+    const x=v=>left+(v-minStrike)/(maxStrike-minStrike||1)*plotW,y=v=>top+plotH-(v/maxOi)*plotH*.82,base=top+plotH,color=u==="call"?"#ff6b6b":"#3dd68c";
+    t.font="9px JetBrains Mono";t.textBaseline="middle";
+    for(let tick=0;tick<=2;tick++){const val=maxOi*tick/2,yy=y(val);t.strokeStyle="rgba(30,46,71,.65)";t.lineWidth=.8;t.beginPath();t.moveTo(left,yy);t.lineTo(s-right,yy);t.stroke();t.fillStyle="#8ea7c3";t.textAlign="right";t.fillText(g(Math.round(val)),left-4,yy);}
+    const farNotes=[];
+    rows.forEach(row=>{
+      const out=row.strike<minStrike||row.strike>maxStrike;
+      const xx=out?(row.strike<minStrike?left+5:s-right-5):x(row.strike),yy=y(row.oi);
+      t.strokeStyle=color;t.lineWidth=2;if(out)t.setLineDash([2,3]);
+      t.beginPath();t.moveTo(xx,base);t.lineTo(xx,yy);t.stroke();t.setLineDash([]);
+      t.beginPath();t.arc(xx,yy,4,0,Math.PI*2);t.fillStyle=color;t.fill();t.strokeStyle="#d6e2f0";t.lineWidth=1;t.stroke();
+      if(out)farNotes.push({text:(row.strike<minStrike?"«":"")+g(row.strike)+"·"+g(row.oi)+(row.strike>maxStrike?"»":""),side:row.strike<minStrike?"left":"right",yy});
+    });
+    // OI label for the largest in-domain stem; full Top10 in table below
+    const inRows=rows.filter(row=>row.strike>=minStrike&&row.strike<=maxStrike);
+    if(inRows.length){const row=inRows.reduce((a,b)=>b.oi>a.oi?b:a);t.fillStyle=color;t.font="9px JetBrains Mono";t.textAlign="center";t.textBaseline="alphabetic";t.fillText(g(row.oi),Math.max(left+16,Math.min(s-right-16,x(row.strike))),Math.max(top-12,y(row.oi)-9));}
+    farNotes.forEach(note=>{t.fillStyle=color;t.font="9px JetBrains Mono";t.textBaseline="alphabetic";t.textAlign=note.side==="left"?"left":"right";t.fillText(note.text,note.side==="left"?left+2:s-right-2,Math.max(top-12,note.yy-9));});
+    const marker=(value,markerColor,label)=>{const v=Number(value);if(!Number.isFinite(v)||v<=0||v<minStrike||v>maxStrike)return null;const xx=x(v);t.strokeStyle=markerColor;t.lineWidth=1.1;t.setLineDash([3,4]);t.beginPath();t.moveTo(xx,top);t.lineTo(xx,base);t.stroke();t.setLineDash([]);return{xx,color:markerColor,label};};
+    const marks=[marker(l,"#3dd68c","Put Wall"),marker(n,"#ffd93d","現價"),marker(r,"#ff6b6b","Call Wall")].filter(Boolean).sort((a,b)=>a.xx-b.xx);
+    let lastMarkX=-1e9,markRow=0;
+    marks.forEach(m=>{if(m.xx-lastMarkX<52)markRow=1-markRow;else markRow=0;lastMarkX=m.xx;t.fillStyle=m.color;t.font="9px sans-serif";t.textAlign="center";t.textBaseline="alphabetic";t.fillText(m.label,Math.max(left+20,Math.min(s-right-20,m.xx)),top-14-markRow*11);});
+    const strikes=[...new Set(rows.map(row=>row.strike).filter(v=>v>=minStrike&&v<=maxStrike))].sort((a,b)=>a-b);
     t.fillStyle="#8ea7c3";t.font="9px JetBrains Mono";t.textAlign="center";t.textBaseline="alphabetic";
     const kept=[];let lastX=-1e9;
     strikes.forEach(value=>{const xx=x(value);if(xx-lastX>=46){kept.push(value);lastX=xx;}});
     const lastStrike=strikes[strikes.length-1];
-    if(kept[kept.length-1]!==lastStrike){
+    if(lastStrike!=null&&kept[kept.length-1]!==lastStrike){
       if(kept.length>1&&x(lastStrike)-x(kept[kept.length-1])<46)kept.pop();
       kept.push(lastStrike);
     }
@@ -1306,7 +1346,7 @@ function m2({data:e}){
       p(V,{title:"PCR／成交量結構",subtitle:`PCR ${n.pcr}倍`,chart:p(yf,{callVol:n.callVol,putVol:n.putVol,height:220}),chartNote:"Call／Put 成交量：口；圖表顯示成交量占比（%），不是 PCR，也不直接代表多空方向。",table:p(ee,{rows:[["Call Vol",`${g(n.callVol)}口`],["Call OI",`${g(n.callOi)}口`],["Put Vol",`${g(n.putVol)}口`],["Put OI",`${g(n.putOi)}口`],["OI PCR",`${B(n.pcr,2)}倍`]]}),analysis:optionsNarrative.pcr})
     ]),
     section("v9-option-step-02","OI 集中與關鍵價位","履約價分布是觀察線索，不保證支撐或壓力",[
-      p(V,{title:"主要 OI 集中",subtitle:`Put ${g(n.putWall)} · Call ${g(n.callWall)}`,chart:p(OiCompareChart,{callData:n.callOiDist.slice(0,4),putData:n.putOiDist.slice(0,4),current:r.close,callWall:n.callWall,putWall:n.putWall,height:240}),chartNote:"履約價／現價／Call Wall／Put Wall：點；OI：口。",table:O("div",{className:"text-[11px] space-y-1 flex flex-wrap gap-2",children:[n.callOiDist.slice(0,3).map((l,o)=>O("span",{className:"px-2 py-1 rounded-[6px] text-[10px] mono border bg-[#ff6b6b18] border-[#ff6b6b33] text-[#ff6b6b]",children:["Call ",l[1]," ",l[2],"口"]},o)),n.putOiDist.slice(0,3).map((l,o)=>O("span",{className:"px-2 py-1 rounded-[6px] text-[10px] mono border bg-[#3dd68c18] border-[#3dd68c33] text-[#3dd68c]",children:["Put ",l[1]," ",l[2],"口"]},"p"+o))]}),analysis:optionsNarrative.concentration}),
+      p(V,{title:"主要 OI 集中",subtitle:`Put ${g(n.putWall)} · Call ${g(n.callWall)}`,chart:p(OiCompareChart,{callData:n.callOiDist.slice(0,4),putData:n.putOiDist.slice(0,4),current:r.close,callWall:n.callWall,putWall:n.putWall,height:240}),chartNote:"圖顯示 Call／Put 各前四大 OI 集中履約價（與下方標籤相同）；虛線為 Put Wall／現價／Call Wall；距現價逾 25% 的遠履約價畫在圖緣並標示，不壓縮橫軸。履約價：點；OI：口。",table:O("div",{className:"text-[11px] space-y-1 flex flex-wrap gap-2",children:[n.callOiDist.slice(0,4).map((l,o)=>O("span",{className:"px-2 py-1 rounded-[6px] text-[10px] mono border bg-[#ff6b6b18] border-[#ff6b6b33] text-[#ff6b6b]",children:["Call ",l[1]," ",l[2],"口"]},o)),n.putOiDist.slice(0,4).map((l,o)=>O("span",{className:"px-2 py-1 rounded-[6px] text-[10px] mono border bg-[#3dd68c18] border-[#3dd68c33] text-[#3dd68c]",children:["Put ",l[1]," ",l[2],"口"]},"p"+o))]}),analysis:optionsNarrative.concentration}),
       p(V,{title:"Call OI 分布 Top10",subtitle:`Call Wall ${g(n.callWall)}`,chart:p(Ct,{data:n.callOiDist.slice(0,10),current:r.close,callWall:n.callWall,type:"call",height:250}),chartNote:"履約價／Call Wall：點；未平倉量 OI：口。",table:p("div",{className:"text-[10px] mono space-y-1 max-h-[140px] overflow-y-auto pr-1",children:n.callOiDist.map((l,o)=>O("div",{className:"flex justify-between border-b border-[#1e2e47]/30 py-1",children:[O("span",{children:[l[0]," ",l[1]]}),O("span",{children:[l[2]," ",l[3]]})]},o))}),analysis:optionsNarrative.callOi}),
       p(V,{title:"Put OI 分布 Top10",subtitle:`Put Wall ${g(n.putWall)}`,chart:p(Ct,{data:n.putOiDist.slice(0,10),current:r.close,putWall:n.putWall,type:"put",height:250}),chartNote:"履約價／Put Wall：點；未平倉量 OI：口。",table:p("div",{className:"text-[10px] mono space-y-1 max-h-[140px] overflow-y-auto pr-1",children:n.putOiDist.map((l,o)=>O("div",{className:"flex justify-between border-b border-[#1e2e47]/30 py-1",children:[O("span",{children:[l[0]," ",l[1]]}),O("span",{children:[l[2]," ",l[3]]})]},o))}),analysis:optionsNarrative.putOi}),
       p(V,{title:"Call Wall／Put Wall／Gamma／Flip／Max Pain",subtitle:`${g(n.gammaWall)} 分水嶺`,chart:p(Nt,{current:r.close,walls:[{v:n.callWall,label:"Call Wall",color:"#ff6b6b"},{v:n.putWall,label:"Put Wall",color:"#3dd68c"},{v:n.gammaWall,label:"Gamma",color:"#6bb6ff"},{v:n.flip,label:"正式 Flip ±10%",color:"#ffd93d"},{v:n.extendedFlip,label:"正式 GEX 延伸 Flip ±15%",color:"#b58cff"},{v:n.referenceFlip,label:"前日 Proxy Flip",color:"#8ea7c3"},{v:n.maxPain,label:"Max Pain",color:"#ff9f43"}]}),chartNote:"所有價位單位：點；延伸 Gamma Flip ±15% 僅為次級參考，不取代正式 ±10% Flip；Max Pain 不作目標價。",table:p(ee,{rows:[["現價",`${g(r.close)}點`],["Call Wall",`${g(n.callWall)}點`],["Put Wall",`${g(n.putWall)}點`],["Gamma Wall",`${g(n.gammaWall)}點`],["當日正式 Gamma Flip（±10%）",n.flip==null?"缺值":`${g(n.flip)}點`],["當日正式 GEX 延伸 Flip（±15%）",n.extendedFlip==null?"缺值":`${g(n.extendedFlip)}點`],["前日 Proxy Flip（僅歷史參考）",n.referenceFlip==null?"缺值":`${g(n.referenceFlip)}點（${n.referenceFlipDate||"日期未提供"}）`],["Max Pain",`${g(n.maxPain)}點`]]}),analysis:optionsNarrative.walls})
