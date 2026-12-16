@@ -254,6 +254,16 @@
           "rr": 0.34
         },
         {
+          "type": "trend",
+          "title": "順勢情境",
+          "direction": "做空",
+          "entry": 35788.0,
+          "stop": 35980.87,
+          "target": 35770.81,
+          "rr": 0.09,
+          "condition": "open_lte_anchor"
+        },
+        {
           "type": "breakdown",
           "title": "跌破情境",
           "direction": "做空",
