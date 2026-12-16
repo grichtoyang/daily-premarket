@@ -1489,7 +1489,23 @@ def parse_data_report(report_path):
     futures_rollover_note = "；".join(item for item in rollover_note_items if item.startswith("期貨前十大：")) or None
     options_rollover_note = "；".join(item for item in rollover_note_items if item.startswith(("買權前十大：", "賣權前十大："))) or None
 
+    # 資料新鮮度總燈 inputs: which backup paths ACTUALLY fired, read
+    # from the report's own source labels (not header boilerplate that
+    # merely describes a backup). Real missing = unavailable cells
+    # excluding the "失敗標 unavailable，不推估" explanation lines.
+    _boilerplate = sum(line.count('unavailable') for line in text.splitlines()
+                       if '失敗標 unavailable' in line)
+    source_flags = {
+        'stockq': 'StockQ 備援' in text,
+        'tpex_openapi': ('TPEx OpenAPI tpex_mainborad_highlight' in text
+                         or 'TPEx OpenAPI tpex_margin_sbl（上櫃）' in text),
+        'top10_prev_report': '前日報告基準' in text,
+        'treasury_yieldxml': bool(re.search(r'yield\.xml（[^）]*備援）', text)),
+        'real_missing_count': max(0, text.count('unavailable') - _boilerplate),
+    }
+
     return {
+        'source_flags': source_flags,
         'meta': {'report_date': report_date, 't0_date': t0_date, 'generated_at': gen_time, 'data_quality_warnings': consistency_warnings},
         'usPct_simple': usPct_simple, 'asiaPct_simple': asiaPct_simple, 'futPct_simple': futPct_simple,
         'yieldPct_simple': yieldPct_simple, 'fxPct_simple': fxPct_simple, 'adrPct_simple': adrPct_simple, 'commPct_simple': commPct_simple,
@@ -3679,6 +3695,152 @@ def build_settlement_info(parsed, as_of_iso, anchor=None):
     info['text']="；".join(parts)
     return info
 
+def _opening_zones(plan):
+    """開盤情境速查表: opening-price zones derived deterministically
+    from the existing trade plan (anchor, nearest resistance/support,
+    scenario entry/stop/target). No new direction logic: each row only
+    restates which already-defined scenario applies if the day session
+    opens in that price zone, so the plan can be scanned in seconds
+    before the open. Missing levels omit/merge rows honestly.
+    Rows are ordered high price -> low price and partition the price
+    axis at the plan's own breakpoints.
+    """
+    anchor = _tp_num(plan.get('anchor'))
+    if anchor is None:
+        return []
+    direction = plan.get('direction')
+    levels = plan.get('levels') or []
+    res = [l for l in levels if l.get('side') == 'resistance']
+    sup = [l for l in levels if l.get('side') == 'support']
+    R = _tp_num(res[-1]['price']) if res else None
+    S = _tp_num(sup[0]['price']) if sup else None
+    scen = {s.get('type'): s for s in plan.get('scenarios') or []}
+    main = scen.get('main') or {}
+    trend = scen.get('trend')
+    rows = []
+
+    def rng(low, high):
+        if low is not None and high is not None:
+            return f"{_tp_fmt(low)} 以上、{_tp_fmt(high)} 以下"
+        if low is not None:
+            return f"{_tp_fmt(low)} 以上"
+        if high is not None:
+            return f"{_tp_fmt(high)} 以下"
+        return "不限價位"
+
+    def add(zone, low, high, action, scenario, tone):
+        rows.append({'zone': zone, 'range_text': rng(low, high),
+                     'low': low, 'high': high, 'action': action,
+                     'scenario': scenario, 'tone': tone})
+
+    if direction in ('strong_short', 'weak_short'):
+        stop = _tp_num(main.get('stop'))
+        if stop is not None and R is not None and stop > R:
+            add('開盤即越主停損區', stop, None,
+                f"{plan.get('direction_label')}失效，觀望不追空（失效情境）",
+                'invalidation', 'warn')
+            add('開在壓力上方', R, stop,
+                "主情境前提動搖，先觀望；跌回壓力下方再評估做空，不追空",
+                'invalidation', 'warn')
+        elif R is not None:
+            add('開在壓力上方', R, None,
+                f"站穩壓力上方則{plan.get('direction_label')}失效，觀望不追空（失效情境）",
+                'invalidation', 'warn')
+        if R is not None and R > anchor:
+            trend_note = ("順勢情境不執行；" if trend else "")
+            rr_note = "（主情境風報比不划算，等更好的位置）" if main.get('rr_flag') else ""
+            add('開在錨點上方、壓力下方', anchor, R,
+                f"{trend_note}等反彈至壓力 {_tp_fmt(R)} 附近不過再評估主情境做空{rr_note}",
+                'main', 'short')
+        if S is not None and S < anchor:
+            if trend:
+                rr_note = (f"參考風報比 {trend['rr']:.2f} 不划算，不划算不做；"
+                           if trend.get('rr_flag') else "")
+                add('開在錨點下方、支撐上方', S, anchor,
+                    f"順勢情境條件成立，以實際開盤價重算風險報酬；{rr_note}"
+                    "與主情境擇一，不同時加碼",
+                    'trend', 'short')
+            else:
+                add('開在錨點下方、支撐上方', S, anchor,
+                    "方向同向但未到進場位，等反彈主情境或跌破支撐再評估，不追空",
+                    'main', 'short')
+            bd = scen.get('breakdown') or {}
+            if _tp_num(bd.get('target')) is not None:
+                add('跳空跌破支撐', None, S,
+                    "不追空在地板；跌破情境須站不回支撐才評估，目標見跌破情境",
+                    'breakdown', 'warn')
+            else:
+                add('跳空跌破支撐（主目標）', None, S,
+                    "已越過主情境目標，不追空；跌破情境缺目標價位，不硬做",
+                    'breakdown', 'warn')
+    elif direction == 'long':
+        stop = _tp_num(main.get('stop'))
+        if S is not None and S < anchor:
+            add('開在錨點下方、支撐上方', S, anchor,
+                ("順勢情境不執行；" if trend else "")
+                + f"等回檔至支撐 {_tp_fmt(S)} 附近有撐再評估主情境做多"
+                + ("（主情境風報比不划算，等更好的位置）" if main.get('rr_flag') else ""),
+                'main', 'long')
+        if R is not None and R > anchor:
+            if trend:
+                rr_note = (f"參考風報比 {trend['rr']:.2f} 不划算，不划算不做；"
+                           if trend.get('rr_flag') else "")
+                add('開在錨點上方、壓力下方', anchor, R,
+                    f"順勢情境條件成立，以實際開盤價重算風險報酬；{rr_note}"
+                    "與主情境擇一，不同時加碼",
+                    'trend', 'long')
+            else:
+                add('開在錨點上方、壓力下方', anchor, R,
+                    "方向同向但未到進場位，等回檔主情境或突破壓力再評估，不追高",
+                    'main', 'long')
+            bo = scen.get('breakout') or {}
+            if _tp_num(bo.get('target')) is not None:
+                add('跳空突破壓力', R, None,
+                    "不追高；突破情境須站穩壓力才評估，目標見突破情境",
+                    'breakout', 'warn')
+            else:
+                add('跳空突破壓力（主目標）', R, None,
+                    "已越過主情境目標，不追高；突破情境缺目標價位，不硬做",
+                    'breakout', 'warn')
+        if stop is not None and S is not None and stop < S:
+            add('開在支撐下方', stop, S,
+                "主情境前提動搖，先觀望；站回支撐上方再評估做多，不接刀",
+                'invalidation', 'warn')
+            add('開盤即跌破主停損區', None, stop,
+                "偏多失效，觀望不接刀（失效情境）",
+                'invalidation', 'warn')
+        elif S is not None:
+            add('開在支撐下方', None, S,
+                "跌破支撐且站不回則偏多失效，觀望不接刀（失效情境）",
+                'invalidation', 'warn')
+        rows.sort(key=lambda r: (r['low'] is None, -(r['low'] or 0)))
+    else:  # neutral wait
+        if R is not None:
+            add('開在壓力上方', R, None,
+                "突破情境：站穩壓力才偏多評估，不預設方向追價",
+                'breakout', 'long')
+        if R is not None and S is not None:
+            add('開在區間內（錨點上方）', anchor, R,
+                "中性等待，區間內不進場，等突破或跌破確認方向",
+                'wait', 'neutral')
+            add('開在區間內（錨點下方）', S, anchor,
+                "中性等待，區間內不進場，等突破或跌破確認方向",
+                'wait', 'neutral')
+        elif R is not None:
+            add('開在壓力下方', None, R,
+                "中性等待，不進場，等價格接近可辨識支撐／壓力",
+                'wait', 'neutral')
+        elif S is not None:
+            add('開在支撐上方', S, None,
+                "中性等待，不進場，等價格接近可辨識支撐／壓力",
+                'wait', 'neutral')
+        if S is not None:
+            add('開在支撐下方', None, S,
+                "跌破情境：站不回支撐才偏空評估，不預設方向追價",
+                'breakdown', 'short')
+    return rows
+
+
 def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None):
     """Rule-based pre-market trade plan from existing parsed fields only.
 
@@ -3716,7 +3878,7 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
           'gap_pts':ladder.get('gap_pts'),'gap_pct':ladder.get('gap_pct'),
           'atr14':ladder.get('atr14'),
           'levels':[],'far_levels':ladder.get('far_levels') or [],
-          'scenarios':[],'risks':[]}
+          'scenarios':[],'risks':[],'opening_zones':[]}
     if anchor is None:
         plan['scenarios'].append({'type':'wait','title':'等待','direction':'等待',
             'trigger':'錨點價位缺值（夜盤／日盤／現貨收盤皆 unavailable），不設定操作計畫',
@@ -3957,7 +4119,109 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
             plan['risks'].append(
                 f"距月結算 {settlement['settlement_date']} 僅{trading_days}個交易日，"
                 "結算前波動與部位調整風險高")
+    # 開盤情境速查表: same scenarios, indexed by opening-price zone.
+    plan['opening_zones'] = _opening_zones(plan)
     return plan
+
+
+def build_data_freshness(parsed, tech, analyzer, volume_profile=None,
+                         mtf_structure=None, trade_plan=None):
+    """資料新鮮度總燈: aggregate real source/freshness state.
+
+    Tiers (honest, defined here):
+      red    有重要缺失 — plan anchor / spot close / institutional /
+             options walls+PCR missing, factor coverage <15/17, or
+             DATA_REPORT consistency warnings (conflicting data).
+      yellow 有備援或部分缺失 — a backup path actually fired
+             (StockQ / TPEx OpenAPI / FinMind-or-DB technicals /
+             Top10 previous-report baseline / Treasury yield.xml),
+             non-important missing cells, or volume-profile / MTF
+             evidence unavailable. Backup data is still correct-date
+             data; yellow means "know which source it came from".
+      green  全部最新 — primary sources, zero real missing.
+    """
+    flags = parsed.get('source_flags') or {}
+    items = []
+
+    def add(label, status, detail):
+        items.append({'label': label, 'status': status, 'detail': detail})
+
+    anchor = (trade_plan or {}).get('anchor')
+    if anchor is None:
+        add('計畫錨點', 'important_missing', '夜盤／日盤／現貨收盤皆缺，計畫無參考價')
+    else:
+        add('計畫錨點', 'ok', f"{(trade_plan or {}).get('anchor_label') or '錨點'} {_tp_fmt(anchor)}")
+    spot_close = _tp_num((parsed.get('spot') or {}).get('close'))
+    add('現貨收盤', 'ok' if spot_close is not None else 'important_missing',
+        _tp_fmt(spot_close) if spot_close is not None else 'unavailable')
+    _foreign_raw = (parsed.get('inst') or {}).get('foreign')
+    foreign = (_foreign_raw if isinstance(_foreign_raw, (int, float))
+               and math.isfinite(_foreign_raw) else None)
+    add('法人現貨', 'ok' if foreign is not None else 'important_missing',
+        '已取得' if foreign is not None else '外資買賣超 unavailable')
+    opts = parsed.get('options') or {}
+    walls_ok = all(_tp_num(opts.get(k)) is not None
+                   for k in ('callWall', 'putWall', 'pcr'))
+    add('選擇權牆／PCR', 'ok' if walls_ok else 'important_missing',
+        '已取得' if walls_ok else 'Call/Put Wall 或 PCR unavailable')
+    fq = getattr(analyzer, 'factor_quality', None) or {}
+    active = fq.get('active_count')
+    total = fq.get('total_factors') or 17
+    if active is not None:
+        add('Bias 因子', 'ok' if active >= 15 else 'important_missing',
+            f"有效 {active}/{total}"
+            + (f"，缺 {', '.join(fq.get('missing_factors') or [])}"
+               if fq.get('missing_factors') else ''))
+    tech_source = (tech or {}).get('source')
+    if tech_source == 'yahoo':
+        add('技術歷史', 'ok', f"Yahoo，最新 {(tech or {}).get('latest_date')}")
+    elif tech_source in ('finmind', 'db'):
+        add('技術歷史', 'backup',
+            f"{'FinMind' if tech_source == 'finmind' else '本地DB'} 備援，"
+            f"最新 {(tech or {}).get('latest_date')}")
+    else:
+        add('技術歷史', 'missing', 'Yahoo/FinMind/DB 皆未取得')
+    if flags.get('stockq'):
+        add('亞洲指數', 'backup', '部分收盤由 StockQ 備援（預期日期已核對）')
+    if flags.get('tpex_openapi'):
+        add('上櫃資料', 'backup', 'TPEx OpenAPI 備援補齊（日期已核對）')
+    if flags.get('top10_prev_report'):
+        add('前十大 OI 變化', 'backup', '基準取前日報告官方值（快照缺該資料集）')
+    if flags.get('treasury_yieldxml'):
+        add('美債殖利率', 'backup', 'Treasury yield.xml 備援')
+    margin = parsed.get('margin') or {}
+    if margin.get('ratio') is not None and margin.get('ratio_is_t0') is False:
+        add('融資維持率', 'missing',
+            f"非 T0 值（{margin.get('ratio_source_date') or '日期未標'}）")
+    vp = volume_profile or {}
+    if vp.get('status') == 'ok':
+        add('前日量價', 'ok', f"{vp.get('date')} 台指期{vp.get('contract_month')}逐筆")
+    elif volume_profile is not None:
+        add('前日量價', 'missing', '逐筆量價 unavailable，量價位階缺席')
+    mtf = mtf_structure or {}
+    if mtf.get('status') == 'ok':
+        add('多週期結構', 'ok', f"{mtf.get('date')} 5分K快取")
+    elif mtf_structure is not None:
+        add('多週期結構', 'missing', '多週期結構 unavailable')
+    real_missing = flags.get('real_missing_count')
+    if real_missing:
+        add('報告缺失格', 'missing', f"{real_missing} 格 unavailable（不含說明文字）")
+    warnings = (parsed.get('meta') or {}).get('data_quality_warnings') or []
+    if warnings:
+        add('一致性檢查', 'important_missing',
+            f"{len(warnings)} 項警告：{warnings[0]}")
+    if any(i['status'] == 'important_missing' for i in items):
+        level, label = 'red', '有重要缺失'
+    elif any(i['status'] in ('backup', 'missing') for i in items):
+        level, label = 'yellow', '有備援或部分缺失'
+    else:
+        level, label = 'green', '全部最新'
+    notable = [f"{i['label']}：{i['detail']}" for i in items
+               if i['status'] != 'ok']
+    summary = ('全部主來源、零缺失' if level == 'green'
+               else '；'.join(notable))
+    return {'level': level, 'label': label, 'summary': summary,
+            'items': items, 'real_missing_count': real_missing}
 
 # ===== Phase 5: forward plan-vs-actual review loop =====
 # Each build archives that day's trade plan to dashboards/plan_history.json
@@ -4640,6 +4904,9 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
             'regime': analyzer.gen_bias_card()['regime'], 'factor_str': analyzer.gen_bias_card()['factor_str'],
             'look': analyzer.gen_bias_card()['look'], 'compass': analyzer.gen_bias_card()['compass'], 'target': analyzer.gen_bias_card()['target'],
             'trade_plan': trade_plan,
+            'data_freshness': build_data_freshness(
+                parsed, tech, analyzer, volume_profile, mtf_structure,
+                trade_plan),
             'plan_review': plan_review,
             'level_ladder': level_ladder,
             'volume_profile': volume_profile,
