@@ -5259,6 +5259,53 @@
         "ATR14 約 1,308 點（最近14天平均一天波動約 1,308 點，停損太窄容易被掃出場）",
         "今日月結算：結算價與 Max Pain 引力主導，方向計畫權重降低"
       ],
+      "opening_zones": [
+        {
+          "zone": "開盤即越主停損區",
+          "range_text": "36,600 以上",
+          "low": 36600.0,
+          "high": null,
+          "action": "強空失效，觀望不追空（失效情境）",
+          "scenario": "invalidation",
+          "tone": "warn"
+        },
+        {
+          "zone": "開在壓力上方",
+          "range_text": "35,981 以上、36,600 以下",
+          "low": 35980.87,
+          "high": 36600.0,
+          "action": "主情境前提動搖，先觀望；跌回壓力下方再評估做空，不追空",
+          "scenario": "invalidation",
+          "tone": "warn"
+        },
+        {
+          "zone": "開在錨點上方、壓力下方",
+          "range_text": "35,788 以上、35,981 以下",
+          "low": 35788.0,
+          "high": 35980.87,
+          "action": "順勢情境不執行；等反彈至壓力 35,981 附近不過再評估主情境做空（主情境風報比不划算，等更好的位置）",
+          "scenario": "main",
+          "tone": "short"
+        },
+        {
+          "zone": "開在錨點下方、支撐上方",
+          "range_text": "35,771 以上、35,788 以下",
+          "low": 35770.81,
+          "high": 35788.0,
+          "action": "順勢情境條件成立，以實際開盤價重算風險報酬；參考風報比 0.09 不划算，不划算不做；與主情境擇一，不同時加碼",
+          "scenario": "trend",
+          "tone": "short"
+        },
+        {
+          "zone": "跳空跌破支撐（主目標）",
+          "range_text": "35,771 以下",
+          "low": null,
+          "high": 35770.81,
+          "action": "已越過主情境目標，不追空；跌破情境缺目標價位，不硬做",
+          "scenario": "breakdown",
+          "tone": "warn"
+        }
+      ],
       "night_scenario": {
         "classification": "偏空條件對齊",
         "relation": "agree",
@@ -5293,6 +5340,69 @@
         "max_pain_dist_pct": 2.55,
         "text": "台指期202612今日（2026-12-16）月結算；Max Pain 36,700（距錨點+912點）；選擇權主到期 202612"
       }
+    },
+    "data_freshness": {
+      "level": "yellow",
+      "label": "有備援或部分缺失",
+      "summary": "亞洲指數：部分收盤由 StockQ 備援（預期日期已核對）；前十大 OI 變化：基準取前日報告官方值（快照缺該資料集）；美債殖利率：Treasury yield.xml 備援",
+      "items": [
+        {
+          "label": "計畫錨點",
+          "status": "ok",
+          "detail": "夜盤收 35,788"
+        },
+        {
+          "label": "現貨收盤",
+          "status": "ok",
+          "detail": "36,102"
+        },
+        {
+          "label": "法人現貨",
+          "status": "ok",
+          "detail": "已取得"
+        },
+        {
+          "label": "選擇權牆／PCR",
+          "status": "ok",
+          "detail": "已取得"
+        },
+        {
+          "label": "Bias 因子",
+          "status": "ok",
+          "detail": "有效 17/17"
+        },
+        {
+          "label": "技術歷史",
+          "status": "ok",
+          "detail": "Yahoo，最新 2026-12-15"
+        },
+        {
+          "label": "亞洲指數",
+          "status": "backup",
+          "detail": "部分收盤由 StockQ 備援（預期日期已核對）"
+        },
+        {
+          "label": "前十大 OI 變化",
+          "status": "backup",
+          "detail": "基準取前日報告官方值（快照缺該資料集）"
+        },
+        {
+          "label": "美債殖利率",
+          "status": "backup",
+          "detail": "Treasury yield.xml 備援"
+        },
+        {
+          "label": "前日量價",
+          "status": "ok",
+          "detail": "2026-12-15 台指期202612逐筆"
+        },
+        {
+          "label": "多週期結構",
+          "status": "ok",
+          "detail": "2026-12-15 5分K快取"
+        }
+      ],
+      "real_missing_count": 0
     },
     "plan_review": {
       "status": "ok",
@@ -5948,7 +6058,7 @@
       "date": "2026-12-15",
       "contract_month": "202612",
       "cache_days": 29,
-      "elapsed_s": 0.7
+      "elapsed_s": 2.7
     },
     "mtf_structure": {
       "status": "ok",
@@ -10668,7 +10778,7 @@
         }
       },
       "alignment": "日盤三週期同為空頭結構；[5, 15]分K布林帶寬收縮至近段低檔（波動壓縮，方向未定，不預測突破方向）",
-      "elapsed_s": 0.048,
+      "elapsed_s": 0.031,
       "caveat": "盤後證據：台指期近月5分K快取計算，日夜盤分開、換月分段；不進Bias、不改劇本，預測力前瞻驗證中"
     },
     "institutional_series": {
