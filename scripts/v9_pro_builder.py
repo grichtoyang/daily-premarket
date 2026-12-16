@@ -2655,10 +2655,19 @@ def _tx_volume_profile(day_ticks, night_ticks, bucket=TX_PROFILE_BUCKET):
             hi += bucket; covered += above
         else:
             lo -= bucket; covered += below
+    # Chart buckets: 10pt buckets aggregated to 50pt for the ladder
+    # chart overlay (bounded JSON/cache size; POC/VA stay 10pt-exact).
+    chart_step = bucket * 5
+    chart = {}
+    for b, vol in buckets.items():
+        cb = int(b // chart_step) * chart_step
+        chart[cb] = chart.get(cb, 0) + vol
     profile.update({'poc': poc_bucket + bucket / 2,
                     'poc_bucket': [poc_bucket, poc_bucket + bucket],
                     'vah': hi + bucket, 'val': lo,
-                    'poc_volume': buckets[poc_bucket]})
+                    'poc_volume': buckets[poc_bucket],
+                    'chart_bucket_pts': chart_step,
+                    'chart_buckets': [[b, chart[b]] for b in sorted(chart)]})
     return profile
 
 def parse_tx_tick_zip(content, date_iso):
@@ -2778,6 +2787,13 @@ def ensure_tx_volume_profile(t0_iso, cache_path=TX_5M_CACHE_PATH,
         unavailable = set(cache.get('unavailable') or [])
         missing = [d for d in window
                    if d not in days and d not in unavailable]
+        # One-time cache upgrade: T0 profile cached before chart
+        # buckets existed -> refetch T0 once; failure keeps the old
+        # profile (chart overlay honestly absent, levels intact).
+        t0_entry = days.get(t0_iso)
+        if t0_entry and not (t0_entry.get('profile') or {}).get(
+                'chart_buckets') and t0_iso not in missing:
+            missing.insert(0, t0_iso)
         changed = False
         # T0 first, serially, so the profile never waits on backfill.
         if t0_iso in missing:
@@ -2785,7 +2801,7 @@ def ensure_tx_volume_profile(t0_iso, cache_path=TX_5M_CACHE_PATH,
             missing.remove(t0_iso)
             if status == 'ok':
                 days[t0_iso] = parsed; changed = True
-            elif status == 'not_found':
+            elif status == 'not_found' and t0_iso not in days:
                 unavailable.add(t0_iso); changed = True
         # Backfill the rest in parallel, 1 attempt each, deadline-bound.
         if missing:
@@ -3022,6 +3038,41 @@ def _mtf_bollinger(bars, period=20, mult=2.0):
             'pct_b': round(pct_b, 2), 'state': state,
             'position': position, 'samples': len(widths)}
 
+MTF_CHART_BARS = 60
+
+def _mtf_chart(bars, period=20, mult=2.0):
+    """Last-N bars + Bollinger series + swing markers for mini chart.
+
+    Compact arrays: bars [label,o,h,l,c], bb [upper,mid,lower]|null
+    aligned per bar (null until period closes), swings as
+    [index_in_window, price, 'H'|'L'] for last two highs/lows.
+    """
+    window = bars[-MTF_CHART_BARS:]
+    offset = len(bars) - len(window)
+    closes = [b['c'] for b in bars]
+    bb = []
+    for i in range(offset, len(bars)):
+        if i + 1 < period:
+            bb.append(None)
+            continue
+        w = closes[i - period + 1:i + 1]
+        mid = sum(w) / period
+        sd = math.sqrt(sum((x - mid) ** 2 for x in w) / period)
+        bb.append([round(mid + mult * sd, 1), round(mid, 1),
+                   round(mid - mult * sd, 1)])
+    highs, lows = _mtf_swings(bars)
+    swings = [[s['index'] - offset, s['price'], kind]
+              for kind, seq in (('H', highs[-2:]), ('L', lows[-2:]))
+              for s in seq if s['index'] >= offset]
+    return {
+        'bars': [[b['label'], b['o'], b['h'], b['l'], b['c']]
+                 for b in window],
+        'date_first': window[0]['date'] if window else None,
+        'date_last': window[-1]['date'] if window else None,
+        'bb': bb,
+        'swings': sorted(swings),
+    }
+
 def build_mtf_structure(t0_iso, cache_path=TX_5M_CACHE_PATH, cache=None):
     """Multi-timeframe structure evidence card data (failure-safe)."""
     started = time.time()
@@ -3051,7 +3102,8 @@ def build_mtf_structure(t0_iso, cache_path=TX_5M_CACHE_PATH, cache=None):
                     'last_date': bars[-1]['date'],
                     'last_label': bars[-1]['label'],
                     'structure': structure,
-                    'bollinger': _mtf_bollinger(bars)}
+                    'bollinger': _mtf_bollinger(bars),
+                    'chart': _mtf_chart(bars)}
             sessions[session] = {'contract_month': contract,
                                  'segment_start': segment_start,
                                  'bars_5m': len(series),

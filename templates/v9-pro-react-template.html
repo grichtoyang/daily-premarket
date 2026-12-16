@@ -215,6 +215,123 @@ function v9LevelFamilies(l){
   const found=new Set((l?.sources||[]).map(x=>fam[x.kind]).filter(Boolean));
   return order.filter(f=>found.has(f));
 }
+function v9LadderChart({data:e}){
+  const tp=e?.analysis?.trade_plan, lad=e?.analysis?.level_ladder;
+  const levels=(Array.isArray(lad?.levels)&&lad.levels.length?lad.levels:(tp?.levels||[]))
+    .filter(l=>l&&Number.isFinite(Number(l.price)));
+  const anchor=Number(lad?.anchor??tp?.anchor);
+  if(!levels.length||!Number.isFinite(anchor))return null;
+  const prof=e?.analysis?.volume_profile;
+  const buckets=(prof?.status==="ok"&&Array.isArray(prof.chart_buckets))?prof.chart_buckets:[];
+  const step=Number(prof?.chart_bucket_pts)||50;
+  const prices=levels.map(l=>Number(l.price)).concat([anchor]);
+  let lo=Math.min(...prices),hi=Math.max(...prices);
+  const pad=Math.max((hi-lo)*0.08,60);lo-=pad;hi+=pad;
+  const W=400,H=340,axisX=198,right=394,top=14,bottom=H-22;
+  const y=v=>top+(hi-v)/(hi-lo)*(bottom-top);
+  const famColor={"籌碼面":"#c792ea","技術面":"#6bb6ff","量價":"#ffb26b","價格結構":"#8ea7c3"};
+  const maxVol=buckets.length?Math.max(...buckets.map(b=>Number(b[1])||0),1):1;
+  const shortLabel=l=>String((l.sources&&l.sources[0]?.label)||l.label||"").slice(0,14);
+  const markers=[];
+  (tp?.scenarios||[]).forEach(s=>{
+    if(s.type!=="main"&&s.type!=="trend")return;
+    const tag=s.type==="main"?"主":"順";
+    [["進",s.entry],["停",s.stop],["目",s.target]].forEach(([k,v])=>{
+      if(v!=null&&Number.isFinite(Number(v))&&Number(v)>=lo&&Number(v)<=hi)
+        markers.push({t:tag+k,v:Number(v),main:s.type==="main"});
+    });
+  });
+  const els=[];
+  buckets.forEach(([b,vol],i)=>{
+    const yTop=y(Number(b)+step),yBot=y(Number(b));
+    if(yBot<top||yTop>bottom)return;
+    const isPoc=prof?.poc!=null&&Number(b)<=prof.poc&&prof.poc<Number(b)+step;
+    els.push(p("rect",{x:axisX,y:Math.max(yTop,top),width:Math.max(1,(Number(vol)/maxVol)*168),
+      height:Math.max(1.5,Math.min(yBot,bottom)-Math.max(yTop,top)),
+      fill:isPoc?"rgba(255,178,107,0.55)":"rgba(255,178,107,0.22)"},"pb"+i));
+  });
+  els.push(p("line",{x1:axisX,x2:axisX,y1:top,y2:bottom,stroke:"#2a3a52",strokeWidth:1},"axis"));
+  els.push(p("line",{x1:axisX-6,x2:right,y1:y(anchor),y2:y(anchor),stroke:"#ffd93d",strokeWidth:1.6,strokeDasharray:"6 3"},"anchor"));
+  els.push(p("text",{x:axisX-10,y:y(anchor)-6,textAnchor:"end",fontSize:11,fontWeight:700,fill:"#ffd93d",children:"錨點 "+g(anchor)},"at"));
+  levels.forEach((l,i)=>{
+    const v=Number(l.price),color=l.side==="resistance"?"#ff6b6b":"#3dd68c";
+    const w=l.strength==="強"?2.6:l.strength==="中"?1.8:1.1;
+    els.push(p("line",{x1:axisX,x2:right,y1:y(v),y2:y(v),stroke:color,strokeWidth:w,opacity:0.9},"lv"+i));
+    els.push(p("text",{x:axisX-10,y:y(v)+3.5,textAnchor:"end",fontSize:10.5,fill:"#d6e2f0",
+      children:shortLabel(l)+" "+g(v)},"lt"+i));
+    v9LevelFamilies(l).forEach((f,j)=>{
+      els.push(p("circle",{cx:8+j*11,cy:y(v),r:3.6,fill:famColor[f]},"fd"+i+"-"+j));
+    });
+    if(l.plan_trigger)els.push(p("circle",{cx:axisX,cy:y(v),r:3.4,fill:"#ffd93d",stroke:"#0c1524",strokeWidth:1},"pt"+i));
+  });
+  const merged={};
+  markers.forEach(m=>{const k=m.v;merged[k]=merged[k]?{t:merged[k].t+"/"+m.t,v:m.v,main:merged[k].main||m.main}:{...m};});
+  Object.values(merged).forEach((m,i)=>{
+    els.push(p("text",{x:right-2,y:y(m.v)-4,textAnchor:"end",fontSize:10,fontWeight:700,
+      fill:m.main?"#ffffff":"#a9bdd4",stroke:"#0c1524",strokeWidth:3,paintOrder:"stroke",children:m.t},"mk"+i));
+  });
+  return O("div",{className:"mt-2",children:[
+    p("svg",{viewBox:"0 0 "+W+" "+H,style:{width:"100%",maxWidth:660,height:"auto",display:"block",margin:"0 auto"},
+      role:"img","aria-label":"關鍵位階梯圖",children:els}),
+    p("div",{className:"text-[10px] leading-[1.6]",style:{color:"#5a718a"},children:
+      "階梯圖：壓力紅/支撐綠，線越粗位階越強，黃點=劇本位，左側圓點=家族（籌碼紫/技術藍/量價橘/結構灰），主進/主停/主目=主情境、順=順勢情境；遠端位階未入圖（見下方展開）。"
+      +(buckets.length?("橘色橫條=前日量價分布（"+step+"點桶，亮橘=POC所在桶）。"):"前日量價分布 unavailable，僅顯示階梯。")})
+  ]});
+}
+function v9MtfMini({title,frame}){
+  const chart=frame?.chart,bars=chart?.bars||[];
+  if(frame?.status!=="ok"||bars.length<5)
+    return O("div",{className:"rounded-[9px] border p-2",style:{borderColor:"#1e2e47",background:"rgba(12,21,36,0.55)"},children:[
+      p("div",{className:"text-[11px] font-bold",style:{color:"#d6e2f0"},children:title}),
+      p("div",{className:"text-[10px] mt-1",style:{color:"#5a718a"},children:frame?.note||"圖表資料不足，不繪圖"})
+    ]});
+  const W=400,H=176,left=6,right=W-52,top=16,bottom=H-20;
+  let lo=Infinity,hi=-Infinity;
+  bars.forEach(b=>{lo=Math.min(lo,b[3]);hi=Math.max(hi,b[2]);});
+  (chart.bb||[]).forEach(x=>{if(x){lo=Math.min(lo,x[2]);hi=Math.max(hi,x[0]);}});
+  const pad=Math.max((hi-lo)*0.06,10);lo-=pad;hi+=pad;
+  const y=v=>top+(hi-v)/(hi-lo)*(bottom-top);
+  const stepX=(right-left)/bars.length,cw=Math.max(1.6,stepX*0.62);
+  const x=i=>left+stepX*(i+0.5);
+  const els=[];
+  [hi-pad,lo+pad].forEach((v,i)=>{
+    els.push(p("line",{x1:left,x2:right,y1:y(v),y2:y(v),stroke:"#1a2a42",strokeWidth:1},"gl"+i));
+    els.push(p("text",{x:right+4,y:y(v)+3.5,fontSize:10,fill:"#5a718a",children:g(Math.round(v))},"gt"+i));
+  });
+  const bbLine=(idx,color,dash)=>{
+    const pts=(chart.bb||[]).map((b,i)=>b?x(i).toFixed(1)+","+y(b[idx]).toFixed(1):null).filter(Boolean).join(" ");
+    return pts?p("polyline",{points:pts,fill:"none",stroke:color,strokeWidth:1.1,strokeDasharray:dash||"none",opacity:0.85},"bb"+idx):null;
+  };
+  els.push(bbLine(0,"#6bb6ff"),bbLine(2,"#6bb6ff"),bbLine(1,"#5a718a","4 3"));
+  bars.forEach((b,i)=>{
+    const up=b[4]>=b[1],color=up?"#ff6b6b":"#3dd68c";
+    els.push(p("line",{x1:x(i),x2:x(i),y1:y(b[2]),y2:y(b[3]),stroke:color,strokeWidth:1},"w"+i));
+    els.push(p("rect",{x:x(i)-cw/2,y:y(Math.max(b[1],b[4])),width:cw,
+      height:Math.max(1,Math.abs(y(b[1])-y(b[4]))),fill:color},"c"+i));
+  });
+  (chart.swings||[]).forEach(([i,price,kind],j)=>{
+    if(i<0||i>=bars.length)return;
+    const above=kind==="H";
+    els.push(p("circle",{cx:x(i),cy:y(price),r:3.2,fill:above?"#ff9f9f":"#7fe3b1",stroke:"#0c1524",strokeWidth:1},"sw"+j));
+    els.push(p("text",{x:x(i),y:y(price)+(above?-7:13),textAnchor:"middle",fontSize:9.5,fontWeight:700,
+      fill:above?"#ff9f9f":"#7fe3b1",children:kind},"st"+j));
+  });
+  const first=bars[0],last=bars[bars.length-1];
+  const d0=(chart.date_first||"").slice(5),d1=(chart.date_last||"").slice(5);
+  els.push(p("text",{x:left,y:H-6,fontSize:9.5,fill:"#5a718a",
+    children:d0+" "+String(first[0]).slice(0,2)+":"+String(first[0]).slice(2)},"x0"));
+  els.push(p("text",{x:right,y:H-6,textAnchor:"end",fontSize:9.5,fill:"#5a718a",
+    children:d1+" "+String(last[0]).slice(0,2)+":"+String(last[0]).slice(2)},"x1"));
+  return O("div",{className:"rounded-[9px] border p-2",style:{borderColor:"#1e2e47",background:"rgba(12,21,36,0.55)"},children:[
+    O("div",{className:"flex items-center justify-between gap-2",children:[
+      p("span",{className:"text-[11px] font-bold",style:{color:"#d6e2f0"},children:title}),
+      p("span",{className:"mono text-[10px]",style:{color:"#8ea7c3"},children:"收 "+g(last[4])+" · 近"+bars.length+"根"})
+    ]}),
+    p("svg",{viewBox:"0 0 "+W+" "+H,style:{width:"100%",height:"auto",display:"block"},
+      role:"img","aria-label":title+"K線圖",children:els}),
+    p("div",{className:"text-[9.5px]",style:{color:"#5a718a"},children:"漲紅跌綠 · 藍線布林上下軌 · H/L=前波高低"})
+  ]});
+}
 function v9TradePlanCard({data:e}){
   const tp=e?.analysis?.trade_plan;
   if(!tp||!tp.direction)return null;
@@ -262,6 +379,7 @@ function v9TradePlanCard({data:e}){
         ...["籌碼面","技術面","量價","價格結構"].map(f=>p("span",{className:"mono text-[10px] px-1.5 py-0.5 rounded-[4px]",style:{background:famColor[f]+"22",color:famColor[f],border:"1px solid "+famColor[f]+"44"},children:f},f)),
         p("span",{className:"text-[11px]",style:{color:"#8ea7c3"},children:"標「劇本位」的是情境進場/停損/目標用的位階，其餘為證據位階"})
       ]}),
+      p(v9LadderChart,{data:e}),
       O("div",{className:"grid md:grid-cols-2 gap-x-6 mt-1",children:[
         O("div",{children:[p("div",{className:"text-[11px] font-bold",style:{color:"#ff6b6b"},children:"上方壓力（賣壓區：漲到這裡容易被賣下來）"}),...res.map(l=>row(l,"#ff9f9f"))]}),
         O("div",{children:[p("div",{className:"text-[11px] font-bold",style:{color:"#3dd68c"},children:"下方支撐（買盤區：跌到這裡容易有人接）"}),...sup.map(l=>row(l,"#7fe3b1"))]})
@@ -320,10 +438,15 @@ function v9MtfCard({data:e}){
     ]}),
     m.status!=="ok"?p("div",{className:"text-[12px] leading-[1.6] mt-2",style:{color:"#a9bdd4"},children:m.note||"多週期結構 unavailable"}):O("div",{children:[
       p("div",{className:"text-[12px] leading-[1.6] mt-2",style:{color:"#d6e2f0"},children:m.alignment}),
+      O("div",{className:"grid md:grid-cols-3 gap-3 mt-2",children:["5","15","60"].map(tf=>p(v9MtfMini,{title:"日盤 "+tf+"分K",frame:m.sessions?.day?.frames?.[tf]},tf))}),
       O("div",{className:"mt-2",children:p("table",{className:"w-full text-[11px]",children:[
         p("thead",{children:p("tr",{style:{color:"#5a718a"},children:["週期","市場結構","布林帶寬","通道位置"].map((h,i)=>p("th",{className:"text-left px-2 py-1 font-normal",children:h},i))})}),
         p("tbody",{children:[...frameRow("日盤",m.sessions?.day),...frameRow("夜盤",m.sessions?.night)]})
       ]})}),
+      O("details",{className:"mt-2 rounded-[9px] border px-3 py-2",style:{borderColor:"#1e2e47",background:"rgba(12,21,36,0.55)"},children:[
+        p("summary",{className:"text-[12px] font-bold cursor-pointer",style:{color:"#a9bdd4"},children:"夜盤K線圖（5/15/60分K）— 點開看"}),
+        O("div",{className:"grid md:grid-cols-3 gap-3 mt-2",children:["5","15","60"].map(tf=>p(v9MtfMini,{title:"夜盤 "+tf+"分K",frame:m.sessions?.night?.frames?.[tf]},tf))})
+      ]}),
       p("div",{className:"text-[10px] leading-[1.6] mt-2",style:{color:"#5a718a"},children:m.caveat||""})
     ]})
   ]});
