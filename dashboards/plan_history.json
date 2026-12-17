@@ -1030,7 +1030,7 @@
       "source": "forward",
       "direction": "long",
       "direction_label": "偏多",
-      "bias": 55,
+      "bias": 52,
       "anchor": 37849.0,
       "anchor_label": "夜盤收",
       "night_relation": "diverge",
@@ -1043,8 +1043,8 @@
           "strength": "強"
         },
         {
-          "label": "前日高＋前日收＋日盤高＋整數關卡＋前日最大量價位POC",
-          "price": 36947.41,
+          "label": "夜盤低＋前日高＋前日收＋前週低＋爆量日低 11-25",
+          "price": 36779.0,
           "side": "support",
           "strength": "強"
         }
@@ -1052,29 +1052,51 @@
       "key_levels": {
         "anchor": 37849.0,
         "anchor_label": "夜盤收",
-        "max_pain": 36600.0,
+        "max_pain": 39000.0,
         "levels": [
           {
-            "label": "20MA＋20日量加權均價",
-            "price": 38857.78,
+            "label": "Max Pain＋20MA",
+            "price": 39000.0,
             "side": "resistance",
             "strength": "中",
             "stars": 2,
             "evidence_count": 2,
             "evidence_groups": [
-              "均線",
-              "量價（VWAP）"
+              "Max Pain",
+              "均線"
             ],
-            "band_low": 38857.78,
-            "band_high": 38857.78,
-            "band_stars": 2,
+            "band_low": 38808.21,
+            "band_high": 39000.0,
+            "band_stars": 3,
             "plan_trigger": false,
             "sources": [
+              {
+                "label": "Max Pain",
+                "kind": "max_pain",
+                "price": 39000.0
+              },
               {
                 "label": "20MA",
                 "kind": "ma20",
                 "price": 38857.78
-              },
+              }
+            ]
+          },
+          {
+            "label": "20日量加權均價",
+            "price": 38808.21,
+            "side": "resistance",
+            "strength": "弱",
+            "stars": 1,
+            "evidence_count": 1,
+            "evidence_groups": [
+              "量價（VWAP）"
+            ],
+            "band_low": 38808.21,
+            "band_high": 39000.0,
+            "band_stars": 3,
+            "plan_trigger": false,
+            "sources": [
               {
                 "label": "20日量加權均價",
                 "kind": "vwap20",
@@ -1145,26 +1167,44 @@
             ]
           },
           {
-            "label": "5MA＋前日價值區上緣＋15分轉折HH（日盤）",
-            "price": 37138.25,
+            "label": "日盤高＋5MA＋整數關卡＋前日最大量價位POC＋前日價值區上緣＋15分轉折HH（日盤）",
+            "price": 37080.0,
             "side": "support",
             "strength": "強",
-            "stars": 3,
-            "evidence_count": 3,
+            "stars": 4,
+            "evidence_count": 6,
             "evidence_groups": [
               "均線",
               "多週期轉折",
+              "整數關卡",
+              "日盤高/低",
+              "量價（POC）",
               "量價（價值區）"
             ],
-            "band_low": 36947.41,
-            "band_high": 37138.25,
-            "band_stars": 5,
+            "band_low": 37080.0,
+            "band_high": 37080.0,
+            "band_stars": 4,
             "plan_trigger": false,
             "sources": [
+              {
+                "label": "日盤高",
+                "kind": "day_high",
+                "price": 37080.0
+              },
               {
                 "label": "5MA",
                 "kind": "ma5",
                 "price": 37138.25
+              },
+              {
+                "label": "整數關卡",
+                "kind": "round_number",
+                "price": 37000
+              },
+              {
+                "label": "前日最大量價位POC",
+                "kind": "poc",
+                "price": 36935.0
               },
               {
                 "label": "前日價值區上緣",
@@ -1179,23 +1219,28 @@
             ]
           },
           {
-            "label": "前日高＋前日收＋日盤高＋整數關卡＋前日最大量價位POC",
-            "price": 36947.41,
+            "label": "夜盤低＋前日高＋前日收＋前週低＋爆量日低 11-25",
+            "price": 36779.0,
             "side": "support",
             "strength": "強",
             "stars": 3,
             "evidence_count": 4,
             "evidence_groups": [
               "前日高/低/收",
-              "整數關卡",
-              "日盤高/低",
-              "量價（POC）"
+              "前週高/低",
+              "夜盤高/低",
+              "量價（爆量日）"
             ],
-            "band_low": 36947.41,
-            "band_high": 37138.25,
-            "band_stars": 5,
+            "band_low": 36779.0,
+            "band_high": 36779.0,
+            "band_stars": 3,
             "plan_trigger": true,
             "sources": [
+              {
+                "label": "夜盤低",
+                "kind": "night_low",
+                "price": 36779.0
+              },
               {
                 "label": "前日高",
                 "kind": "prev_high",
@@ -1207,19 +1252,14 @@
                 "price": 36866.52
               },
               {
-                "label": "日盤高",
-                "kind": "day_high",
-                "price": 37080.0
+                "label": "前週低",
+                "kind": "prev_week_low",
+                "price": 36743.82
               },
               {
-                "label": "整數關卡",
-                "kind": "round_number",
-                "price": 37000
-              },
-              {
-                "label": "前日最大量價位POC",
-                "kind": "poc",
-                "price": 36935.0
+                "label": "爆量日低 11-25",
+                "kind": "volume_day_low",
+                "price": 36681.9
               }
             ]
           }
@@ -1280,7 +1320,7 @@
           "type": "main",
           "title": "主情境",
           "direction": "做多",
-          "entry": 36947.41,
+          "entry": 36779.0,
           "stop": null,
           "target": 37894.0,
           "rr": null
@@ -1290,9 +1330,9 @@
           "title": "順勢情境",
           "direction": "做多",
           "entry": 37849.0,
-          "stop": 36947.41,
+          "stop": 36779.0,
           "target": 37894.0,
-          "rr": 0.05,
+          "rr": 0.04,
           "condition": "open_gte_anchor"
         },
         {
