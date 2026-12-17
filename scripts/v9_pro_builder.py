@@ -1425,7 +1425,19 @@ def parse_data_report(report_path):
         if gamma_flip is None and gex_status=='available' and gex_payload.get('gex_date')==t0_date
         and formal_wide_diag.get('found') is True else None
     )
-    call_oi_table=parse_table("#### Call OI 分布明細 Top10"); put_oi_table=parse_table("#### Put OI 分布明細 Top10"); opt_inst_table=parse_table("### 16．選擇權法人日盤、夜盤交易") or parse_table("### 17．選擇權法人日盤、夜盤交易")
+    # Distribution rows are chart input: drop the honest-unavailable
+    # placeholder row (chain endpoint down) so empty means unavailable,
+    # never a fake strike named "unavailable" (2026-12-17 audit failure).
+    def _valid_oi_rows(rows):
+        out=[]
+        for r in rows or []:
+            try:
+                strike=float(str(r[1]).replace(",","")); oi=float(str(r[2]).replace(",",""))
+            except (TypeError,ValueError,IndexError):
+                continue
+            if strike>0 and oi>=0: out.append(r)
+        return out
+    call_oi_table=_valid_oi_rows(parse_table("#### Call OI 分布明細 Top10")); put_oi_table=_valid_oi_rows(parse_table("#### Put OI 分布明細 Top10")); opt_inst_table=parse_table("### 16．選擇權法人日盤、夜盤交易") or parse_table("### 17．選擇權法人日盤、夜盤交易")
     opt_inst_force_table=parse_table("#### 法人多空力道表")
     opt_top10_tables=parse_tables("### 17．選擇權前十大") or parse_tables("### 18．選擇權前十大")
     opt_top10_call=opt_top10_tables[0] if len(opt_top10_tables)>0 else []

@@ -209,7 +209,14 @@ try {
           }
           return { red, green };
         });
-        if (oiChartColors.red < 3 || oiChartColors.green < 3) {
+        const oiState = await oiCompareChart.getAttribute("data-oi-state");
+        if (oiState === "unavailable") {
+          // Honest-unavailable is acceptable only when the page says so in
+          // visible text (chain endpoint down); a silent empty chart fails.
+          if (!optionsText.includes("OI 分布 unavailable")) {
+            throw new Error(`${viewport.name} / 選擇權: OI chart unavailable state without visible unavailable text`);
+          }
+        } else if (oiChartColors.red < 3 || oiChartColors.green < 3) {
           throw new Error(`${viewport.name} / 選擇權: OI comparison chart must visibly render both Call(red) and Put(green) series; pixels=${JSON.stringify(oiChartColors)}`);
         }
         const volumeShareChart = page.locator('#main-content canvas[data-chart="option-volume-share"]');

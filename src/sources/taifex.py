@@ -90,6 +90,8 @@ def _worker_error_payload(response) -> dict:
 # immediately just pays the same wait again. Fail fast and let backup paths
 # (snapshot bundle / one delayed short retry) handle recovery.
 SLOW_502_FAILFAST_S = 10.0
+CHAIN_FETCH_TIMEOUT_S = 25
+CHAIN_SLOW_FAIL_BREAK_S = 20.0
 FUT_INST_SNAPSHOT_TIMEOUT_S = 10
 FUT_INST_RETRY_TIMEOUT_S = 12
 
@@ -1243,11 +1245,21 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     oi_chg = fut_oi["total"]["d_net"]
 
     # ---------- 選擇權 chain (失敗向 T-1…遞補並標示日期) ----------
+    # Budget (2026-12-17 rerun 3m54s): the chain endpoint slow-502s at
+    # ~28s per date; trying T0/T-1/T-2 sequentially at timeout=90 stacked
+    # ~84s+ on a sick upstream. Cap each attempt at 25s and stop after a
+    # slow failure -- older dates hit the same sick path. Fast failures
+    # may still fall back to T-1 once.
     chain, chain_date = [], None
+    import time as _time
     for _d in _prev_dates(t0, 2):
-        _p = _fetch("futures-options-chain", _d, timeout=90)
+        _started = _time.perf_counter()
+        _p = _fetch("futures-options-chain", _d, timeout=CHAIN_FETCH_TIMEOUT_S)
         if _p is not None:
             chain, chain_date = _rows(_p), _d
+            break
+        if _time.perf_counter() - _started > CHAIN_SLOW_FAIL_BREAK_S:
+            notes.append("選擇權 chain 端點慢速失敗，不再向更舊日期遞補（同上游路徑，保護 3 分鐘上限）")
             break
     if chain_date and chain_date != t0:
         notes.append(f"選擇權 chain 資料日期 {chain_date} (T0 {t0} 端點不穩，採最新可得)")
@@ -1525,7 +1537,7 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
                 # Fallback A: T-1 快照存在但 chain 為空／缺失時，直接打 Worker
                 # futures-options-chain?date=T-1（與本日 chain 同一條 _fetch 路徑）。
                 # 只接受回傳日期確為 T-1 且含有效列的 payload；否則維持 unavailable。
-                _fb = _fetch("futures-options-chain", _t1, timeout=90)
+                _fb = _fetch("futures-options-chain", _t1, timeout=CHAIN_FETCH_TIMEOUT_S)
                 _fb_date = _iso8((_fb or {}).get("date")) if isinstance(_fb, dict) else None
                 _fb_rows = _rows(_fb) if _fb is not None else []
                 if _fb is not None and _fb_date == _t1 and _fb_rows:

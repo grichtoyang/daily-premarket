@@ -108,12 +108,17 @@ class PrevReportTop10FallbackTests(unittest.TestCase):
                 "202612", "2026-12-14", 7589, cur_date="2026-12-14")
         self.assertIs(result, snap)
 
-    def test_rollover_reset_does_not_fall_back(self):
+    def test_rollover_reset_does_not_fall_back_to_old_month(self):
+        # Rollover to 202701: prev report main section is old month 202612
+        # with no archived next-month baseline -> honest reset stands,
+        # never cross-month subtraction. (With an archived baseline the
+        # same-contract change is computed; see
+        # test_top10_next_month_baseline.)
         rollover = {"chg": None, "status": "rollover_baseline_reset"}
         with patch.object(fetch_data.taifex, "snap_top10_change",
                           return_value=rollover):
             result = fetch_data._top10_change_with_fallback(
-                "202612", "2026-12-14", 7589, cur_date="2026-12-14")
+                "202701", "2026-12-14", 7589, cur_date="2026-12-14")
         self.assertIs(result, rollover)
 
     def test_missing_snapshot_dataset_falls_back(self):
