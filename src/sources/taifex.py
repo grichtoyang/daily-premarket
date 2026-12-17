@@ -84,6 +84,16 @@ def _worker_error_payload(response) -> dict:
     }
 
 
+# 2026-12-17: slow 502s (upstream hanging ~14s before failing) stacked across
+# endpoints and pushed daily-data to 3m25s, over the 3-minute cap. A 502 that
+# took this long to arrive signals a persistently sick upstream path; retrying
+# immediately just pays the same wait again. Fail fast and let backup paths
+# (snapshot bundle / one delayed short retry) handle recovery.
+SLOW_502_FAILFAST_S = 10.0
+FUT_INST_SNAPSHOT_TIMEOUT_S = 10
+FUT_INST_RETRY_TIMEOUT_S = 12
+
+
 def _get_impl(ep: str, t0: str, timeout: int = 40) -> dict | None:
     import time
     if ep in DATE_EPS:
@@ -95,6 +105,7 @@ def _get_impl(ep: str, t0: str, timeout: int = 40) -> dict | None:
         url = f"{BASE}/{ep}"
     _LAST_FETCH_ERRORS.pop(ep, None)
     for attempt in range(2):
+        _attempt_started = time.perf_counter()
         try:
             r = requests.get(url, headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
             diagnostic = _worker_error_payload(r)
@@ -154,6 +165,12 @@ def _get_impl(ep: str, t0: str, timeout: int = 40) -> dict | None:
                 time.sleep(3)
                 continue
             if r.status_code == 502:
+                _elapsed = time.perf_counter() - _attempt_started
+                if attempt == 0 and _elapsed > SLOW_502_FAILFAST_S:
+                    print(f"[INFO] taifex {ep} HTTP 502 after {_elapsed:.1f}s，慢速上游故障，"
+                          "不立即重試（fail-fast，交備援路徑）",
+                          file=sys.stderr, flush=True)
+                    return None
                 if ep in TXO_CHAIN_EPS and attempt == 0:
                     print(f"[INFO] taifex {ep} HTTP 502 (try {attempt + 1})，退避 2 秒後重試",
                           file=sys.stderr, flush=True)
@@ -656,6 +673,49 @@ def _options_chain_key_levels_for_month(chain, primary_month: str, expiry_date: 
                             "put_rows": len(puts), "strike_count": len(strikes)}}
 
 
+def _rollover_primary_expiry(chain, prim: dict, t0: str):
+    """On settlement day the Worker key-levels primary expiry is the contract
+    that settled that day (2026-12-16: Call/Put Wall + Max Pain still labeled
+    202612 while futures had rolled to 202701). A settled expiry's walls are
+    stale for the next session. When prim expiry <= t0, re-select the next
+    monthly expiry from the chain (plain YYYYMM, earliest expiry > t0; else
+    earliest future expiry of any kind) and recompute walls from chain OI.
+    Returns (month, walls_override_or_None, note_or_None). walls_override is
+    {} when no usable future expiry exists: honest unavailable, never the
+    settled contract's walls under a stale label."""
+    def norm(value):
+        value = str(value or "").strip().replace("-", "")
+        return value if len(value) == 8 and value.isdigit() else None
+
+    prim_month = (prim or {}).get("contract_month")
+    prim_expiry = norm((prim or {}).get("expiry"))
+    t0n = norm(t0)
+    if not prim_month or not prim_expiry or not t0n or prim_expiry > t0n:
+        return prim_month, None, None
+    candidates = {}
+    for row in chain or []:
+        if not isinstance(row, dict):
+            continue
+        month, expiry = row.get("contract_month"), norm(row.get("contract_expiry_date"))
+        if month and expiry and expiry > t0n:
+            candidates[(month, expiry)] = True
+    if not candidates:
+        return None, {}, (f"選擇權主到期 {prim_month} 已於 {prim_expiry} 結算，"
+                           "chain 無未來到期合約，Call/Put Wall 與 Max Pain unavailable")
+    monthly = sorted((exp, mon) for mon, exp in candidates
+                     if len(str(mon)) == 6 and str(mon).isdigit())
+    expiry, month = monthly[0] if monthly else sorted((exp, mon) for mon, exp in candidates)[0]
+    levels = _options_chain_key_levels_for_month(chain, month, expiry)
+    if not levels.get("found"):
+        return month, {}, (f"選擇權主到期 {prim_month} 已結算，換月 {month} chain 重算失敗"
+                           f"（{levels.get('reason')}），Call/Put Wall 與 Max Pain unavailable")
+    override = {"call_wall": levels["call_wall"], "put_wall": levels["put_wall"],
+                "max_pain": levels["max_pain"]}
+    return month, override, (f"選擇權主到期 {prim_month} 已於 {prim_expiry} 結算，"
+                              f"換月至 {month}（到期 {levels['expiry_date']}），"
+                              "Call/Put Wall 與 Max Pain 以 chain OI 重算")
+
+
 def _previous_trading_day_iso(t0: str) -> str | None:
     """Resolve prior trading day with shared TWSE calendar, including year rollover."""
     from datetime import date as _date, timedelta as _td
@@ -1142,6 +1202,25 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
 
     # ---------- 期貨 5：日夜盤法人交易 ----------
     day_t = _by_inst(_rows(P["futures-institutional"]))
+    if (day_t.get("foreign") or {}).get("long_volume") is None:
+        # Backup chain (2026-12-17: endpoint 502x2 left 52 cells unavailable):
+        # 1) T0 Worker snapshot bundle fut_trade_day (collected T0 evening;
+        #    trust_pos + date==t0 required, no stale carryover).
+        # 2) One delayed short retry of the endpoint (upstream often recovers
+        #    within the build; bounded timeout keeps the 3-minute cap).
+        _sb0 = snapshot_bundle(t0, timeout=FUT_INST_SNAPSHOT_TIMEOUT_S)
+        _rows0 = ((_sb0 or {}).get("data") or {}).get("fut_trade_day") or []
+        if (_sb0 or {}).get("date") == t0 and (_sb0 or {}).get("trust_pos") is True and _rows0:
+            day_t = _by_inst(_rows0)
+            notes.append(f"期貨日盤三大法人交易量來源：Worker 快照 bundle fut_trade_day"
+                         f"（資料日期 {t0}，主端點 unavailable）")
+        else:
+            _retry = _fetch("futures-institutional", t0, timeout=FUT_INST_RETRY_TIMEOUT_S)
+            _valid_r, _ = _valid_futures_institutional_payload(_retry, t0)
+            if _valid_r:
+                day_t = _by_inst(_rows(_retry))
+                notes.append("期貨日盤三大法人交易量來源：futures-institutional 延遲重試"
+                             f"（資料日期 {t0}，初始批次 unavailable）")
     night_t = _by_inst(_rows(P["futures-institutional-after-hours"]))
     fut_trade = {}
     for sess, src in (("day", day_t), ("night", night_t)):
@@ -1174,7 +1253,9 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
         notes.append(f"選擇權 chain 資料日期 {chain_date} (T0 {t0} 端點不穩，採最新可得)")
     kl = (P["options-key-levels"] or {}).get("data") or {}
     prim = (kl.get("primary_expiry") or {}) if isinstance(kl, dict) else {}
-    prim_month = prim.get("contract_month")
+    prim_month, _walls_override, _roll_note = _rollover_primary_expiry(chain, prim, t0)
+    if _roll_note:
+        notes.append(_roll_note)
     pc = [r for r in chain if r.get("contract_month") == prim_month] if prim_month else chain
     calls = [r for r in pc if r.get("type") == "call"]
     puts = [r for r in pc if r.get("type") == "put"]
@@ -1253,8 +1334,13 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     # ---------- Walls ----------
     def _wall(v):
         return v if isinstance(v, dict) else {}
-    walls = {"call": _wall(kl.get("call_wall")), "put": _wall(kl.get("put_wall")),
-             "maxpain": _wall(kl.get("max_pain")), "expiry": prim_month}
+    if _walls_override is not None:
+        walls = {"call": _wall(_walls_override.get("call_wall")),
+                 "put": _wall(_walls_override.get("put_wall")),
+                 "maxpain": _wall(_walls_override.get("max_pain")), "expiry": prim_month}
+    else:
+        walls = {"call": _wall(kl.get("call_wall")), "put": _wall(kl.get("put_wall")),
+                 "maxpain": _wall(kl.get("max_pain")), "expiry": prim_month}
     # ---------- Gamma (T0 缺時已遞補，g_date 為實際日期) ----------
     gdata = (P["options-gamma-levels"] or {}).get("data") or {}
     cdata = (P["options-market-structure-compact"] or {}).get("data") or {}
