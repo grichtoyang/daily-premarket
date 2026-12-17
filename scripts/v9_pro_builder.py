@@ -1210,6 +1210,18 @@ def _apply_asia_freshness_to_report_rows(rows, t0_date):
     return warnings
 
 
+def _normalize_news_text(value):
+    """Collapse whitespace runs in news text to single spaces.
+
+    Feed titles may contain double spaces / tabs / full-width spaces
+    (e.g. 「土洋對作也擋不住  智邦開高走高飆漲停」). Browsers collapse
+    ASCII whitespace when rendering, so the raw title never appears
+    verbatim in innerText and the browser audit false-fails. Normalizing
+    at parse time keeps payload, rendering, and audit in agreement.
+    """
+    return re.sub(r'\s+', ' ', str(value or '')).strip()
+
+
 def parse_data_report(report_path):
     text = pathlib.Path(report_path).read_text(encoding='utf-8', errors='ignore')
     def get_value(pattern, default=None, is_float=True, preserve_unavailable=False):
@@ -1486,12 +1498,12 @@ def parse_data_report(report_path):
             m=re.match(r'- 事件\d+：(.+)', line)
             if m:
                 if curr: news_events.append(curr)
-                curr={"t": m.group(1).strip(), "s":"", "d":"", "time":"", "link":""}
+                curr={"t": _normalize_news_text(m.group(1)), "s":"", "d":"", "time":"", "link":""}
             elif line.startswith("- 來源：") and curr:
-                curr["s"]=line.replace("- 來源：","").strip()
+                curr["s"]=_normalize_news_text(line.replace("- 來源：",""))
                 time_m=re.search(r"(\d{4}-\d{2}-\d{2}T[^;]+)", curr["s"])
                 if time_m: curr["time"]=time_m.group(1)
-            elif line.startswith("- 摘要：") and curr: curr["d"]=line.replace("- 摘要：","").strip()
+            elif line.startswith("- 摘要：") and curr: curr["d"]=_normalize_news_text(line.replace("- 摘要：",""))
             elif (line.startswith("- 原文連結：") or line.startswith("- 連結：")) and curr: curr["link"]=re.sub(r"^- (?:原文連結|連結)：","",line).strip()
         if curr: news_events.append(curr)
 

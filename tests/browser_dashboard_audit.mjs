@@ -118,7 +118,13 @@ try {
         }
         const reportNews = await page.evaluate(() => window.DASHBOARD_DATA?.news || []);
         if (!reportNews.length) throw new Error(`${viewport.name} / 重要市場: DATA_REPORT news payload is empty`);
-        const missingTitles = reportNews.filter(item => item.t && !marketText.includes(item.t)).map(item => item.t);
+        // Browsers collapse whitespace runs in innerText; compare with
+        // whitespace normalized on both sides so titles containing
+        // double/full-width spaces are not false failures. The full
+        // title wording must still appear.
+        const normalizeWs = s => String(s || "").replace(/\s+/g, " ").trim();
+        const normalizedMarketText = normalizeWs(marketText);
+        const missingTitles = reportNews.filter(item => item.t && !normalizedMarketText.includes(normalizeWs(item.t))).map(item => item.t);
         if (missingTitles.length) throw new Error(`${viewport.name} / 重要市場: news cards do not display every DATA_REPORT title: ${missingTitles.join(" | ")}`);
       }
       if (tab.key === "futures") {
