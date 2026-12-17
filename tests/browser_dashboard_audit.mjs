@@ -257,7 +257,16 @@ try {
           "OI／GEX 履約價",
           "只有價格確認、法人日夜盤流量未持續背離"
         ];
-        const missingCrossChecks = requiredCrossChecks.filter(item => !summaryText.includes(item));
+        // GEX synthesis may be honest-unavailable when the options chain
+        // endpoint is down, but only with explicit visible wording; a
+        // silently empty synthesis still fails. When data is present the
+        // three exposure checks above remain required.
+        const gexUnavailable = summaryText.includes("GEX 綜合判讀 unavailable");
+        const effectiveCrossChecks = gexUnavailable
+          ? requiredCrossChecks.filter(item => !["最大正曝險", "最大負曝險", "OI／GEX 履約價"].includes(item))
+            .concat(["最大正曝險", "最大負曝險", "OI／GEX 履約價", "不推估"])
+          : requiredCrossChecks;
+        const missingCrossChecks = effectiveCrossChecks.filter(item => !summaryText.includes(item));
         const dealerFlowOutcomes = [
           "日夜盤法人合計方向相反",
           "日夜盤法人合計同為淨買方",

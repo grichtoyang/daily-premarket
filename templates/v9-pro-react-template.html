@@ -1287,7 +1287,7 @@ function v2({data:e}){
   const visible=levels.slice().sort((a,b)=>Math.abs(b.net)-Math.abs(a.net)).slice(0,16);
   const pos=visible.filter(x=>x.net>0).sort((a,b)=>b.net-a.net)[0]||null,neg=visible.filter(x=>x.net<0).sort((a,b)=>a.net-b.net)[0]||null;
   const net=n(options?.netGex1pct),gross=n(options?.grossGex1pct),gexReady=options?.gexStatus==="available"&&levels.length>0&&net!=null&&gross!=null;
-  const gexLook=gexReady?`資料日期 ${options.gexDate||"缺值"}；Net GEX ${s(net)} NT$／標的變動 1%；Gross GEX ${s(gross)} NT$／標的變動 1%；圖表顯示前 ${visible.length} 大絕對值履約價。${pos?" 最大正曝險 "+f(pos.strike)+" 點 "+s(pos.net)+" NT$。":""}${neg?" 最大負曝險 "+f(neg.strike)+" 點 "+s(neg.net)+" NT$。":""}`:"GEX 狀態不可用、日期缺值或逐履約價資料不足；不以缺值補零，也不解讀曝險方向。";
+  const gexLook=gexReady?`資料日期 ${options.gexDate||"缺值"}；Net GEX ${s(net)} NT$／標的變動 1%；Gross GEX ${s(gross)} NT$／標的變動 1%；圖表顯示前 ${visible.length} 大絕對值履約價。${pos?" 最大正曝險 "+f(pos.strike)+" 點 "+s(pos.net)+" NT$。":""}${neg?" 最大負曝險 "+f(neg.strike)+" 點 "+s(neg.net)+" NT$。":""}`:"GEX 曝險分布 unavailable（chain 未取得，不推估）：最大正曝險與最大負曝險無法判定；不以缺值補零，也不解讀曝險方向。";
   const gexCompass=gexReady?"Net GEX 是正負曝險抵銷後的淨值，Gross GEX 是絕對曝險總量；正負履約價曝險可同時存在。GEX 為 TAIFEX 資料推導的模型估值，不等於造市商真實持倉，也不直接預測價格方向。":"GEX 模型資料不完整，無法判斷逐履約價曝險分布；不推定市場方向或造市商意圖。";
   const gexTarget=gexReady?"觀察條件：現價接近最大正／負 GEX 履約價，並先核對是否與 Call／Put OI 集中價位重合。確認條件：觀察價格在該區的實際反應，並由 OI 或法人流量提供額外佐證。失效／等待：GEX 與 OI 集中位置不一致、模型狀態或日期無效、價格沒有反應時，分開解讀、不強行歸納方向；GEX 履約價不直接當支撐或壓力。":"GEX 狀態或日期無效時，無法判斷曝險方向；待資料恢復後再進行逐履約價分析。";
   return {
@@ -1363,7 +1363,7 @@ function v9ProOptionsSynthesis({options,spot}){
     :"GEX 或 OI 履約價資料不足，無法檢查 OI／GEX 履約價重合情形。";
   const gexText=gexReady
     ?`GEX 資料日期 ${options.gexDate||"缺值"}；${gexLocation(largestPositive,"最大正曝險")} ${gexLocation(largestNegative,"最大負曝險")} ${overlapText}`
-    :"GEX 狀態、日期或逐履約價資料不完整，不判定曝險方向。";
+    :"GEX 綜合判讀 unavailable（chain 未取得，不推估）：最大正曝險、最大負曝險與 OI／GEX 履約價重合檢查均無法判定，不判定曝險方向。";
   const compass=`成交量反映當日交易活躍度，OI PCR 與履約價分布反映未平倉存量；兩者不可混為同一方向訊號。${volumeState}${inventoryState}${volumeOiConflict?" 成交量主導側與 OI 存量比例呈現不同傾向，屬結構分歧，不能以其中一項覆蓋另一項。":""}${pcrMismatch?" PCR 欄位與 Put OI／Call OI 重算值差異超過 0.02，應先核對來源口徑。":""} ${position} ${flowState} 法人日夜盤口數是交易流量，不是 OI 存量或契約金額；前十大交易人淨 OI 是特定群體部位差。${gexText} GEX 是模型曝險估值，不是真實造市商持倉，也不直接預測指數方向。因此目前只描述各訊號是否一致，不以單一 PCR、法人合計或 GEX 直接產生多空結論。`;
   const targetParts=[];
   if(close==null)targetParts.push("現價缺值，整體價位觸發暫停設定。");

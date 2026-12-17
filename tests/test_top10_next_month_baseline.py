@@ -135,5 +135,23 @@ class OiDistributionUnavailableTests(unittest.TestCase):
         self.assertIn("OI 分布 unavailable", audit)
 
 
+
+class GexSynthesisUnavailableTests(unittest.TestCase):
+    """2026-12-17 V9 #853: chain down -> GEX synthesis must state honest
+    unavailable visibly; audit accepts only that explicit state."""
+
+    def test_template_gex_unavailable_wording(self):
+        tpl = Path("templates/v9-pro-react-template.html").read_text(encoding="utf-8")
+        self.assertIn("GEX 綜合判讀 unavailable（chain 未取得，不推估）", tpl)
+        self.assertIn("最大正曝險、最大負曝險與 OI／GEX 履約價重合檢查均無法判定", tpl)
+        self.assertIn("GEX 曝險分布 unavailable（chain 未取得，不推估）", tpl)
+
+    def test_audit_requires_explicit_unavailable_state(self):
+        audit = Path("tests/browser_dashboard_audit.mjs").read_text(encoding="utf-8")
+        self.assertIn('summaryText.includes("GEX 綜合判讀 unavailable")', audit)
+        # Data-present path still requires the three exposure checks.
+        self.assertIn('"最大正曝險",', audit)
+        self.assertIn('"OI／GEX 履約價",', audit)
+
 if __name__ == "__main__":
     unittest.main()
