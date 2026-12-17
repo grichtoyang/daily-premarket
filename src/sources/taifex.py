@@ -718,6 +718,59 @@ def _rollover_primary_expiry(chain, prim: dict, t0: str):
                               "Call/Put Wall 與 Max Pain 以 chain OI 重算")
 
 
+def resolve_futures_near_month(prices: list) -> dict:
+    """Authoritative TX near-month: largest day-session volume outright.
+
+    Volume-driven selection rolls on settlement day itself (the new
+    contract already dominates day volume), which is why futures labels
+    rolled correctly on 2026-12-16 while options walls did not.
+    """
+    rows = [r for r in prices or [] if isinstance(r, dict) and r.get("contract_month")]
+    if not rows:
+        return {}
+    return max(rows, key=lambda r: (r.get("regular_volume") or 0))
+
+
+def resolve_options_primary(chain, prim: dict, t0: str):
+    """Single authoritative options primary-expiry + walls resolution.
+
+    Rollover root cause (2026-12-16/17): each consumer picked its own
+    month from a different source at a different time -- futures by day
+    volume (rolled), Worker key-levels primary expiry (settled month),
+    Gamma endpoint by its own common-expiry rule (weekly), Top10 by
+    requested month, report protect-merge by same-T0 carryover. They
+    diverged exactly on settlement day. This resolver is now the only
+    place the options primary month is decided:
+      1. Worker primary expiry still in the future -> keep it, walls
+         from key-levels (override None).
+      2. Worker primary settled (expiry <= T0) -> next monthly from
+         chain, walls recomputed; no future expiry -> honest {}.
+      3. Worker primary missing -> earliest monthly settlement >= T0
+         from chain, walls recomputed.
+    Returns (month, walls_override_or_None, note_or_None).
+    """
+    month, override, note = _rollover_primary_expiry(chain, prim, t0)
+    if month or not chain or (prim or {}).get("contract_month"):
+        # A settled primary with no future expiry returns (None, {}) --
+        # never re-derive the settled month back in.
+        return month, override, note
+    t0n = t0.replace("-", "")
+    monthly = sorted(
+        (exp, mon) for mon, exp in
+        {(r.get("contract_month"), r.get("contract_expiry_date")) for r in chain
+         if isinstance(r, dict)}
+        if mon and exp and len(str(mon)) == 6 and str(mon).isdigit() and exp > t0n)
+    if not monthly:
+        return None, {}, "選擇權主到期無法判定（key-levels unavailable 且 chain 無月選合約），" \
+                         "Call/Put Wall 與 Max Pain unavailable"
+    exp, month = monthly[0]
+    levels = _options_chain_key_levels_for_month(chain, month, exp)
+    override = ({"call_wall": levels["call_wall"], "put_wall": levels["put_wall"],
+                 "max_pain": levels["max_pain"]} if levels.get("found") else {})
+    return month, override, (f"選擇權主到期由 chain 推導：{month}"
+                             "（key-levels unavailable，Call/Put Wall 與 Max Pain 以 chain OI 重算）")
+
+
 def _previous_trading_day_iso(t0: str) -> str | None:
     """Resolve prior trading day with shared TWSE calendar, including year rollover."""
     from datetime import date as _date, timedelta as _td
@@ -782,6 +835,83 @@ def _valid_futures_institutional_payload(payload: dict | None, t0: str) -> tuple
 def _rows(payload: dict | None) -> list:
     d = (payload or {}).get("data")
     return d if isinstance(d, list) else []
+
+
+# 2026-12-17: Worker futures-options-chain 502 left OI distribution / PCR /
+# walls unavailable (29 cells) while TAIFEX OpenAPI DailyMarketReportOpt
+# served the identical TXO chain (verified 2026-12-17: row counts and
+# per-expiry Call/Put OI totals match the Worker endpoint exactly).
+# OpenAPI is latest-day only, so the payload Date must equal T0 strictly;
+# a historical rerun rejects it instead of accepting the wrong day.
+OPENAPI_CHAIN_URL = "https://openapi.taifex.com.tw/v1/DailyMarketReportOpt"
+OPENAPI_CHAIN_TIMEOUT_S = 20
+
+
+def _monthly_expiry_date(month: str) -> str | None:
+    """Third-Wednesday settlement date (YYYYMMDD) for a plain YYYYMM month."""
+    if len(str(month)) != 6 or not str(month).isdigit():
+        return None
+    import calendar as _cal
+    from datetime import date as _date
+    year, mon = int(month[:4]), int(month[4:])
+    if not 1 <= mon <= 12:
+        return None
+    wednesdays = [d for d in range(1, _cal.monthrange(year, mon)[1] + 1)
+                  if _date(year, mon, d).weekday() == 2]
+    return f"{year:04d}{mon:02d}{wednesdays[2]:02d}"
+
+
+def _parse_openapi_txo_chain(rows, t0: str) -> list:
+    """Convert DailyMarketReportOpt rows to the Worker chain row shape.
+
+    Strict: every TXO regular-session row must carry Date == T0; any
+    mismatch rejects the whole payload (latest-only endpoint). Weekly
+    expiries get contract_expiry_date=None (OpenAPI does not publish it);
+    monthly expiries get the third-Wednesday settlement date.
+    """
+    if not isinstance(rows, list):
+        return []
+    t0n = t0.replace("-", "")
+    out = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("Contract") != "TXO":
+            continue
+        if row.get("TradingSession") != "一般":
+            continue
+        if str(row.get("Date") or "") != t0n:
+            return []
+        month = str(row.get("ContractMonth(Week)") or "").strip()
+        kind = {"買權": "call", "賣權": "put"}.get(row.get("CallPut"))
+        try:
+            strike = float(row.get("StrikePrice"))
+            oi = int(float(row.get("OpenInterest")))
+            vol = int(float(row.get("Volume")))
+        except (TypeError, ValueError):
+            return []
+        if not month or kind is None or oi < 0 or vol < 0:
+            return []
+        out.append({
+            "contract": "TXO", "contract_month": month,
+            "contract_expiry_date": _monthly_expiry_date(month),
+            "strike": int(strike) if strike == int(strike) else strike,
+            "type": kind, "total_volume": vol, "open_interest": oi,
+        })
+    return out
+
+
+def _openapi_txo_chain(t0: str, timeout: int = OPENAPI_CHAIN_TIMEOUT_S) -> list:
+    """Fetch the TXO chain from TAIFEX OpenAPI; [] on any failure."""
+    try:
+        r = requests.get(OPENAPI_CHAIN_URL,
+                         headers={**HEADERS, "accept": "application/json"},
+                         timeout=timeout)
+        if r.status_code != 200:
+            print(f"[INFO] openapi chain HTTP {r.status_code}", file=sys.stderr, flush=True)
+            return []
+        return _parse_openapi_txo_chain(r.json(), t0)
+    except Exception as e:  # noqa: BLE001
+        print(f"[INFO] openapi chain failed: {e}", file=sys.stderr, flush=True)
+        return []
 
 def _by_inst(rows: list) -> dict:
     return {r.get("institution"): r for r in rows if isinstance(r, dict) and r.get("institution")}
@@ -1134,7 +1264,7 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     # ---------- 期貨 1/2：近月日夜盤 ----------
     prices = _rows(P["futures-price"])
     ahp = _rows(P["futures-price-after-hours"])
-    near = max(prices, key=lambda r: (r.get("regular_volume") or 0)) if prices else {}
+    near = resolve_futures_near_month(prices)
     ah = next((r for r in ahp if r.get("contract_month") == near.get("contract_month")), {})
     day = {"month": near.get("contract_month"), "open": near.get("open"), "high": near.get("high"),
            "low": near.get("low"), "close": near.get("close"), "change": near.get("change"),
@@ -1261,11 +1391,20 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
         if _time.perf_counter() - _started > CHAIN_SLOW_FAIL_BREAK_S:
             notes.append("選擇權 chain 端點慢速失敗，不再向更舊日期遞補（同上游路徑，保護 3 分鐘上限）")
             break
+    if chain_date != t0:
+        # Backup: TAIFEX OpenAPI DailyMarketReportOpt (latest-day only,
+        # strict Date == T0). Only fires when the Worker endpoint did not
+        # deliver a T0 chain; worst added cost OPENAPI_CHAIN_TIMEOUT_S.
+        _oa_chain = _openapi_txo_chain(t0)
+        if _oa_chain:
+            chain, chain_date = _oa_chain, t0
+            notes.append("選擇權 chain 來源：TAIFEX OpenAPI DailyMarketReportOpt"
+                         f"（資料日期 {t0}，Worker chain 端點 unavailable）")
     if chain_date and chain_date != t0:
         notes.append(f"選擇權 chain 資料日期 {chain_date} (T0 {t0} 端點不穩，採最新可得)")
     kl = (P["options-key-levels"] or {}).get("data") or {}
     prim = (kl.get("primary_expiry") or {}) if isinstance(kl, dict) else {}
-    prim_month, _walls_override, _roll_note = _rollover_primary_expiry(chain, prim, t0)
+    prim_month, _walls_override, _roll_note = resolve_options_primary(chain, prim, t0)
     if _roll_note:
         notes.append(_roll_note)
     pc = [r for r in chain if r.get("contract_month") == prim_month] if prim_month else chain

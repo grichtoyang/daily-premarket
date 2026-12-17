@@ -995,6 +995,18 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                 )
                 if _adr_stale_row:
                     old = None
+                # Settled-expiry walls are stale for the next session even
+                # though they were published under the same T0 earlier that
+                # day. When this run declares walls unavailable because the
+                # primary expiry settled, never carry the settled contract's
+                # Call/Put Wall / Max Pain forward as current.
+                _settled_wall_row = (
+                    _label in {"Call Wall 價位", "Put Wall 價位", "Max Pain 價位",
+                               "對應到期月份"}
+                    and "Call/Put Wall 與 Max Pain unavailable" in new_text
+                )
+                if _settled_wall_row:
+                    old = None
                 # 年齡門檻（2026-12-10）：舊值須證明其資料日期是 T0（前十大區段
                 # 另允 T0 之前最近一個台股交易日）；日期過期或無法判定時不沿用
                 # （old=None），缺值維持 unavailable；新舊皆有值時不以過期舊值
