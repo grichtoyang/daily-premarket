@@ -1030,7 +1030,7 @@
       "source": "forward",
       "direction": "long",
       "direction_label": "偏多",
-      "bias": 56,
+      "bias": 55,
       "anchor": 37849.0,
       "anchor_label": "夜盤收",
       "night_relation": "diverge",
