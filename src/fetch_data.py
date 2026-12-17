@@ -1228,37 +1228,84 @@ def _adr_stale_note(mk: dict) -> str | None:
     return (f"台灣相關 ADR 新鮮度異常，已排除舊行情：{details}\n{marker}")
 
 
-def _next_contract_month(month: str) -> str | None:
-    """YYYYMM -> next YYYYMM, or None when malformed."""
-    s = str(month or "").strip()
-    if len(s) != 6 or not s.isdigit():
-        return None
-    y, m = int(s[:4]), int(s[4:])
-    if not (2000 <= y <= 2100 and 1 <= m <= 12):
-        return None
-    return f"{y + (m == 12):04d}{m % 12 + 1:02d}"
+def _top10_all_baseline_line(label: str, data: dict,
+                             expect_date: str) -> str | None:
+    """Machine-readable all-contract Top10 baseline archived daily.
 
-
-def _top10_next_month_baseline_line(label: str, data: dict, expect_month: str,
-                                    expect_date: str) -> str | None:
-    """Machine-readable next-month Top10 baseline archived in today's report.
-
-    TAIFEX OpenAPI/proxy serve latest-date only (probed 2026-12-17: past
-    dates rejected, HTML query ignores date), so on rollover day the new
-    contract's previous-day Top10 cannot be fetched after the fact. Each
-    daily report therefore archives the next month's same-day Top10; the
-    rollover-day change reads it back as a same-contract baseline.
-    """
-    if not data or str(data.get("month") or "") != expect_month:
-        return None
-    if str(data.get("date") or "") != expect_date:
+    TAIFEX publishes large-trader rows only for weekly total / near
+    month / all-contract total (probed 2026-12-17); the next contract's
+    own Top10 does not exist before rollover, so a same-contract
+    baseline cannot be archived. Instead every report archives the
+    all-contract total (999912); on rollover day the change falls back
+    to the all-contract change, labelled as a different definition
+    (user decision 2026-12-17: both definitions coexist, near-month
+    primary)."""
+    if not data or str(data.get("date") or "") != expect_date:
         return None
     buy, sell, net = data.get("buy"), data.get("sell"), data.get("net")
     if buy is None or sell is None or net is None or buy - sell != net:
         return None
-    return (f"- {label}次月前十大基準（換月用）：契約月份 {expect_month}；"
-            f"資料日期 {expect_date}；多方 OI {_fi(buy)}；空方 OI {_fi(sell)}；"
+    return (f"- {label}所有契約前十大基準：資料日期 {expect_date}；"
+            f"多方 OI {_fi(buy)}；空方 OI {_fi(sell)}；"
             f"淨 OI {_f2s(net)}")
+
+
+def _prev_report_all_top10(prev: str, label: str) -> dict | None:
+    """前日報告存檔的所有契約合計基準 (嚴格日期/恆等驗證)。"""
+    import re as _re
+
+    path = OUT_DIR / f"DATA_REPORT_{prev.replace('-', '')}.md"
+    try:
+        txt = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    m = _re.search(
+        r"- " + _re.escape(label) + r"所有契約前十大基準：資料日期\s*"
+        + _re.escape(prev)
+        + r"；多方 OI\s*([+-]?[\d,]+)；空方 OI\s*([+-]?[\d,]+)；淨 OI\s*([+-]?[\d,]+)",
+        txt)
+    if not m:
+        return None
+    b, s_, n = (float(m.group(i).replace(",", "")) for i in (1, 2, 3))
+    if b - s_ != n:
+        return None
+    return {"buy": b, "sell": s_, "net": n,
+            "source": f"前日報告所有契約基準 {path.name}（{prev} 官方值）"}
+
+
+def _all_contract_substitute_change(t0: str, cur_all: dict | None,
+                                    dataset: str = "top10fut",
+                                    callput: str | None = None) -> dict | None:
+    """換月首日替代變化：所有契約合計淨 OI 變化 (定義不同，明確標示)。
+
+    基準優先序：前日報告存檔的所有契約基準；缺檔時官網大額交易人
+    CSV 回補 (僅此路徑，兩檔並行、35s 封頂)。當日合計缺失時 CSV
+    同批補當日值。任一環節驗證不符回 None，維持 unavailable。
+    替代值僅供報告/儀表板顯示，不進法人序列近月統計。"""
+    prev = taifex._previous_trading_day_iso(t0)
+    if not prev:
+        return None
+    label = "" if dataset == "top10fut" else (callput or "")
+    key = "futures" if dataset == "top10fut" else (
+        "call" if callput == "買權" else "put")
+    cur_net = (cur_all or {}).get("net") if (cur_all or {}).get("date") == t0 else None
+    base = _prev_report_all_top10(prev, label)
+    if base is None or cur_net is None:
+        csv_all = taifex_official.large_trader_csv_all(prev, t0)
+        series = csv_all.get(key) or {}
+        if base is None and prev in series:
+            base = {**series[prev],
+                    "source": f"期交所大額交易人CSV基準（{prev} 所有契約合計）"}
+        if cur_net is None and t0 in series:
+            cur_net = series[t0]["net"]
+    if base is None or cur_net is None:
+        return None
+    return {"chg": float(cur_net) - base["net"],
+            "status": "available_all_contract_substitute",
+            "prev_date": prev, "cur_date": t0, "snap_date": None,
+            "prev_month": "所有契約", "current_month": "所有契約",
+            "source_label": ("換月日以所有契約合計變化替代（定義不同）；"
+                             + base["source"])}
 
 
 def _prev_report_top10_change(month: str, t0: str, cur_net, cur_date: str | None,
@@ -1285,20 +1332,6 @@ def _prev_report_top10_change(month: str, t0: str, cur_net, cur_date: str | None
         txt = path.read_text(encoding="utf-8")
     except OSError:
         return None
-
-    _label = "" if dataset == "top10fut" else (callput or "")
-    _bm = _re.search(
-        r"- " + _re.escape(_label) + r"次月前十大基準（換月用）：契約月份\s*"
-        + _re.escape(str(month)) + r"；資料日期\s*" + _re.escape(prev)
-        + r"；多方 OI\s*([+-]?[\d,]+)；空方 OI\s*([+-]?[\d,]+)；淨 OI\s*([+-]?[\d,]+)",
-        txt)
-    if _bm:
-        _b, _s, _n = (float(_bm.group(i).replace(",", "")) for i in (1, 2, 3))
-        if _b - _s == _n:
-            return {"chg": float(cur_net) - _n, "status": "available",
-                    "prev_date": prev, "cur_date": t0, "snap_date": None,
-                    "prev_month": str(month), "current_month": str(month),
-                    "source_label": f"前日報告次月基準 {path.name}（{prev} {month} 官方值）"}
 
     def _section(start_pat: str, end_pat: str) -> str | None:
         m = _re.search(start_pat + r"([\s\S]*?)(?=" + end_pat + r"|\Z)", txt, _re.M)
@@ -1353,22 +1386,58 @@ def _prev_report_top10_change(month: str, t0: str, cur_net, cur_date: str | None
 def _top10_change_with_fallback(month: str, t0: str, cur_net,
                                 cur_date: str | None = None,
                                 dataset: str = "top10fut",
-                                callput: str | None = None) -> dict | None:
+                                callput: str | None = None,
+                                cur_all: dict | None = None) -> dict | None:
     """快照基準優先；快照缺該 dataset 時退前日報告官方值基準。
 
-    rollover_baseline_reset（換月無基準）不退備援：前日報告同為舊月份，
-    跨月相減違反既有紀律。
-    """
+    換月首日 (rollover_baseline_reset，或前日報告月份不同) 近月變化
+    無同合約基準，改以所有契約合計變化替代並標明定義不同 (使用者
+    2026-12-17 決策：兩者並存、近月為主)。替代失敗才維持誠實
+    rollover reset，不跨月相減近月值。"""
     result = taifex.snap_top10_change(month, t0, cur_net, cur_date=cur_date,
                                       dataset=dataset, callput=callput)
     if result is not None and result.get("status") != "rollover_baseline_reset":
         return result
-    # Rollover: prev report may carry the new contract's archived
-    # next-month baseline (same-contract, comparable). Only when that is
-    # absent does the honest rollover reset stand.
     prev_result = _prev_report_top10_change(month, t0, cur_net, cur_date,
                                             dataset=dataset, callput=callput)
-    return prev_result if prev_result is not None else result
+    if prev_result is not None:
+        return prev_result
+    is_rollover = bool(result and result.get("status") == "rollover_baseline_reset")
+    if not is_rollover:
+        is_rollover = _prev_report_top10_month_differs(month, t0, dataset, callput)
+    if is_rollover:
+        substitute = _all_contract_substitute_change(
+            t0, cur_all, dataset=dataset, callput=callput)
+        if substitute is not None:
+            return substitute
+    return result
+
+
+def _prev_report_top10_month_differs(month: str, t0: str, dataset: str,
+                                     callput: str | None) -> bool:
+    """前日報告 Top10 章節契約月份與當前不同 -> 換月日。"""
+    import re as _re
+
+    if not month:
+        return False
+    prev = taifex._previous_trading_day_iso(t0)
+    if not prev:
+        return False
+    path = OUT_DIR / f"DATA_REPORT_{prev.replace('-', '')}.md"
+    try:
+        txt = path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if dataset == "top10fut":
+        m = _re.search(r"### 4．前十大交易人多空未平倉部位[\s\S]*?"
+                       r"資料日期：" + _re.escape(prev) +
+                       r"\b.*契約月份\s*(\d{6})\b", txt)
+    else:
+        m = _re.search(r"### 17．選擇權前十大[\s\S]*?"
+                       r"資料日期：買權\s*" + _re.escape(prev) +
+                       r"／賣權\s*" + _re.escape(prev) +
+                       r"\b.*契約月份\s*(\d{6})\b", txt)
+    return bool(m and m.group(1) != str(month))
 
 
 def last_weekday(d: date) -> date:
@@ -1636,11 +1705,17 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     _top10_rollover_notes = []
     _t10 = _timed_call("taifex_official.top10_fut", taifex_official.top10_fut, d["month"] or "", t0)
     _t10_src = "TAIFEX Proxy" if _t10.get("via") == "proxy" else SRC_FX_OFF
+    _t10_all = _timed_call("taifex_official.top10_all_fut",
+                           taifex_official.top10_all_fut, t0)
     _t10chg = _top10_change_with_fallback(d["month"] or "", t0, _t10.get("net"),
-                                           cur_date=_t10.get("date"))
+                                           cur_date=_t10.get("date"),
+                                           cur_all=_t10_all)
     _t10chg_lbl = (f" ({_t10chg['prev_date']}→{_t10chg['cur_date']})" if _t10chg and _t10chg.get("chg") is not None else "")
     if _t10chg and _t10chg.get("status") == "rollover_baseline_reset":
         _top10_rollover_notes.append("期貨前十大：" + _t10chg["reason"])
+    elif _t10chg and _t10chg.get("status") == "available_all_contract_substitute":
+        _top10_rollover_notes.append(
+            "期貨前十大：換月日以所有契約合計變化替代（定義不同）")
     A(_tbl([("前十大交易人多方 OI", _fi(_t10["buy"]), _t10_src if _t10["buy"] is not None else MISSING),
             ("前十大交易人空方 OI", _fi(_t10["sell"]), _t10_src if _t10["sell"] is not None else MISSING),
             ("前十大交易人多空淨 OI", _f2s(_t10["net"]), _t10_src if _t10["net"] is not None else MISSING),
@@ -1649,12 +1724,9 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
              (_t10chg.get("source_label") or SRC_SNAP) if _t10chg and _t10chg.get("chg") is not None else ("換月首日，無前日基準" if _t10chg and _t10chg.get("status") == "rollover_baseline_reset" else MISSING))],
            ("項目", "口數", "資料來源")))
     A(f"- 資料日期：{_t10['date'] or MISSING} (TypeOfTraders=0 全部交易人；契約月份 {_t10['month'] or MISSING})")
-    _next_m = _next_contract_month(d["month"] or "")
-    if _next_m and _t10.get("date"):
-        _t10n = _timed_call("taifex_official.top10_fut.next", taifex_official.top10_fut, _next_m, t0)
-        _line = _top10_next_month_baseline_line("", _t10n, _next_m, _t10["date"])
-        if _line:
-            A(_line)
+    _line = _top10_all_baseline_line("", _t10_all, t0)
+    if _line:
+        A(_line)
     A("")
     A("### 5．日盤、夜盤法人交易資料")
     A("")
@@ -2227,17 +2299,26 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     _t10p = _timed_call("taifex_official.top10_opt.put", taifex_official.top10_opt, d["month"] or "", "賣權", t0)
     _t10c_src = "TAIFEX Proxy" if _t10c.get("via") == "proxy" else SRC_FX_OFF
     _t10p_src = "TAIFEX Proxy" if _t10p.get("via") == "proxy" else SRC_FX_OFF
+    _t10c_all = _timed_call("taifex_official.top10_all_opt.call",
+                            taifex_official.top10_all_opt, "買權", t0)
+    _t10p_all = _timed_call("taifex_official.top10_all_opt.put",
+                            taifex_official.top10_all_opt, "賣權", t0)
     _t10c_chg = _top10_change_with_fallback(d["month"] or "", t0, _t10c.get("net"),
                                          cur_date=_t10c.get("date"),
-                                         dataset="top10opt", callput="買權")
+                                         dataset="top10opt", callput="買權",
+                                         cur_all=_t10c_all)
     _t10p_chg = _top10_change_with_fallback(d["month"] or "", t0, _t10p.get("net"),
                                          cur_date=_t10p.get("date"),
-                                         dataset="top10opt", callput="賣權")
+                                         dataset="top10opt", callput="賣權",
+                                         cur_all=_t10p_all)
     _t10c_lbl = (f" ({_t10c_chg['prev_date']}→{_t10c_chg['cur_date']})" if _t10c_chg and _t10c_chg.get("chg") is not None else "")
     _t10p_lbl = (f" ({_t10p_chg['prev_date']}→{_t10p_chg['cur_date']})" if _t10p_chg and _t10p_chg.get("chg") is not None else "")
     for _label, _chg in (("買權前十大", _t10c_chg), ("賣權前十大", _t10p_chg)):
         if _chg and _chg.get("status") == "rollover_baseline_reset":
             _top10_rollover_notes.append(_label + "：" + _chg["reason"])
+        elif _chg and _chg.get("status") == "available_all_contract_substitute":
+            _top10_rollover_notes.append(
+                _label + "：換月日以所有契約合計變化替代（定義不同）")
     A(_tbl([("買權多方 OI", _fi(_t10c["buy"]), _t10c_src if _t10c["buy"] is not None else MISSING),
             ("買權空方 OI", _fi(_t10c["sell"]), _t10c_src if _t10c["sell"] is not None else MISSING),
             ("買權多空淨 OI", _f2s(_t10c["net"]), _t10c_src if _t10c["net"] is not None else MISSING),
@@ -2255,16 +2336,10 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
            ("項目", "口數", "資料來源")))
     A(f"- 資料日期：買權 {_t10c['date'] or MISSING}／賣權 {_t10p['date'] or MISSING} "
       f"(TypeOfTraders=0 全部交易人；契約月份 {_t10c['month'] or MISSING})")
-    _next_m_opt = _next_contract_month(d["month"] or "")
-    if _next_m_opt:
-        for _cp, _cur in (("買權", _t10c), ("賣權", _t10p)):
-            if not _cur.get("date"):
-                continue
-            _tn = _timed_call(f"taifex_official.top10_opt.next.{_cp}",
-                              taifex_official.top10_opt, _next_m_opt, _cp, t0)
-            _line = _top10_next_month_baseline_line(_cp, _tn, _next_m_opt, _cur["date"])
-            if _line:
-                A(_line)
+    for _cp, _all in (("買權", _t10c_all), ("賣權", _t10p_all)):
+        _line = _top10_all_baseline_line(_cp, _all, t0)
+        if _line:
+            A(_line)
     _opt_t10chg_missing = (not _t10c_chg or _t10c_chg.get("chg") is None or not _t10p_chg or _t10p_chg.get("chg") is None)
     _opt_t10_partial, _opt_t10_unav = _top10_oi_coverage(_t10c, _t10p)
     A("")

@@ -58,11 +58,11 @@ def _proxy_top10(kind: str, t0: str, month: str) -> dict | None:
         print(f"[INFO] proxy top10 不可用 ({kind})，改官方備援：{e}")
         return None
 
-def _get(path: str, timeout: int = 60):
+def _get(path: str, timeout: int = 60, attempts: int = 2):
     if path not in _cache:
         _cache[path] = []
         import time
-        for attempt in range(2):
+        for attempt in range(attempts):
             r = None
             try:
                 r = requests.get(BASE + path, headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
@@ -208,6 +208,134 @@ def top10_opt(month: str, callput: str, t0: str = "") -> dict:
     return {"date": _iso(r.get("Date", "")), "buy": b, "sell": s,
             "net": (b - s) if b is not None and s is not None else None,
             "month": r.get("SettlementMonth"), "via": "official", "callput": callput}
+
+def _all_contract_row(rows: list, t0: str) -> dict:
+    """所有契約合計列 (SettlementMonth=999912)，日期必須嚴格等於 T0。
+
+    OpenAPI 為 latest-only：歷史重跑時日期不符即拒收，不拿錯日合計
+    冒充當日基準 (2026-12-17 實測 999912 列與官網 CSV 999999 列
+    數值完全一致，屬同一序列)。
+    """
+    out = {"date": None, "buy": None, "sell": None, "net": None,
+           "month": "999912", "via": "official-all"}
+    expect = _iso(t0)
+    for r in rows:
+        if str(r.get("SettlementMonth")) != "999912":
+            continue
+        if _iso(r.get("Date", "")) != expect:
+            continue
+        b, s = _num(r.get("Top10Buy")), _num(r.get("Top10Sell"))
+        if b is None or s is None:
+            return out
+        return {"date": expect, "buy": b, "sell": s, "net": b - s,
+                "month": "999912", "via": "official-all"}
+    return out
+
+
+def top10_all_fut(t0: str) -> dict:
+    """TX 所有契約合計前十大 (換月替代基準用)。單次嘗試、15s 上限：
+    每日存檔路徑，失敗只影響換月替代，不拖垮主報告預算。"""
+    rows = [r for r in _get("/OpenInterestOfLargeTradersFutures",
+                            timeout=15, attempts=1)
+            if r.get("Contract") == "TX" and r.get("TypeOfTraders") == "0"]
+    return _all_contract_row(rows, t0)
+
+
+def top10_all_opt(callput: str, t0: str) -> dict:
+    """TXO 買權/賣權所有契約合計前十大 (換月替代基準用)。"""
+    rows = [r for r in _get("/OpenInterestOfLargeTradersOptions",
+                            timeout=15, attempts=1)
+            if r.get("Contract") == "TXO" and r.get("CallPut") == callput
+            and r.get("TypeOfTraders") == "0"]
+    out = _all_contract_row(rows, t0)
+    out["callput"] = callput
+    return out
+
+
+_csv_all_cache: dict = {}
+
+
+def _parse_large_trader_csv(text: str, contract: str, dates: set) -> dict:
+    """官網大額交易人 CSV -> {key: {date: {buy,sell,net}}}，只取
+    所有契約合計列 (到期月份 999999)、TypeOfTraders=0。key: futures/call/put。
+    任一目標列格式異常或多空恆等不成立，整包拒收回 {}。"""
+    reader = csv.reader(io.StringIO(text))
+    rows = [r for r in reader if r and any(c.strip() for c in r)]
+    if not rows:
+        return {}
+    header = [c.strip() for c in rows[0]]
+    try:
+        i_date = header.index("日期")
+        i_contract = header.index("商品(契約)")
+        i_month = header.index("到期月份(週別)")
+        i_type = header.index("交易人類別")
+        i_buy = header.index("前十大交易人買方")
+        i_sell = header.index("前十大交易人賣方")
+        i_cp = header.index("買賣權") if "買賣權" in header else None
+    except ValueError:
+        return {}
+    out: dict = {}
+    for r in rows[1:]:
+        if len(r) <= max(i_date, i_contract, i_month, i_type, i_buy, i_sell):
+            continue
+        if r[i_contract].strip() != contract:
+            continue
+        if r[i_month].strip() != "999999" or r[i_type].strip() != "0":
+            continue
+        d = r[i_date].strip().replace("/", "-")
+        if d not in dates:
+            continue
+        if contract == "TX":
+            key = "futures"
+        else:
+            cp = r[i_cp].strip() if i_cp is not None else ""
+            key = {"買權": "call", "賣權": "put"}.get(cp)
+            if key is None:
+                return {}
+        b, s = _num(r[i_buy]), _num(r[i_sell])
+        if b is None or s is None:
+            return {}
+        out.setdefault(key, {})[d] = {"buy": b, "sell": s, "net": b - s}
+    return out
+
+
+def large_trader_csv_all(prev_date: str, cur_date: str,
+                         timeout: int = 35) -> dict:
+    """官網 CSV 回補所有契約合計前十大 (僅換月缺基準路徑)。
+
+    期貨/選擇權兩檔並行下載 (實測各約 18-21s)，最壞以單檔 timeout
+    封頂，不循序疊加。回 {futures/call/put: {date: {buy,sell,net}}}；
+    任一檔失敗該 key 缺席，不推估。
+    """
+    cache_key = (prev_date, cur_date)
+    if cache_key in _csv_all_cache:
+        return _csv_all_cache[cache_key]
+    from concurrent.futures import ThreadPoolExecutor
+
+    dates = {prev_date, cur_date}
+    form = {"queryStartDate": prev_date.replace("-", "/"),
+            "queryEndDate": cur_date.replace("-", "/")}
+
+    def _fetch(url: str, contract: str) -> dict:
+        try:
+            r = requests.post(url, data=form, headers=HEADERS,
+                              timeout=timeout)
+            r.raise_for_status()
+            return _parse_large_trader_csv(
+                r.content.decode("cp950", errors="replace"), contract, dates)
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] large trader CSV {contract} failed: {e}")
+            return {}
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        fut_f = pool.submit(
+            _fetch, "https://www.taifex.com.tw/cht/3/largeTraderFutDown", "TX")
+        fut_o = pool.submit(
+            _fetch, "https://www.taifex.com.tw/cht/3/largeTraderOptDown", "TXO")
+        out = {**fut_f.result(), **fut_o.result()}
+    _csv_all_cache[cache_key] = out
+    return out
+
 
 def putcall_history() -> dict:
     """依日期排序的 P/C 歷史。回傳 {rows: [{date, vol_ratio, oi_ratio}], via}。
