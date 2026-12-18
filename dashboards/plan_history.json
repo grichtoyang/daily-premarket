@@ -1570,7 +1570,7 @@
       "source": "forward",
       "direction": "long",
       "direction_label": "偏多",
-      "bias": 51,
+      "bias": 52,
       "anchor": 40075.0,
       "anchor_label": "夜盤收",
       "night_relation": "diverge",
@@ -1583,13 +1583,13 @@
           "strength": "強"
         },
         {
-          "label": "夜盤高＋前波高 11-24＋爆量日高 11-25＋整數關卡",
+          "label": "夜盤高＋前波高 11-24＋整數關卡",
           "price": 40111.0,
           "side": "resistance",
           "strength": "強"
         },
         {
-          "label": "Gamma Wall＋20MA",
+          "label": "Gamma Wall＋20MA＋20日量加權均價",
           "price": 39000.0,
           "side": "support",
           "strength": "強"
@@ -1663,17 +1663,16 @@
             ]
           },
           {
-            "label": "夜盤高＋前波高 11-24＋爆量日高 11-25＋整數關卡",
+            "label": "夜盤高＋前波高 11-24＋整數關卡",
             "price": 40111.0,
             "side": "resistance",
             "strength": "強",
             "stars": 3,
-            "evidence_count": 4,
+            "evidence_count": 3,
             "evidence_groups": [
               "前波高/低",
               "夜盤高/低",
-              "整數關卡",
-              "量價（爆量日）"
+              "整數關卡"
             ],
             "band_low": 40111.0,
             "band_high": 40111.0,
@@ -1691,11 +1690,6 @@
                 "price": 40180.38
               },
               {
-                "label": "爆量日高 11-25",
-                "kind": "volume_day_high",
-                "price": 39983.91
-              },
-              {
                 "label": "整數關卡",
                 "kind": "round_number",
                 "price": 40000
@@ -1703,15 +1697,16 @@
             ]
           },
           {
-            "label": "Gamma Wall＋20MA",
+            "label": "Gamma Wall＋20MA＋20日量加權均價",
             "price": 39000.0,
             "side": "support",
             "strength": "強",
             "stars": 3,
-            "evidence_count": 2,
+            "evidence_count": 3,
             "evidence_groups": [
               "均線",
-              "選擇權牆"
+              "選擇權牆",
+              "量價（VWAP）"
             ],
             "band_low": 39000.0,
             "band_high": 39000.0,
@@ -1727,6 +1722,11 @@
                 "label": "20MA",
                 "kind": "ma20",
                 "price": 38849.79
+              },
+              {
+                "label": "20日量加權均價",
+                "kind": "vwap20",
+                "price": 38872.59
               }
             ]
           }
