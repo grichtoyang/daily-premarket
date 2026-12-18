@@ -15,6 +15,7 @@ https://taifex.grichtoyang.workers.dev/
 """
 from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
+import math
 import sys
 from datetime import datetime
 import requests
@@ -957,6 +958,39 @@ def _snapshot_txo_chain(t0: str) -> list:
     return rows if _valid_chain_rows(rows) else []
 
 
+def _snapshot_gex(t0: str) -> dict | None:
+    """Snapshot-first GEX (Worker V2.0, 2026-12-18): GEX detail computed
+    at T0-evening collection and stored in the bundle is the source of
+    record; the live gamma endpoint only fills gaps. Previously GEX
+    existed only as a live morning computation, so a sick upstream at
+    08:30 blanked it even with a complete bundle (2026-12-18).
+    Strict bundle date == T0, gex content date == T0, whole-payload
+    identity validation. Returns endpoint-shaped payload or None.
+    Budget: shares the cached bundle read with _snapshot_txo_chain
+    (one 10s KV read worst case for both)."""
+    bundle = snapshot_bundle(t0, timeout=SNAPSHOT_CHAIN_TIMEOUT_S, attempts=1)
+    if not bundle or bundle.get("date") != t0:
+        return None
+    gex = (bundle.get("data") or {}).get("gex")
+    if not isinstance(gex, dict) or gex.get("found") is not True:
+        return None
+    if gex.get("date") != t0:
+        return None
+    if not _valid_gex_levels(gex.get("levels")):
+        return None
+    for key in ("net_gex_1pct", "gross_gex_1pct"):
+        value = gex.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(float(value)):
+            return None
+    wall = (gex.get("gamma_wall") or {}).get("strike")
+    if isinstance(wall, bool) or not isinstance(wall, (int, float)) \
+            or not math.isfinite(float(wall)) or wall <= 0:
+        return None
+    return {"ok": True, "date": t0, "data": gex,
+            "source": "snapshot_bundle"}
+
+
 def _prev_report_baseline(t1: str) -> dict:
     """Previous published DATA_REPORT as baseline source of record.
 
@@ -1281,9 +1315,17 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
         elif _d is not None and _d != _today:
             notes.append(f"{_ep} 回傳資料日期 {_d} 與預期夜盤交易日 {_today} 不一致，視為非本次夜盤節次，不採用")
             P[_ep] = None
+    # GEX 快照優先 (Worker V2.0)：傍晚 bundle 的 GEX 明細為真相來源，
+    # 即時 gamma 端點只補缺。快照命中時完全跳過慢端點。
     # Gamma 端點需 TAIEX 收盤 (FMTQIK 落後約一日)：僅查詢 T0 一次，上游 502 則標 unavailable，不再跑 T-1/T-2
     g_pay, g_date = None, None
-    _p = _fetch("options-gamma-levels", t0)
+    _snap_gex = _snapshot_gex(t0)
+    if _snap_gex is not None:
+        _p = _snap_gex
+        notes.append("GEX 來源：Worker 快照 bundle"
+                     f"（傍晚收集，資料日期 {t0}，快照優先）")
+    else:
+        _p = _fetch("options-gamma-levels", t0)
     _w, _f = None, None
     if _p is not None and (_p.get("date") or t0) == t0:
         _gd = (_p or {}).get("data") or {}
