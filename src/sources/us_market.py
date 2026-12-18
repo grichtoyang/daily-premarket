@@ -80,6 +80,9 @@ def quote(sym: str, expected_date: str | None = None) -> dict:
     result = None
     for attempt, host in enumerate(QUOTE_HOSTS, 1):
         if attempt > 1:
+            # #247: never sleep/retry past the domain slice or deadline.
+            if _budget.cap(1, tier=0, domain=_budget.MARKET_QUOTES_DOMAIN) is None:
+                break
             time.sleep(QUOTE_RETRY_BACKOFF_SECONDS)
         current = _quote_attempt(sym, expected_date, host, attempt)
         if current["ok"]:
@@ -110,7 +113,7 @@ def _quote_attempt(sym: str, expected_date: str | None, host: str, attempt: int)
         r = requests.get(
             f"https://{host}/v8/finance/chart/{sym}?interval=1d&range=1mo",
             headers={**HEADERS, "Accept": "application/json"},
-            timeout=_budget.require(QUOTE_TIMEOUT_SECONDS, tier=1, label='us_quote'),
+            timeout=_budget.require(QUOTE_TIMEOUT_SECONDS, tier=0, label='us_quote', domain=_budget.MARKET_QUOTES_DOMAIN),
         )
         r.raise_for_status()
         out["retrieved_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -179,7 +182,7 @@ def _quote_chart_meta(sym: str, expected_date: str) -> dict | None:
                 f"https://{host}/v8/finance/chart/{sym}",
                 params={"range": "5d", "interval": "1d", "includePrePost": "false"},
                 headers={**HEADERS, "Accept": "application/json"},
-                timeout=_budget.require(15, tier=1, label='us_chart_meta'),
+                timeout=_budget.require(15, tier=0, label='us_chart_meta', domain=_budget.MARKET_QUOTES_DOMAIN),
             )
             r.raise_for_status()
             res = (r.json().get("chart", {}).get("result") or [None])[0]
@@ -401,7 +404,7 @@ def _quote_stockq(symbol: str, expected_date: str) -> dict | None:
     try:
         r = requests.get(
             f"https://m.stockq.org/index/{code}.php",
-            headers=_STOCKQ_HEADERS, timeout=_budget.require(20, tier=1, label='stockq'),
+            headers=_STOCKQ_HEADERS, timeout=_budget.require(20, tier=0, label='stockq', domain=_budget.MARKET_QUOTES_DOMAIN),
         )
         r.raise_for_status()
         rows = _stockq_parse_history(r.text)

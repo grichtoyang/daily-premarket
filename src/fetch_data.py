@@ -263,14 +263,14 @@ def _treasury_coverage(yields: dict) -> tuple[list[str], list[str]]:
     return partial, unavailable
 
 
-def _validate_market_quote_completeness(text: str) -> None:
-    """Do not publish a DATA_REPORT whose required market quote table has missing cells."""
+def _market_quote_missing_rows(text: str) -> list[str]:
+    """Names of 重要市場 table rows containing unavailable cells."""
     lines = text.splitlines()
     try:
         start = lines.index("## 二、重要市場")
         end = lines.index("## 三、期貨")
     except ValueError:
-        return  # Required-section validation reports the structural error separately.
+        return []
     missing_rows = []
     for line in lines[start + 1:end]:
         if not line.lstrip().startswith("|"):
@@ -278,11 +278,27 @@ def _validate_market_quote_completeness(text: str) -> None:
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if any(cell.lower() == MISSING for cell in cells):
             missing_rows.append(cells[0] if cells else "unknown")
+    return missing_rows
+
+
+def _validate_market_quote_completeness(text: str) -> list[str]:
+    """Report missing core-quote rows loudly; never fail the whole run.
+
+    Policy (#247): core quotes are protected by scheduling (fetched
+    first, reserved budget slice), not by rejecting the report.
+    Raising here discarded an otherwise complete report and made the
+    workflow shell retry the full fetch (sleep 90 + attempt 2),
+    doubling runtime past the cap. If upstream truly has no quote,
+    the report publishes with honest unavailable cells plus the loud
+    note build() inserts; structural validation still raises.
+    Returns the missing row names (empty when complete).
+    """
+    missing_rows = _market_quote_missing_rows(text)
     if missing_rows:
         labels = "、".join(dict.fromkeys(missing_rows))
-        raise ValueError(
-            f"DATA_REPORT 重要市場行情仍有缺值 ({len(missing_rows)} 列)：{labels}"
-        )
+        print(f"[WARN] DATA_REPORT 重要市場行情缺值 ({len(missing_rows)} 列)："
+              f"{labels}（誠實 unavailable 發布，不觸發全量重試）", flush=True)
+    return missing_rows
 
 def _add3(a, b, c):
     """Return a complete three-party total; never present a partial sum as the total."""
@@ -1500,6 +1516,19 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     if not _budget.active():
         _budget.start()  # direct build() callers; main() starts earlier
     now = datetime.now(TAIPEI).strftime("%Y-%m-%d %H:%M:%S")
+    # #247 scheduling root fix: core market quotes (Asia/US/yields/
+    # ADR/crypto) fetch FIRST inside a reserved budget slice that
+    # spot/TAIFEX optional paths cannot consume; the slice also caps
+    # quotes so a Yahoo hang cannot starve the rest. Previously spot
+    # (tier 0) ran first and exhausted the deadline, quotes degraded
+    # with remaining=0, validation failed, shell retried everything.
+    _budget.reserve_domain(_budget.MARKET_QUOTES_DOMAIN,
+                           _budget.MARKET_QUOTES_SLICE_S)
+    try:
+        mk = _timed_call("us_market.get_all", us_market.get_all, expected_date=t0)
+        y = _timed_call("treasury.get_yields", treasury.get_yields)
+    finally:
+        _budget.release_domain(_budget.MARKET_QUOTES_DOMAIN)
     s = _timed_call("spot.build", spot.build, t0)
     tx, lb, ob = s["taiex"], s["listed_breadth"], s["otc_breadth"]
     inst, mg, sb, to = s["inst"], s["margin"], s["sbl"], s["turnover"]
@@ -1624,7 +1653,14 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A("")
     A("## 二、重要市場")
     A("")
-    mk = _timed_call("us_market.get_all", us_market.get_all, expected_date=t0)
+    _mq_partial, _mq_unavail = _market_coverage(mk)
+    _ty_partial, _ty_unavail = _treasury_coverage(y)
+    _mq_missing = _mq_unavail + _ty_unavail
+    if _mq_missing:
+        A(f"- ⚠️ 重要市場核心行情缺值 {len(_mq_missing)} 欄："
+          f"{'、'.join(_mq_missing)}（上游未取得，誠實 unavailable，不推估；"
+          "其餘章節照常發布）")
+        A("")
     _asia_note = _asia_stale_note(mk, t0)
     _adr_note = _adr_stale_note(mk)
     titles = {"美股指數": ("美股指數", "收盤／最新值"), "亞洲主要指數": ("亞洲主要指數", "收盤／最新值"),
@@ -1642,13 +1678,6 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         A("")
         A(_market_quote_table(rows, col))
         A("")
-    if _budget.cap(1, tier=2) is None:
-        _budget.degrade("treasury")
-        y = {k: {"yield": None, "chg": None, "date": None,
-                 "source": "unavailable (reason=budget)", "ok": False}
-             for k in ("2Y", "10Y", "20Y", "30Y")}
-    else:
-        y = _timed_call("treasury.get_yields", treasury.get_yields)
     num += 1
     A(f"### {num}. 美國國債殖利率")
     A("")

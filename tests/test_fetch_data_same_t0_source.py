@@ -82,15 +82,17 @@ class SameT0SourceAttributionTests(unittest.TestCase):
         self.assertEqual(partial, [])
         self.assertEqual(unavailable, [])
 
-    def test_market_report_validator_rejects_unavailable_market_quote(self):
+    def test_market_report_validator_reports_unavailable_market_quote(self):
+        # #247 policy: missing core quotes publish honestly with a loud
+        # note; validation returns the rows instead of failing the run
+        # (raising triggered a full shell retry past the time cap).
         text = """## 二、重要市場
 | 項目 | 價格 | 漲跌 |
 |---|---|---|
 | 台積電ADR | unavailable | unavailable |
 ## 三、期貨
 """
-        with self.assertRaisesRegex(ValueError, "重要市場行情仍有缺值"):
-            _validate_market_quote_completeness(text)
+        self.assertEqual(_validate_market_quote_completeness(text), ["台積電ADR"])
 
     def test_market_report_validator_accepts_complete_market_quote(self):
         text = """## 二、重要市場
@@ -99,7 +101,7 @@ class SameT0SourceAttributionTests(unittest.TestCase):
 | 台積電ADR | 353.34 | +11.00 |
 ## 三、期貨
 """
-        _validate_market_quote_completeness(text)
+        self.assertEqual(_validate_market_quote_completeness(text), [])
 
     def test_raw_chain_oi_and_model_eligible_oi_are_reconciled_separately(self):
         levels = [

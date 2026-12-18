@@ -8,9 +8,18 @@ approaches, low-priority datasets degrade to honest unavailable
 (reason=budget) instead of silently breaching the cap.
 
 Priority tiers (lower = protected longer):
-  0 core      spot, TAIFEX bundle/core endpoints, night anchor
-  1 important US/Asia quotes, Top10, institutional backups
-  2 optional  treasury detail, news bodies, historical fallbacks
+  0 core      spot, TAIFEX bundle/core endpoints, night anchor,
+              core market quotes (Asia/US/yields/ADR/crypto)
+  1 important Top10, institutional backups
+  2 optional  news bodies, historical fallbacks
+
+Domain partitions (#247, 2026-12-18): tier alone did not protect
+market quotes -- spot (tier 0) ran first and consumed the whole
+deadline, so quotes (then tier 1) degraded with remaining=0 and
+validation failed the run. Core quotes now fetch FIRST inside a
+reserved domain slice (MARKET_QUOTES_SLICE_S): non-domain segments
+cannot consume the slice, and domain segments cannot exceed it, so
+neither side can starve the other under compound failure.
 
 Budget math (pinned in tests): the 180s cap is the whole fetch JOB,
 not just this process. Measured overhead outside build() was ~41s
@@ -41,10 +50,13 @@ JOB_START_ENV = "DAILY_DATA_JOB_START_EPOCH"
 # Seconds kept in reserve for higher-priority work when a tier starts.
 TIER_RESERVE_S = {0: 0.0, 1: 25.0, 2: 60.0}
 MIN_SEGMENT_S = 3.0
+MARKET_QUOTES_DOMAIN = 'market_quotes'
+MARKET_QUOTES_SLICE_S = 50.0
 
 _lock = threading.Lock()
 _deadline: float | None = None
 _degraded: list[str] = []
+_reservations: dict[str, dict] = {}
 
 
 class BudgetDegraded(Exception):
@@ -81,6 +93,7 @@ def start(total_s: float | None = None) -> None:
     with _lock:
         _deadline = time.monotonic() + total_s
         _degraded.clear()
+        _reservations.clear()
     print(f"[BUDGET] process budget {total_s:.0f}s "
           f"(job cap {JOB_CAP_S:.0f}s incl. overhead/render/commit reserves)",
           flush=True)
@@ -95,6 +108,32 @@ def reset() -> None:
     with _lock:
         _deadline = None
         _degraded.clear()
+        _reservations.clear()
+
+
+def reserve_domain(name: str, slice_s: float) -> None:
+    """Reserve a budget slice for one domain (partition, both ways).
+
+    Until release_domain(name): segments tagged domain=name may use
+    at most slice_s (their own deadline), and every other segment's
+    cap leaves the unconsumed slice untouched. No-op without an
+    active budget (unit tests / builder).
+    """
+    if _deadline is None:
+        return
+    now = time.monotonic()
+    with _lock:
+        _reservations[name] = {
+            'slice': float(slice_s),
+            'deadline': min(_deadline, now + float(slice_s)),
+        }
+    print(f"[BUDGET] reserve domain={name} slice={slice_s:.0f}s "
+          f"remaining={remaining()}s", flush=True)
+
+
+def release_domain(name: str) -> None:
+    with _lock:
+        _reservations.pop(name, None)
 
 
 def remaining() -> float | None:
@@ -103,17 +142,28 @@ def remaining() -> float | None:
     return max(0.0, _deadline - time.monotonic())
 
 
-def cap(timeout: float, tier: int = 1) -> float | None:
+def cap(timeout: float, tier: int = 1, domain: str | None = None) -> float | None:
     """Effective timeout for a segment, or None to degrade (skip).
 
     Without an active budget (unit tests, builder) returns timeout
     unchanged. With a budget, timeout is min(requested, remaining -
-    tier reserve); below MIN_SEGMENT_S the segment is degraded.
+    tier reserve - other domains' unconsumed slices); a domain
+    segment is additionally bounded by its own slice deadline.
+    Below MIN_SEGMENT_S the segment is degraded.
     """
     rem = remaining()
     if rem is None:
         return timeout
+    now = time.monotonic()
+    with _lock:
+        reservations = dict(_reservations)
     allowed = rem - TIER_RESERVE_S.get(tier, 25.0)
+    for name, res in reservations.items():
+        slice_left = max(0.0, min(res['slice'], res['deadline'] - now))
+        if name == domain:
+            allowed = min(allowed, slice_left)
+        else:
+            allowed -= slice_left
     if allowed < MIN_SEGMENT_S:
         return None
     return max(MIN_SEGMENT_S, min(float(timeout), allowed))
@@ -132,13 +182,14 @@ def degraded() -> list[str]:
         return list(_degraded)
 
 
-def require(timeout: float, tier: int = 1, label: str = "segment") -> float:
+def require(timeout: float, tier: int = 1, label: str = "segment",
+            domain: str | None = None) -> float:
     """Effective timeout, or raise BudgetDegraded to skip the fetch.
 
     Replacement for ``cap(...) or 3``: past the deadline the dataset
     degrades to honest unavailable instead of starting another request.
     """
-    capped = cap(timeout, tier=tier)
+    capped = cap(timeout, tier=tier, domain=domain)
     if capped is None:
         degrade(label)
         raise BudgetDegraded(label)
