@@ -27,7 +27,7 @@ def _proxy_top10(kind: str, t0: str, month: str) -> dict | None:
         params["type"] = kind
     try:
         r = requests.get(f"{base}/{ep}", params=params,
-                         headers={**HEADERS, "accept": "application/json"}, timeout=_budget.require(30, tier=1, label='taifex_official'))
+                         headers={**HEADERS, "accept": "application/json"}, timeout=_budget.require(30, tier=0, label='taifex_official_top10'))
         if r.status_code != 200:
             return None
         j = r.json()
@@ -59,7 +59,7 @@ def _proxy_top10(kind: str, t0: str, month: str) -> dict | None:
         print(f"[INFO] proxy top10 不可用 ({kind})，改官方備援：{e}")
         return None
 
-def _get(path: str, timeout: int = 25, attempts: int = 2):
+def _get(path: str, timeout: int = 25, attempts: int = 2, tier: int = 1):
     if path not in _cache:
         _cache[path] = []
         import time
@@ -67,7 +67,7 @@ def _get(path: str, timeout: int = 25, attempts: int = 2):
             r = None
             try:
                 r = requests.get(BASE + path, headers={**HEADERS, "accept": "application/json"},
-                                 timeout=_budget.require(timeout, tier=1, label='taifex_official_get'))
+                                 timeout=_budget.require(timeout, tier=tier, label='taifex_official_get'))
                 r.raise_for_status()
                 try:
                     j = r.json()
@@ -138,6 +138,8 @@ def _get(path: str, timeout: int = 25, attempts: int = 2):
                         f"body_length={len(r.text)}"
                     )
                 time.sleep(3)
+            except _budget.BudgetDegraded:
+                break  # 預算降級：不再睡眠/重試，誠實 unavailable
             except Exception as e:  # noqa: BLE001
                 if path == "/OpenInterestOfLargeTradersOptions" and r is not None:
                     preview = " ".join(r.text[:240].split())
@@ -179,7 +181,7 @@ def top10_fut(month: str, t0: str = "") -> dict:
             return {"date": _iso(p["date"]), "buy": b, "sell": s, "net": p["net"],
                     "month": p["month"], "via": "proxy"}
     out = {"date": None, "buy": None, "sell": None, "net": None, "month": None, "via": "official"}
-    rows = [r for r in _get("/OpenInterestOfLargeTradersFutures")
+    rows = [r for r in _get("/OpenInterestOfLargeTradersFutures", tier=0)
             if r.get("Contract") == "TX" and r.get("TypeOfTraders") == "0"]
     r = _pick(rows, month)
     if not r:
@@ -200,7 +202,7 @@ def top10_opt(month: str, callput: str, t0: str = "") -> dict:
             b, s = p["buy"], p["sell"]
             return {"date": _iso(p["date"]), "buy": b, "sell": s, "net": p["net"],
                     "month": p["month"], "via": "proxy", "callput": callput}
-    rows = [r for r in _get("/OpenInterestOfLargeTradersOptions")
+    rows = [r for r in _get("/OpenInterestOfLargeTradersOptions", tier=0)
             if r.get("Contract") == "TXO" and r.get("CallPut") == callput
             and r.get("TypeOfTraders") == "0"]
     r = _pick(rows, month)
@@ -238,7 +240,7 @@ def top10_all_fut(t0: str) -> dict:
     """TX 所有契約合計前十大 (換月替代基準用)。單次嘗試、15s 上限：
     每日存檔路徑，失敗只影響換月替代，不拖垮主報告預算。"""
     rows = [r for r in _get("/OpenInterestOfLargeTradersFutures",
-                            timeout=15, attempts=1)
+                            timeout=15, attempts=1, tier=0)
             if r.get("Contract") == "TX" and r.get("TypeOfTraders") == "0"]
     return _all_contract_row(rows, t0)
 
@@ -246,7 +248,7 @@ def top10_all_fut(t0: str) -> dict:
 def top10_all_opt(callput: str, t0: str) -> dict:
     """TXO 買權/賣權所有契約合計前十大 (換月替代基準用)。"""
     rows = [r for r in _get("/OpenInterestOfLargeTradersOptions",
-                            timeout=15, attempts=1)
+                            timeout=15, attempts=1, tier=0)
             if r.get("Contract") == "TXO" and r.get("CallPut") == callput
             and r.get("TypeOfTraders") == "0"]
     out = _all_contract_row(rows, t0)

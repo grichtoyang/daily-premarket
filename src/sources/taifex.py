@@ -56,11 +56,12 @@ def _missing_night_fields(night: dict) -> list[str]:
 
 # F1（2026-10-19）：快照 bundle memoize。build() 的 Chain／法人部位使用 T-1 快照；
 # 前十大 OpenAPI 內容落後一交易日，因此 snap_top10_change() 讀取 T0 Worker 快照。
-# 同一進程內重複請求同一 (proxy, date) 只快取成功結果；
-# 失敗仍每次重抓（不把一次上游故障釘成永久 unavailable）。
+# 同一進程內同一 (proxy, date) 只讀一次：成功與失敗皆快取
+# （2026-12-18：seed 已成功讀入，後段第二次讀取卻被預算降級成
+# unavailable，敘事自相矛盾；單次讀取為真相，永不重抓）。
 # 呼叫端只讀不寫（build 取 .get/.items、snap_top10_change 複製 list 後才 sort），
 # 故直接回傳同一物件，不做昂貴的深拷貝。
-_SNAP_CACHE: dict[tuple, dict] = {}
+_SNAP_CACHE: dict[tuple, dict | None] = {}
 
 _LAST_FETCH_ERRORS: dict[str, dict] = {}
 
@@ -1291,17 +1292,20 @@ def snapshot_bundle(date: str, timeout: int = 40, attempts: int = 2) -> dict | N
     """讀 worker 快照 (V1.4+ /snapshots/bundle)。未部署/無資料回 None。
     日盤部位類僅當 collected_at 與標示日期同日才可信 (cron 當日收盤後收集；
     手動回填舊日期時其無日期源實為抓取當下值，不可採用)。
-    F1：同 (proxy, date) 命中 _SNAP_CACHE 直接回傳（只快取成功結果）。"""
+    F1：同 (proxy, date) 只讀一次，成功/失敗皆快取；快取命中在
+    預算檢查之前（已讀入的 bundle 不得因後段預算耗盡被降級成
+    unavailable——seed 成功而敘事說快照不可用即此矛盾）。"""
     import os, time
-    _capped = _budget.cap(timeout, tier=0)
-    if _capped is None:
-        _budget.degrade(f"snapshot:{date}")
-        return None
-    timeout = _capped
     base = os.getenv("TAIFEX_PROXY_BASE_URL", BASE).rstrip("/")
     _ck = (base, date)
     if _ck in _SNAP_CACHE:
         return _SNAP_CACHE[_ck]
+    _capped = _budget.cap(timeout, tier=0)
+    if _capped is None:
+        _budget.degrade(f"snapshot:{date}")
+        _SNAP_CACHE[_ck] = None
+        return None
+    timeout = _capped
     for _try in range(max(1, attempts)):
         try:
             r = requests.get(f"{base}/snapshots/bundle", params={"date": date},
@@ -1345,6 +1349,7 @@ def snapshot_bundle(date: str, timeout: int = 40, attempts: int = 2) -> dict | N
             print(f"[INFO] snapshot 不可用 (try {_try + 1})：{e}")
             if _try + 1 < max(1, attempts):
                 time.sleep(5)
+    _SNAP_CACHE[_ck] = None
     return None
 
 def _prev_dates(t0: str, n: int = 5) -> list[str]:

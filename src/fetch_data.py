@@ -179,7 +179,7 @@ def _stamp_real_missing(text: str) -> str:
     import re as _re
     text = _re.sub(r"^- 真實缺失：.*\n", "", text, flags=_re.M)
     n = count_real_missing_cells(text)
-    line = f"- 真實缺失：{n} 格（unavailable 格，扣除說明文字；未取得欄位清單為欄位盤點，非格數）"
+    line = f"- 真實缺失：{n} 格（保護合併後最終 unavailable 格，扣除說明文字；下方未取得欄位為本次抓取盤點，非最終格數）"
     if "\n- 未取得欄位 (" in text:
         return text.replace("\n- 未取得欄位 (", f"\n{line}\n- 未取得欄位 (", 1)
     return text.rstrip("\n") + "\n" + line + "\n"
@@ -190,7 +190,8 @@ def _coverage_status_lines(partial: list[str], unavailable: list[str]) -> list[s
     unavailable_fields = list(dict.fromkeys(unavailable or []))
     return [
         f"- 部分取得欄位 ({len(partial_fields)})：{', '.join(partial_fields) if partial_fields else '無'}",
-        f"- 未取得欄位 ({len(unavailable_fields)})：{', '.join(unavailable_fields) if unavailable_fields else '無'}",
+        f"- 未取得欄位 ({len(unavailable_fields)})：{', '.join(unavailable_fields) if unavailable_fields else '無'}"
+        "（本次抓取盤點；保護合併後最終值見表格，沿用前版者來源欄標示「沿用前版」）",
     ]
 
 def _snapshot_coverage_fields(bundle: dict) -> tuple[str, str, list[str] | None, list[str] | None]:
