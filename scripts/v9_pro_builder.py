@@ -1517,15 +1517,21 @@ def parse_data_report(report_path):
     # from the report's own source labels (not header boilerplate that
     # merely describes a backup). Real missing = unavailable cells
     # excluding the "失敗標 unavailable，不推估" explanation lines.
+    # Single missing definition (shared with fetch_data.count_real_missing_cells):
+    # unavailable cells excluding boilerplate. Prefer the report's stamped
+    # 真實缺失 line; historical reports without it use the identical formula.
+    _stamped = re.search(r'^- 真實缺失：(\d+) 格', text, re.M)
     _boilerplate = sum(line.count('unavailable') for line in text.splitlines()
-                       if '失敗標 unavailable' in line)
+                       if '失敗標 unavailable' in line
+                       or line.startswith('- 真實缺失：'))
     source_flags = {
         'stockq': 'StockQ 備援' in text,
         'tpex_openapi': ('TPEx OpenAPI tpex_mainborad_highlight' in text
                          or 'TPEx OpenAPI tpex_margin_sbl（上櫃）' in text),
         'top10_prev_report': '前日報告基準' in text,
         'treasury_yieldxml': bool(re.search(r'yield\.xml（[^）]*備援）', text)),
-        'real_missing_count': max(0, text.count('unavailable') - _boilerplate),
+        'real_missing_count': (int(_stamped.group(1)) if _stamped else
+                               max(0, text.count('unavailable') - _boilerplate)),
     }
 
     return {

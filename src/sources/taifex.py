@@ -1226,7 +1226,7 @@ def _night_ohlc(t0: str, month: str | None, session: str = "全日", now=None) -
     if month:
         try:
             r = requests.get(f"{base}/futures-night-ohlc", params={"date": query_date, "month": month},
-                             headers={**HEADERS, "accept": "application/json"}, timeout=_budget.cap(30, tier=0) or 3)
+                             headers={**HEADERS, "accept": "application/json"}, timeout=_budget.require(30, tier=0, label='night_ohlc'))
             print(f"[NIGHT_OHLC] proxy status={r.status_code} query_date={query_date} month={month}")
             if r.status_code == 200:
                 j = r.json()
@@ -1473,14 +1473,14 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     else:
         for _d in _prev_dates(t0, 2):
             if kl_pay is None:
-                _p = _fetch("options-key-levels", _d, timeout=_budget.cap(25, tier=1) or 3)
+                _p = _fetch("options-key-levels", _d, timeout=25)
                 if _p is not None and (_p.get("date") or _d) != _d:
                     notes.append(f"options-key-levels 回傳日期 {_p.get('date')} 與查詢 {_d} 不符，拒收（牆位日期標籤一致性）")
                     _p = None
                 if (((_p or {}).get("data") or {}).get("call_wall") or {}).get("strike") is not None:
                     kl_pay, kl_date = _p, _d
             if cp_pay is None:
-                _p = P["options-market-structure-compact"] if _d == t0 else _fetch("options-market-structure-compact", _d, timeout=_budget.cap(25, tier=1) or 3)
+                _p = P["options-market-structure-compact"] if _d == t0 else _fetch("options-market-structure-compact", _d, timeout=25)
                 if _p is not None and (_p.get("date") or _d) != _d:
                     notes.append(f"options-market-structure-compact 回傳日期 {_p.get('date')} 與查詢 {_d} 不符，拒收（牆位日期標籤一致性）")
                     _p = None

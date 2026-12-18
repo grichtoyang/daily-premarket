@@ -4,6 +4,7 @@ from datetime import datetime
 import math
 import re
 from src.utils import fetch_with_retry as _fetch
+from src import budget as _budget
 
 MI_INDEX_URL = "https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX"
 BFI82U_URL = "https://www.twse.com.tw/rwd/zh/fund/BFI82U"
@@ -30,7 +31,8 @@ def _proxy_institutional(date8: str) -> dict | None:
         import requests
         from src.utils import HEADERS
         r = requests.get(f"{base}/institutional", params={"date": date8},
-                         headers={**HEADERS, "accept": "application/json"}, timeout=20)
+                         headers={**HEADERS, "accept": "application/json"},
+                         timeout=_budget.require(20, tier=0, label='twse_institutional'))
         if r.status_code != 200:
             return None
         j = r.json()

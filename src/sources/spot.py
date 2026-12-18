@@ -13,6 +13,7 @@
 from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from src.sources import twse, twse_proxy, spot_raw, finmind, histock, listed_maint_ratio, blave_maint_ratio
+from src import budget as _budget
 
 def _institutional_matches_t0(inst: dict, date8: str) -> bool:
     return (
@@ -174,7 +175,7 @@ def _get_margin_ratio(t0: str, env=None) -> dict:
     values = os.environ if env is None else env
 
     try:
-        self_result = listed_maint_ratio.get(t0, timeout=SELF_BUILT_RATIO_TIMEOUT)
+        self_result = listed_maint_ratio.get(t0, timeout=_budget.require(SELF_BUILT_RATIO_TIMEOUT, tier=1, label='maint_ratio_self'))
     except Exception as exc:
         self_result = {"ok": False, "date": None, "ratio": None,
                        "reason": f"{type(exc).__name__}: {exc}"}
@@ -194,7 +195,7 @@ def _get_margin_ratio(t0: str, env=None) -> dict:
         )
 
     try:
-        blave_result = blave_maint_ratio.get(t0, timeout=BLAVE_RATIO_TIMEOUT)
+        blave_result = blave_maint_ratio.get(t0, timeout=_budget.require(BLAVE_RATIO_TIMEOUT, tier=1, label='maint_ratio_blave'))
     except Exception as exc:
         blave_result = {"ok": False, "date": None, "ratio": None,
                         "reason": f"{type(exc).__name__}: {exc}"}

@@ -157,6 +157,33 @@ def _combine_source_labels(*sources: str) -> str:
     return "／".join(dict.fromkeys(s for s in sources if s and s != MISSING)) or MISSING
 
 
+def count_real_missing_cells(text: str) -> int:
+    """Single missing-data definition shared by report, JSON and lamp.
+
+    Real missing = ``unavailable`` cells in the report, excluding the
+    boilerplate explanation lines (``失敗標 unavailable，不推估``) and
+    this count line itself. The 未取得欄位 list is a field inventory
+    (grouped names), NOT the missing count -- the two numbers differed
+    (3 fields vs 12 cells on 2026-12-18) and confused口徑.
+    """
+    total = 0
+    for line in text.splitlines():
+        if "失敗標 unavailable" in line or line.startswith("- 真實缺失："):
+            continue
+        total += line.count("unavailable")
+    return total
+
+
+def _stamp_real_missing(text: str) -> str:
+    """Insert/refresh the machine-readable 真實缺失 line before 未取得欄位."""
+    import re as _re
+    text = _re.sub(r"^- 真實缺失：.*\n", "", text, flags=_re.M)
+    n = count_real_missing_cells(text)
+    line = f"- 真實缺失：{n} 格（unavailable 格，扣除說明文字；未取得欄位清單為欄位盤點，非格數）"
+    if "\n- 未取得欄位 (" in text:
+        return text.replace("\n- 未取得欄位 (", f"\n{line}\n- 未取得欄位 (", 1)
+    return text.rstrip("\n") + "\n" + line + "\n"
+
 def _coverage_status_lines(partial: list[str], unavailable: list[str]) -> list[str]:
     """Render partial and unavailable fields as separate, explicit DATA_REPORT lists."""
     partial_fields = list(dict.fromkeys(partial or []))
@@ -1011,6 +1038,22 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                 )
                 if _settled_wall_row:
                     old = None
+                # GEX is a model output tied to this run's chain/delta
+                # inputs and to the GEX_LEVELS_JSON block (not a table,
+                # never carried). Carrying old Net/Gross GEX cells while
+                # the JSON block is absent made the report show values
+                # the builder correctly treated as unavailable/disabled.
+                # 寧缺勿舊: GEX rows always take this run's result.
+                _gex_row = (
+                    any("GEX 整體曝險" in (part or "") for part in hkey)
+                    or _label.startswith("GEX ")
+                    or _label in {"Net GEX", "Gross GEX", "模型品質", "部位正負號假設", "履約價資料筆數",
+                                  "正 Net GEX 最大履約價", "負 Net GEX 最低履約價",
+                                  "原始 Call OI", "原始 Put OI",
+                                  "模型納入 Call OI", "模型納入 Put OI"}
+                )
+                if _gex_row:
+                    old = None
                 # 年齡門檻（2026-12-10）：舊值須證明其資料日期是 T0（前十大區段
                 # 另允 T0 之前最近一個台股交易日）；日期過期或無法判定時不沿用
                 # （old=None），缺值維持 unavailable；新舊皆有值時不以過期舊值
@@ -1453,7 +1496,8 @@ def last_weekday(d: date) -> date:
     return d
 
 def build(report_date: str, t0: str, session: str = "全日", slot: str = "") -> str:
-    _budget.start()  # global deadline: total <=170s + render reserve
+    if not _budget.active():
+        _budget.start()  # direct build() callers; main() starts earlier
     now = datetime.now(TAIPEI).strftime("%Y-%m-%d %H:%M:%S")
     s = _timed_call("spot.build", spot.build, t0)
     tx, lb, ob = s["taiex"], s["listed_breadth"], s["otc_breadth"]
@@ -2553,7 +2597,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
              _mx_judge(_dd), _mx_combo(_dd), _mx_src))
     A(_tbl(_mx_rows, ("法人", "現貨買賣超(億)", "期貨OI淨(口)", "期貨日淨", "期貨夜淨",
                       "選擇權日淨", "選擇權夜淨", "判定", "期選組合", "資料來源")))
-    return "\n".join(L) + "\n"
+    return _stamp_real_missing("\n".join(L) + "\n")
 
 def _norm_t0_arg(s: str) -> str:
     """--t0 兼容 YYYYMMDD／YYYY-MM-DD，一律轉 ISO。純函式，可單測。
@@ -2633,6 +2677,7 @@ def validate_data_report_file(path: str | Path) -> None:
 
 
 def main() -> None:
+    _budget.start()  # deadline from process start, incl. T0 calendar fetch
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default="", help="報告日期 YYYY-MM-DD，預設今天 (Asia/Taipei)")
     ap.add_argument("--t0", default="", help="T0 交易日期 YYYY-MM-DD，預設最近平日")
@@ -2706,6 +2751,7 @@ def main() -> None:
             new_text, _filled = merge_same_t0(
                 old_text, new_text, session, protect=protect,
                 prev_trading_day=_prev_td)
+            new_text = _stamp_real_missing(new_text)
             if _filled:
                 print(f"[INFO] 同 T0 保護：沿用前版 {_filled} 格有值")
             if protect and new_text == old_text:

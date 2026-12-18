@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 import requests
 from src.utils import HEADERS
+from src import budget as _budget
 
 BASE = "https://twse-proxy.grichtoyang.workers.dev"
 MI_INDEX = "https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX"
@@ -25,7 +26,7 @@ def _num(v):
 def fetch(date8: str, timeout: int = 15) -> dict | None:
     """date8 = yyyymmdd。成功回傳 proxy payload dict，失敗回 None。"""
     try:
-        r = requests.get(f"{BASE}?date={date8}", headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
+        r = requests.get(f"{BASE}?date={date8}", headers={**HEADERS, "accept": "application/json"}, timeout=_budget.require(timeout, tier=0, label='twse_proxy'))
         r.raise_for_status()
         j = r.json()
         if isinstance(j, dict) and j.get("ok") is True:
@@ -125,7 +126,8 @@ def official_ind_taiex(date8: str, timeout: int = 12) -> dict:
     out = {"close": None, "change": None, "pct": None}
     try:
         url = f"https://www.twse.com.tw/exchangeReport/MI_INDEX?response=json&date={date8}&type=IND"
-        r = requests.get(url, headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
+        r = requests.get(url, headers={**HEADERS, "accept": "application/json"},
+                         timeout=_budget.require(timeout, tier=0, label="twse_official"))
         r.raise_for_status()
         payload = r.json()
         actual_date = re.sub(r"[^0-9]", "", str(payload.get("date") or "")) if isinstance(payload, dict) else ""

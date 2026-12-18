@@ -4,6 +4,7 @@ import time
 import requests
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from src import budget as _budget
 
 TAIPEI = ZoneInfo("Asia/Taipei")
 HEADERS = {"User-Agent": "daily-premarket/1.0 (+github-actions)"}
@@ -12,7 +13,8 @@ def fetch_with_retry(url: str, timeout: int = 15, retries: int = 2, params=None)
     last_err = None
     for i in range(retries):
         try:
-            r = requests.get(url, params=params, headers=HEADERS, timeout=timeout)
+            r = requests.get(url, params=params, headers=HEADERS,
+                             timeout=_budget.require(timeout, tier=0, label='twse_fetch'))
             r.raise_for_status()
             return r
         except Exception as e:  # noqa: BLE001 - 容錯：記下錯誤後重試

@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import requests
 from src.utils import HEADERS
+from src import budget as _budget
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 URLS = {"listed": "https://histock.tw/stock/three.aspx?m=mg",
@@ -22,7 +23,7 @@ def _num(s: str):
 
 def _table(url: str, mmdd: str, timeout: int = 30) -> dict | None:
     try:
-        r = requests.get(url, headers=UA, timeout=timeout)
+        r = requests.get(url, headers=UA, timeout=_budget.require(timeout, tier=1, label='histock'))
         r.raise_for_status()
         rows = re.findall(r"<tr[^>]*>(.*?)</tr>", r.text, re.S)
         for rw in rows:

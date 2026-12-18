@@ -110,7 +110,7 @@ def _quote_attempt(sym: str, expected_date: str | None, host: str, attempt: int)
         r = requests.get(
             f"https://{host}/v8/finance/chart/{sym}?interval=1d&range=1mo",
             headers={**HEADERS, "Accept": "application/json"},
-            timeout=_budget.cap(QUOTE_TIMEOUT_SECONDS, tier=1) or 3,
+            timeout=_budget.require(QUOTE_TIMEOUT_SECONDS, tier=1, label='us_quote'),
         )
         r.raise_for_status()
         out["retrieved_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -179,7 +179,7 @@ def _quote_chart_meta(sym: str, expected_date: str) -> dict | None:
                 f"https://{host}/v8/finance/chart/{sym}",
                 params={"range": "5d", "interval": "1d", "includePrePost": "false"},
                 headers={**HEADERS, "Accept": "application/json"},
-                timeout=15,
+                timeout=_budget.require(15, tier=1, label='us_chart_meta'),
             )
             r.raise_for_status()
             res = (r.json().get("chart", {}).get("result") or [None])[0]
@@ -401,7 +401,7 @@ def _quote_stockq(symbol: str, expected_date: str) -> dict | None:
     try:
         r = requests.get(
             f"https://m.stockq.org/index/{code}.php",
-            headers=_STOCKQ_HEADERS, timeout=_budget.cap(20, tier=1) or 3,
+            headers=_STOCKQ_HEADERS, timeout=_budget.require(20, tier=1, label='stockq'),
         )
         r.raise_for_status()
         rows = _stockq_parse_history(r.text)

@@ -12,8 +12,10 @@ class BudgetMathTests(unittest.TestCase):
         budget.reset()
 
     def test_total_within_cap(self):
-        # 170s deadline + 10s render reserve = 180s user cap.
-        self.assertEqual(budget.TOTAL_BUDGET_S + budget.RENDER_RESERVE_S, 180)
+        # Whole-job cap: checkout 10 + process 150 + render 10 + commit 10.
+        self.assertEqual(budget.CHECKOUT_RESERVE_S + budget.TOTAL_BUDGET_S
+                         + budget.RENDER_RESERVE_S + budget.COMMIT_RESERVE_S,
+                         180)
 
     def test_no_budget_passthrough(self):
         budget.reset()

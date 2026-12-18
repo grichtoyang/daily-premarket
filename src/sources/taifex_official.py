@@ -27,7 +27,7 @@ def _proxy_top10(kind: str, t0: str, month: str) -> dict | None:
         params["type"] = kind
     try:
         r = requests.get(f"{base}/{ep}", params=params,
-                         headers={**HEADERS, "accept": "application/json"}, timeout=_budget.cap(30, tier=1) or 3)
+                         headers={**HEADERS, "accept": "application/json"}, timeout=_budget.require(30, tier=1, label='taifex_official'))
         if r.status_code != 200:
             return None
         j = r.json()
@@ -66,7 +66,8 @@ def _get(path: str, timeout: int = 25, attempts: int = 2):
         for attempt in range(attempts):
             r = None
             try:
-                r = requests.get(BASE + path, headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
+                r = requests.get(BASE + path, headers={**HEADERS, "accept": "application/json"},
+                                 timeout=_budget.require(timeout, tier=1, label='taifex_official_get'))
                 r.raise_for_status()
                 try:
                     j = r.json()
@@ -320,7 +321,7 @@ def large_trader_csv_all(prev_date: str, cur_date: str,
     def _fetch(url: str, contract: str) -> dict:
         try:
             r = requests.post(url, data=form, headers=HEADERS,
-                              timeout=timeout)
+                              timeout=_budget.require(timeout, tier=1, label='large_trader_csv'))
             r.raise_for_status()
             return _parse_large_trader_csv(
                 r.content.decode("cp950", errors="replace"), contract, dates)
@@ -349,7 +350,7 @@ def putcall_history() -> dict:
             import requests
             from src.utils import HEADERS
             r = requests.get(f"{base}/put-call-ratio-history",
-                             headers={**HEADERS, "accept": "application/json"}, timeout=_budget.cap(30, tier=1) or 3)
+                             headers={**HEADERS, "accept": "application/json"}, timeout=_budget.require(30, tier=1, label='taifex_official'))
             if r.status_code == 200:
                 j = r.json()
                 if isinstance(j, dict) and j.get("ok") is True and isinstance(j.get("data"), list):

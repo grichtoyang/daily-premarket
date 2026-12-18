@@ -6,6 +6,7 @@ dataset=TaiwanStockPrice, data_id=TAIEX，免 token 可取近期資料。
 from __future__ import annotations
 import requests
 from src.utils import HEADERS
+from src import budget as _budget
 
 API = "https://api.finmindtrade.com/api/v4/data"
 
@@ -17,7 +18,8 @@ def taiex_ohlc(t0: str, timeout: int = 20, retries: int = 2) -> dict:
         try:
             r = requests.get(API, params={"dataset": "TaiwanStockPrice", "data_id": "TAIEX",
                                           "start_date": t0},
-                             headers={**HEADERS, "Accept": "application/json"}, timeout=timeout)
+                             headers={**HEADERS, "Accept": "application/json"},
+                                          timeout=_budget.require(timeout, tier=0, label='finmind_taiex'))
             if r.status_code == 429:
                 time.sleep(2 ** (attempt + 1))
                 continue

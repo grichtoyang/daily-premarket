@@ -30,7 +30,7 @@ def _treasury() -> dict | None:
         candidate_status = "error"
         candidate = "v2" if "/v2/" in url else "v1"
         try:
-            r = requests.get(url, headers={**HEADERS, "Accept": "application/json"}, timeout=_budget.cap(20, tier=2) or 3)
+            r = requests.get(url, headers={**HEADERS, "Accept": "application/json"}, timeout=_budget.require(20, tier=2, label='treasury'))
             if r.status_code != 200:
                 candidate_status = f"http_{r.status_code}"
                 continue
@@ -87,7 +87,7 @@ def _xml_yields(fields: dict[str, str]) -> dict[str, dict]:
         for label in fields
     }
     try:
-        r = requests.get(YIELD_XML, headers={**HEADERS, "Accept": "application/xml"}, timeout=_budget.cap(30, tier=2) or 3)
+        r = requests.get(YIELD_XML, headers={**HEADERS, "Accept": "application/xml"}, timeout=_budget.require(30, tier=2, label='treasury_yield_xml'))
         r.raise_for_status()
         retrieved_at = _retrieved_at()
         bodies = re.findall(r"<G_NEW_DATE>(.*?)</G_NEW_DATE>", r.text, re.S)

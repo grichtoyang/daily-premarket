@@ -16,6 +16,7 @@ import requests
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from src.utils import HEADERS
+from src import budget as _budget
 
 TWSE_API = "https://openapi.twse.com.tw/v1"
 TPEX_API = "https://www.tpex.org.tw/openapi/v1"
@@ -87,7 +88,8 @@ def _get_json(url: str, timeout: int = RAW_SOURCE_TIMEOUT, retries: int = 0):
     last_error = None
     for attempt in range(max(0, retries) + 1):
         try:
-            r = requests.get(url, headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
+            r = requests.get(url, headers={**HEADERS, "accept": "application/json"},
+                             timeout=_budget.require(timeout, tier=0, label='spot_raw'))
             r.raise_for_status()
             return r.json()
         except Exception as exc:  # noqa: BLE001
