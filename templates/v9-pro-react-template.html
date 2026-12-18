@@ -1005,7 +1005,7 @@ function p2({data:e}){
           p("div",{className:"text-[10px] text-[var(--dim)] mt-2",children:item.s||item.time||"來源／發布時間未核實"}),
           item.link?O("a",{href:item.link,target:"_blank",rel:"noopener noreferrer",className:"inline-block text-[10px] text-[#6bb6ff] mt-1.5 hover:text-[var(--text)]",children:"查看原文"}):null
         ]},index);
-      }):p("div",{className:"text-[11px] text-[var(--muted)] p-3",children:"DATA_REPORT 第8節沒有新聞資料。"})}),
+      }):p("div",{className:"text-[11px] text-[var(--muted)] p-3",children:(window.DASHBOARD_DATA?.news_status==="degraded"?"新聞 unavailable（預算降級，不推估）。":"上游無符合條件新聞（非預算降級）。")})}),
       table:p("div",{className:"text-[11px] text-[var(--muted)] leading-[1.6]",children:"新聞清單逐筆對應本次 DATA_REPORT 第8節；T0前／T0後依發布時間分類，T0後及時間未核實新聞不納入盤前方向判斷。"}),
       analysis:{look:newsLook,compass:newsCompass,target:newsTarget}
     })})

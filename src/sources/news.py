@@ -60,7 +60,7 @@ def _article(url: str, timeout: int):
     """抓單篇內文。例外回 None（呼叫端沿用舊語意：略過該則或以 unavailable 補位）。"""
     try:
         return requests.get(url, headers=UA,
-                            timeout=_budget.require(timeout, tier=2, label='news_article'))
+                            timeout=_budget.require(timeout, tier=2, label='news_article', domain=_budget.NEWS_DOMAIN))
     except Exception:  # noqa: BLE001
         return None
 
@@ -95,7 +95,7 @@ def _tw_news(max_items: int = 6, days: int = 7) -> list[dict]:
     """Yahoo 台股新聞列表 + 內文時間/摘要（內文並行預取，輸出順序與逐筆抓取一致）。"""
     out: list[dict] = []
     try:
-        r = requests.get(YAHOO_LIST, headers=UA, timeout=_budget.require(25, tier=2, label='news'))
+        r = requests.get(YAHOO_LIST, headers=UA, timeout=_budget.require(25, tier=2, label='news', domain=_budget.NEWS_DOMAIN))
         r.raise_for_status()
         links = re.findall(r'href="((?:https://tw\.stock\.yahoo\.com)?/news/[^"]+\.html)"[^>]*>([^<]{8,80})<', r.text)
         seen = set()
@@ -131,7 +131,7 @@ def _investor_news(max_items: int = 6, days: int = 7) -> list[dict]:
     + 內文全標題/摘要。Yahoo 不足時補位（內文並行預取，輸出順序不變）。"""
     out: list[dict] = []
     try:
-        r = requests.get(INVESTOR_LIST, headers=UA, timeout=_budget.require(25, tier=2, label='news'))
+        r = requests.get(INVESTOR_LIST, headers=UA, timeout=_budget.require(25, tier=2, label='news', domain=_budget.NEWS_DOMAIN))
         r.raise_for_status()
         t = r.content.decode("cp950", errors="replace")
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
@@ -227,7 +227,7 @@ def _feed(url: str):
     r = None
     for _try in range(2):
         try:
-            r = requests.get(url, headers=UA, timeout=_budget.require(25, tier=2, label='news'))
+            r = requests.get(url, headers=UA, timeout=_budget.require(25, tier=2, label='news', domain=_budget.NEWS_DOMAIN))
             r.raise_for_status()
             return r
         except Exception as e:  # noqa: BLE001

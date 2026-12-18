@@ -1522,6 +1522,15 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     # quotes so a Yahoo hang cannot starve the rest. Previously spot
     # (tier 0) ran first and exhausted the deadline, quotes degraded
     # with remaining=0, validation failed, shell retried everything.
+    # V9 #862: news is user-visible content but was tier-2 and fetched
+    # late (after spot/market render), so the 60s tier reserve degraded
+    # it to empty and the dashboard audit failed. Fetch it FIRST, in
+    # parallel, inside its own reserved slice other segments cannot
+    # consume; join at the news section.
+    _budget.reserve_domain(_budget.NEWS_DOMAIN, _budget.NEWS_SLICE_S)
+    from concurrent.futures import ThreadPoolExecutor as _NewsPool
+    _news_pool = _NewsPool(max_workers=1)
+    _news_future = _news_pool.submit(_timed_call, "news.get", news.get)
     _budget.reserve_domain(_budget.MARKET_QUOTES_DOMAIN,
                            _budget.MARKET_QUOTES_SLICE_S)
     try:
@@ -1702,11 +1711,21 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A("")
     A("**資料來源：** 台股 `tw.stock.yahoo.com` (含內文摘要)；國際 `Fed 公告 RSS`＋`CNBC`＋`MarketWatch` (標題、來源、時間與連結)")
     A("")
-    if _budget.cap(1, tier=2) is None:
-        _budget.degrade("news")
-        _nw = {"items": [], "note": "unavailable (reason=budget)", "ok": False}
-    else:
-        _nw = _timed_call("news.get", news.get)
+    try:
+        _nw = _news_future.result()
+    except Exception as _news_exc:  # noqa: BLE001 - honest empty, labelled
+        _nw = {"items": [], "note": f"unavailable ({_news_exc})", "ok": False}
+    finally:
+        _news_pool.shutdown(wait=False)
+        _budget.release_domain(_budget.NEWS_DOMAIN)
+    if not _nw["items"]:
+        # Distinguish budget degradation from genuinely no upstream
+        # news: builder/audit treat only the latter as honest-empty.
+        _news_degraded = any(d.startswith("news")
+                             for d in _budget.degraded())
+        _nw = {**_nw, "status": "degraded" if _news_degraded else "upstream_none"}
+        A(f"- 新聞狀態：{'unavailable（reason=budget，預算降級）' if _news_degraded else '上游無符合條件新聞（非預算降級）'}")
+        A("")
     if _nw["items"]:
         for _i, it in enumerate(_nw["items"], 1):
             A(f"- 事件{_i}：{it['title']}")

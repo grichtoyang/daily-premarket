@@ -1549,6 +1549,9 @@ def parse_data_report(report_path):
         'futures': {'foreign_oi': foreign_fut_oi, 'trust_oi': trust_fut_oi, 'dealer_oi': dealer_fut_oi, 'institutional_oi_total': institutional_oi_total, 'top10': top10_oi, 'top10_change_note': futures_rollover_note, 'foreign_day': foreign_day_net, 'foreign_night': foreign_night_net, 'contract_month': contract_month},
         'options': {'callVol': call_vol, 'callOi': call_oi, 'putVol': put_vol, 'putOi': put_oi, 'pcr': pcr, 'callWall': call_wall, 'putWall': put_wall, 'gammaWall': gamma_wall, 'flip': gamma_flip, 'flipDate': gamma_flip_date if not gamma_flip_is_stale else None, 'flipSource': gamma_flip_source if not gamma_flip_is_stale else None, 'flipStatus': 'stale_proxy' if gamma_flip_is_stale else ('current_day' if gamma_flip is not None and gamma_flip_date==t0_date else 'missing'), 'referenceFlip': gamma_flip_reference, 'referenceFlipDate': gamma_flip_reference_date, 'referenceFlipSource': gamma_flip_reference_source, 'extendedFlip': extended_flip, 'maxPain': max_pain, 'netGex1pct': gex_payload.get('net_gex_1pct'), 'grossGex1pct': gex_payload.get('gross_gex_1pct'), 'gexLevels': gex_levels, 'gexDate': gex_payload.get('date'), 'gexStatus': gex_status, 'callOiDist': call_oi_table, 'putOiDist': put_oi_table, 'instOpt': opt_inst_table, 'instOptForce': opt_inst_force_table, 'instOptForceAnalysis': build_option_force_analysis(opt_inst_force_table, opt_inst_table), 'top10Call': opt_top10_call, 'top10Put': opt_top10_put, 'top10ChangeNote': options_rollover_note, 'expiry_code': options_expiry_code, 'gamma_expiry_date': gamma_expiry_date},
         'news': rank_news_events(news_events),
+        'news_status': ('ok' if news_events else
+                        'degraded' if '新聞狀態：unavailable（reason=budget' in text
+                        else 'upstream_none'),
     }
 
 # ===== V9 17因子 分析器 =====
@@ -5112,7 +5115,7 @@ def build_final_json(parsed, tech, analyzer, historical, db_status, args_date_st
             'historical': historical,
             'db_status': db_status
         },
-        'news': parsed['news'],
+        'news': parsed['news'], 'news_status': parsed.get('news_status', 'ok' if parsed['news'] else 'upstream_none'),
         'data_source': f"DATA_REPORT {parsed['meta']['t0_date']} + technical_history={tech.get('source','none')} (T0 filtered) + historical_learning=SQLite {db_status.get('mode','no-db')}"
     }
     return final

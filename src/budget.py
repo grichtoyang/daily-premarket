@@ -11,7 +11,9 @@ Priority tiers (lower = protected longer):
   0 core      spot, TAIFEX bundle/core endpoints, night anchor,
               core market quotes (Asia/US/yields/ADR/crypto)
   1 important Top10, institutional backups
-  2 optional  news bodies, historical fallbacks
+  2 optional  historical fallbacks (news has its own reserved
+              domain slice, fetched early in parallel -- V9 #862:
+              tier-2 + late scheduling starved user-visible news)
 
 Domain partitions (#247, 2026-12-18): tier alone did not protect
 market quotes -- spot (tier 0) ran first and consumed the whole
@@ -52,6 +54,8 @@ TIER_RESERVE_S = {0: 0.0, 1: 25.0, 2: 60.0}
 MIN_SEGMENT_S = 3.0
 MARKET_QUOTES_DOMAIN = 'market_quotes'
 MARKET_QUOTES_SLICE_S = 50.0
+NEWS_DOMAIN = 'news'
+NEWS_SLICE_S = 30.0
 
 _lock = threading.Lock()
 _deadline: float | None = None
@@ -157,7 +161,10 @@ def cap(timeout: float, tier: int = 1, domain: str | None = None) -> float | Non
     now = time.monotonic()
     with _lock:
         reservations = dict(_reservations)
-    allowed = rem - TIER_RESERVE_S.get(tier, 25.0)
+    # A domain segment's slice IS its reservation: applying the tier
+    # reserve on top would degrade it once other work consumed down
+    # to the slice (news tier-2 reserve 60 > slice 30, V9 #862).
+    allowed = rem if domain else rem - TIER_RESERVE_S.get(tier, 25.0)
     for name, res in reservations.items():
         slice_left = max(0.0, min(res['slice'], res['deadline'] - now))
         if name == domain:

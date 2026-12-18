@@ -117,7 +117,15 @@ try {
           }
         }
         const reportNews = await page.evaluate(() => window.DASHBOARD_DATA?.news || []);
-        if (!reportNews.length) throw new Error(`${viewport.name} / 重要市場: DATA_REPORT news payload is empty`);
+        if (!reportNews.length) {
+          // Honest-empty only when upstream genuinely had no news.
+          // Budget-degraded empty news is a scheduling defect (#862)
+          // and must still fail the audit.
+          const newsStatus = await page.evaluate(() => window.DASHBOARD_DATA?.news_status || "");
+          if (newsStatus !== "upstream_none" || !marketText.includes("上游無符合條件新聞")) {
+            throw new Error(`${viewport.name} / 重要市場: DATA_REPORT news payload is empty (news_status=${newsStatus || "missing"})`);
+          }
+        }
         // Browsers collapse whitespace runs in innerText; compare with
         // whitespace normalized on both sides so titles containing
         // double/full-width spaces are not false failures. The full
