@@ -125,10 +125,10 @@
     "callWall": 40500.0,
     "putWall": 35000.0,
     "gammaWall": 39000.0,
-    "flip": null,
+    "flip": 37039.39,
     "flipDate": "2026-12-17",
     "flipSource": null,
-    "flipStatus": "missing",
+    "flipStatus": "current_day",
     "referenceFlip": null,
     "referenceFlipDate": null,
     "referenceFlipSource": null,
@@ -293,7 +293,7 @@
         "83,876",
         "+1,886",
         "+113",
-        "TAIFEX Proxy"
+        "沿用前版（原來源：TAIFEX Proxy）"
       ],
       [
         "投信",
@@ -304,7 +304,7 @@
         "0",
         "+0",
         "-2,635",
-        "TAIFEX Proxy"
+        "沿用前版（原來源：TAIFEX Proxy）"
       ],
       [
         "自營商",
@@ -315,7 +315,7 @@
         "39,274",
         "+8,556",
         "-1,694",
-        "TAIFEX Proxy"
+        "沿用前版（原來源：TAIFEX Proxy）"
       ],
       [
         "三大法人合計",
@@ -326,7 +326,7 @@
         "123,150",
         "+10,442",
         "-4,216",
-        "TAIFEX Proxy"
+        "沿用前版（原來源：TAIFEX Proxy）"
       ]
     ],
     "instOptForce": [
@@ -405,44 +405,44 @@
       [
         "買權多方 OI",
         "7,830",
-        "TAIFEX Proxy"
+        "沿用前版（原來源：TAIFEX Proxy）"
       ],
       [
         "買權空方 OI",
         "9,813",
-        "TAIFEX Proxy"
+        "沿用前版（原來源：TAIFEX Proxy）"
       ],
       [
         "買權多空淨 OI",
         "-1,983",
-        "TAIFEX Proxy"
+        "沿用前版（原來源：TAIFEX Proxy）"
       ],
       [
-        "買權多空淨 OI 變化 (2026-12-16→2026-12-17)",
+        "買權多空淨 OI 變化",
         "+584",
-        "TAIFEX Proxy snapshots (2026-12-16)"
+        "沿用前版（原來源：TAIFEX Proxy snapshots (2026-12-16)）"
       ]
     ],
     "top10Put": [
       [
         "賣權多方 OI",
         "5,368",
-        "TAIFEX Proxy"
+        "沿用前版（原來源：TAIFEX Proxy）"
       ],
       [
         "賣權空方 OI",
         "5,299",
-        "TAIFEX Proxy"
+        "沿用前版（原來源：TAIFEX Proxy）"
       ],
       [
         "賣權多空淨 OI",
         "+69",
-        "TAIFEX Proxy"
+        "沿用前版（原來源：TAIFEX Proxy）"
       ],
       [
-        "賣權多空淨 OI 變化 (2026-12-16→2026-12-17)",
+        "賣權多空淨 OI 變化",
         "+15",
-        "TAIFEX Proxy snapshots (2026-12-16)"
+        "沿用前版（原來源：TAIFEX Proxy snapshots (2026-12-16)）"
       ]
     ],
     "top10ChangeNote": null,
@@ -462,7 +462,7 @@
           "222.52",
           "+3.19",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:19+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -478,7 +478,7 @@
           "971.68",
           "+4.14",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:19+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -494,7 +494,7 @@
           "1,153.62",
           "+4.39",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:19+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -510,7 +510,7 @@
           "1,057.37",
           "+2.21",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:19+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -526,7 +526,7 @@
           "810.10",
           "+8.65",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:19+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -542,7 +542,7 @@
           "-3.39",
           "-14.26",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:19+00:00",
           "America/Chicago",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -560,7 +560,7 @@
           "1,732.85",
           "+2.99",
           "2026-12-17",
-          "2026-12-18T01:15:18+00:00",
+          "2026-12-18T01:32:21+00:00",
           "Asia/Tokyo",
           "StockQ 備援（指數明細頁）"
         ]
@@ -576,7 +576,7 @@
           "113.97",
           "+2.26",
           "2026-12-17",
-          "2026-12-18T01:15:18+00:00",
+          "2026-12-18T01:32:21+00:00",
           "Asia/Seoul",
           "StockQ 備援（指數明細頁）"
         ]
@@ -592,7 +592,7 @@
           "-84.14",
           "-0.38",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:19+00:00",
           "Asia/Hong_Kong",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -608,7 +608,7 @@
           "-6.10",
           "-0.17",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:19+00:00",
           "Asia/Shanghai",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -624,7 +624,7 @@
           "7.04",
           "+0.07",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:19+00:00",
           "Asia/Shanghai",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -633,64 +633,64 @@
     "usFut": [
       {
         "l": "S&P500期貨",
-        "v": 3.78,
-        "close": 7235.75,
+        "v": 3.65,
+        "close": 7226.75,
         "raw": [
           "S&P500期貨",
           "ES=F",
-          "7,235.75",
-          "263.50",
-          "+3.78",
+          "7,226.75",
+          "254.50",
+          "+3.65",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:19+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
       },
       {
         "l": "Nasdaq100期貨",
-        "v": 4.72,
-        "close": 27488.0,
+        "v": 4.5,
+        "close": 27430.0,
         "raw": [
           "Nasdaq100期貨",
           "NQ=F",
-          "27,488.00",
-          "1,239.00",
-          "+4.72",
+          "27,430.00",
+          "1,181.00",
+          "+4.50",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:20+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
       },
       {
         "l": "道瓊期貨",
-        "v": 2.91,
-        "close": 49333.0,
+        "v": 2.79,
+        "close": 49272.0,
         "raw": [
           "道瓊期貨",
           "YM=F",
-          "49,333.00",
-          "1,397.00",
-          "+2.91",
+          "49,272.00",
+          "1,336.00",
+          "+2.79",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:19+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
       },
       {
         "l": "Russell2000期貨",
-        "v": 3.04,
-        "close": 2686.2,
+        "v": 2.85,
+        "close": 2681.4,
         "raw": [
           "Russell2000期貨",
           "RTY=F",
-          "2,686.20",
-          "79.20",
-          "+3.04",
+          "2,681.40",
+          "74.40",
+          "+2.85",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:20+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -707,7 +707,7 @@
           "4.81",
           "0.10",
           "17-DEC-26",
-          "2026-12-18T01:15:20+00:00",
+          "2026-12-18T01:32:23+00:00",
           "U.S. Treasury yield.xml（BC_2YEAR 備援）"
         ]
       },
@@ -721,7 +721,7 @@
           "4.97",
           "0.08",
           "2026-12-17",
-          "2026-12-18T01:15:20+00:00",
+          "2026-12-18T01:32:24+00:00",
           "Yahoo Finance (備援)"
         ]
       },
@@ -735,7 +735,7 @@
           "5.41",
           "0.08",
           "17-DEC-26",
-          "2026-12-18T01:15:20+00:00",
+          "2026-12-18T01:32:23+00:00",
           "U.S. Treasury yield.xml（BC_20YEAR 備援）"
         ]
       },
@@ -749,7 +749,7 @@
           "5.36",
           "0.07",
           "2026-12-17",
-          "2026-12-18T01:15:20+00:00",
+          "2026-12-18T01:32:24+00:00",
           "Yahoo Finance (備援)"
         ]
       }
@@ -757,64 +757,64 @@
     "fx": [
       {
         "l": "USD/TWD",
-        "v": -0.04,
-        "close": 33.05,
+        "v": -0.03,
+        "close": 33.06,
         "raw": [
           "USD/TWD",
           "TWD=X",
-          "33.05",
+          "33.06",
           "-0.01",
-          "-0.04",
+          "-0.03",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:20+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
       },
       {
         "l": "DXY美元指數",
-        "v": -0.61,
-        "close": 105.97,
+        "v": -0.62,
+        "close": 105.96,
         "raw": [
           "DXY美元指數",
           "DX-Y.NYB",
-          "105.97",
-          "-0.65",
-          "-0.61",
+          "105.96",
+          "-0.66",
+          "-0.62",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:20+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
       },
       {
         "l": "USD/JPY",
-        "v": -0.54,
-        "close": 161.27,
+        "v": -0.52,
+        "close": 161.3,
         "raw": [
           "USD/JPY",
           "JPY=X",
-          "161.27",
-          "-0.87",
-          "-0.54",
+          "161.30",
+          "-0.84",
+          "-0.52",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:20+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
       },
       {
         "l": "USD/KRW",
-        "v": -1.07,
-        "close": 1338.69,
+        "v": -0.84,
+        "close": 1341.78,
         "raw": [
           "USD/KRW",
           "KRW=X",
-          "1,338.69",
-          "-14.51",
-          "-1.07",
+          "1,341.78",
+          "-11.42",
+          "-0.84",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:20+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -832,7 +832,7 @@
           "23.67",
           "+7.10",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:20+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -848,7 +848,7 @@
           "0.93",
           "+7.29",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:20+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -864,7 +864,7 @@
           "2.72",
           "+8.74",
           "2026-12-17",
-          "2026-12-18T01:15:17+00:00",
+          "2026-12-18T01:32:20+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -873,48 +873,48 @@
     "commodities": [
       {
         "l": "WTI原油期貨",
-        "v": 2.8,
-        "close": 80.53,
+        "v": 2.57,
+        "close": 80.35,
         "raw": [
           "WTI原油期貨",
           "CL=F",
-          "80.53",
-          "2.19",
-          "+2.80",
+          "80.35",
+          "2.01",
+          "+2.57",
           "2026-12-17",
-          "2026-12-18T01:15:18+00:00",
+          "2026-12-18T01:32:20+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
       },
       {
         "l": "黃金期貨",
-        "v": 2.06,
-        "close": 3713.6,
+        "v": 2.31,
+        "close": 3722.9,
         "raw": [
           "黃金期貨",
           "GC=F",
-          "3,713.60",
-          "74.80",
-          "+2.06",
+          "3,722.90",
+          "84.10",
+          "+2.31",
           "2026-12-17",
-          "2026-12-18T01:15:18+00:00",
+          "2026-12-18T01:32:20+00:00",
           "America/New_York",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
       },
       {
         "l": "Bitcoin",
-        "v": 2.72,
-        "close": 45186.21,
+        "v": 3.22,
+        "close": 45404.82,
         "raw": [
           "Bitcoin",
           "BTC-USD",
-          "45,186.21",
-          "1,197.67",
-          "+2.72",
+          "45,404.82",
+          "1,416.28",
+          "+3.22",
           "2026-12-18",
-          "2026-12-18T01:15:18+00:00",
+          "2026-12-18T01:32:20+00:00",
           "UTC",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -973,19 +973,19 @@
     "futPct": [
       {
         "l": "S&P500期貨",
-        "v": 3.78
+        "v": 3.65
       },
       {
         "l": "Nasdaq100期貨",
-        "v": 4.72
+        "v": 4.5
       },
       {
         "l": "道瓊期貨",
-        "v": 2.91
+        "v": 2.79
       },
       {
         "l": "Russell2000期貨",
-        "v": 3.04
+        "v": 2.85
       }
     ],
     "yieldPct": [
@@ -1009,19 +1009,19 @@
     "fxPct": [
       {
         "l": "USD/TWD",
-        "v": -0.04
+        "v": -0.03
       },
       {
         "l": "DXY美元指數",
-        "v": -0.61
+        "v": -0.62
       },
       {
         "l": "USD/JPY",
-        "v": -0.54
+        "v": -0.52
       },
       {
         "l": "USD/KRW",
-        "v": -1.07
+        "v": -0.84
       }
     ],
     "adrPct": [
@@ -1041,15 +1041,15 @@
     "commPct": [
       {
         "l": "WTI原油期貨",
-        "v": 2.8
+        "v": 2.57
       },
       {
         "l": "黃金期貨",
-        "v": 2.06
+        "v": 2.31
       },
       {
         "l": "Bitcoin",
-        "v": 2.72
+        "v": 3.22
       }
     ]
   },
@@ -2047,9 +2047,14 @@
           "plan_trigger": false
         },
         {
-          "label": "5MA＋夜盤VWAP＋15分轉折HL（前一夜盤）",
-          "price": 37015.67,
+          "label": "Gamma Flip＋5MA＋夜盤VWAP＋15分轉折HL（前一夜盤）",
+          "price": 37039.39,
           "sources": [
+            {
+              "label": "Gamma Flip",
+              "kind": "flip",
+              "price": 37039.39
+            },
             {
               "label": "5MA",
               "kind": "ma5",
@@ -2068,17 +2073,18 @@
           ],
           "stars": 3,
           "evidence_groups": [
+            "Gamma Flip",
             "均線",
             "多週期轉折",
             "量價（VWAP）"
           ],
-          "evidence_count": 3,
+          "evidence_count": 4,
           "strength_points": 3,
-          "dist_pts": -3059,
-          "dist_pct": -7.63,
+          "dist_pts": -3036,
+          "dist_pct": -7.57,
           "side": "support",
           "strength": "強",
-          "strength_note": "3來源重合",
+          "strength_note": "Gamma regime分界；4來源重合",
           "plan_trigger": false
         },
         {
@@ -2349,7 +2355,7 @@
     "data_freshness": {
       "level": "yellow",
       "label": "有備援或部分缺失",
-      "summary": "技術歷史：FinMind 備援，最新 2026-12-17；亞洲指數：部分收盤由 StockQ 備援（預期日期已核對）；上櫃資料：TPEx OpenAPI 備援補齊（日期已核對）；美債殖利率：Treasury yield.xml 備援；報告缺失格：12 格 unavailable（不含說明文字）",
+      "summary": "技術歷史：FinMind 備援，最新 2026-12-17；亞洲指數：部分收盤由 StockQ 備援（預期日期已核對）；美債殖利率：Treasury yield.xml 備援；報告缺失格：22 格 unavailable（不含說明文字）",
       "items": [
         {
           "label": "計畫錨點",
@@ -2387,11 +2393,6 @@
           "detail": "部分收盤由 StockQ 備援（預期日期已核對）"
         },
         {
-          "label": "上櫃資料",
-          "status": "backup",
-          "detail": "TPEx OpenAPI 備援補齊（日期已核對）"
-        },
-        {
           "label": "美債殖利率",
           "status": "backup",
           "detail": "Treasury yield.xml 備援"
@@ -2409,10 +2410,10 @@
         {
           "label": "報告缺失格",
           "status": "missing",
-          "detail": "12 格 unavailable（不含說明文字）"
+          "detail": "22 格 unavailable（不含說明文字）"
         }
       ],
-      "real_missing_count": 12
+      "real_missing_count": 22
     },
     "plan_review": {
       "status": "ok",
@@ -2711,6 +2712,17 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 557.4
           },
+          "Max Pain": {
+            "n_levels": 2,
+            "n_touched": 1,
+            "untouched": 1,
+            "reversed": 0,
+            "broken": 1,
+            "pierced": 1,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 294.0
+          },
           "前週高/低": {
             "n_levels": 2,
             "n_touched": 1,
@@ -2732,17 +2744,6 @@
             "reversal_rate": 0.0,
             "break_rate": 100.0,
             "avg_overshoot_pts": 696.5
-          },
-          "Max Pain": {
-            "n_levels": 2,
-            "n_touched": 1,
-            "untouched": 1,
-            "reversed": 0,
-            "broken": 1,
-            "pierced": 1,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 294.0
           },
           "多週期結構突破": {
             "n_levels": 3,
@@ -2766,28 +2767,6 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 673.5
           },
-          "前日高/低/收": {
-            "n_levels": 3,
-            "n_touched": 2,
-            "untouched": 1,
-            "reversed": 0,
-            "broken": 2,
-            "pierced": 2,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 789.5
-          },
-          "夜盤高/低": {
-            "n_levels": 4,
-            "n_touched": 3,
-            "untouched": 1,
-            "reversed": 1,
-            "broken": 2,
-            "pierced": 3,
-            "reversal_rate": 33.3,
-            "break_rate": 66.7,
-            "avg_overshoot_pts": 649.9
-          },
           "跳空缺口": {
             "n_levels": 2,
             "n_touched": 2,
@@ -2798,6 +2777,17 @@
             "reversal_rate": 0.0,
             "break_rate": 100.0,
             "avg_overshoot_pts": 580.5
+          },
+          "前日高/低/收": {
+            "n_levels": 3,
+            "n_touched": 2,
+            "untouched": 1,
+            "reversed": 0,
+            "broken": 2,
+            "pierced": 2,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 789.5
           },
           "選擇權牆": {
             "n_levels": 1,
@@ -2810,10 +2800,21 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 480.0
           },
-          "P樞紐": {
-            "n_levels": 1,
+          "夜盤高/低": {
+            "n_levels": 4,
+            "n_touched": 3,
+            "untouched": 1,
+            "reversed": 1,
+            "broken": 2,
+            "pierced": 3,
+            "reversal_rate": 33.3,
+            "break_rate": 66.7,
+            "avg_overshoot_pts": 649.9
+          },
+          "量價（VWAP）": {
+            "n_levels": 2,
             "n_touched": 1,
-            "untouched": 0,
+            "untouched": 1,
             "reversed": 0,
             "broken": 1,
             "pierced": 1,
@@ -2832,10 +2833,10 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 959.9
           },
-          "量價（VWAP）": {
-            "n_levels": 2,
+          "P樞紐": {
+            "n_levels": 1,
             "n_touched": 1,
-            "untouched": 1,
+            "untouched": 0,
             "reversed": 0,
             "broken": 1,
             "pierced": 1,
@@ -2876,28 +2877,6 @@
             "break_rate": 0.0,
             "avg_overshoot_pts": 788.8
           },
-          "前波高/低": {
-            "n_levels": 2,
-            "n_touched": 2,
-            "untouched": 0,
-            "reversed": 1,
-            "broken": 1,
-            "pierced": 2,
-            "reversal_rate": 50.0,
-            "break_rate": 50.0,
-            "avg_overshoot_pts": 570.7
-          },
-          "前月高/低": {
-            "n_levels": 1,
-            "n_touched": 1,
-            "untouched": 0,
-            "reversed": 1,
-            "broken": 0,
-            "pierced": 1,
-            "reversal_rate": 100.0,
-            "break_rate": 0.0,
-            "avg_overshoot_pts": 460.4
-          },
           "量價（爆量日）": {
             "n_levels": 2,
             "n_touched": 1,
@@ -2909,7 +2888,29 @@
             "break_rate": 0.0,
             "avg_overshoot_pts": 460.4
           },
+          "前波高/低": {
+            "n_levels": 2,
+            "n_touched": 2,
+            "untouched": 0,
+            "reversed": 1,
+            "broken": 1,
+            "pierced": 2,
+            "reversal_rate": 50.0,
+            "break_rate": 50.0,
+            "avg_overshoot_pts": 570.7
+          },
           "布林通道": {
+            "n_levels": 1,
+            "n_touched": 1,
+            "untouched": 0,
+            "reversed": 1,
+            "broken": 0,
+            "pierced": 1,
+            "reversal_rate": 100.0,
+            "break_rate": 0.0,
+            "avg_overshoot_pts": 460.4
+          },
+          "前月高/低": {
             "n_levels": 1,
             "n_touched": 1,
             "untouched": 0,
@@ -3518,9 +3519,14 @@
           "plan_trigger": false
         },
         {
-          "label": "5MA＋夜盤VWAP＋15分轉折HL（前一夜盤）",
-          "price": 37015.67,
+          "label": "Gamma Flip＋5MA＋夜盤VWAP＋15分轉折HL（前一夜盤）",
+          "price": 37039.39,
           "sources": [
+            {
+              "label": "Gamma Flip",
+              "kind": "flip",
+              "price": 37039.39
+            },
             {
               "label": "5MA",
               "kind": "ma5",
@@ -3539,17 +3545,18 @@
           ],
           "stars": 3,
           "evidence_groups": [
+            "Gamma Flip",
             "均線",
             "多週期轉折",
             "量價（VWAP）"
           ],
-          "evidence_count": 3,
+          "evidence_count": 4,
           "strength_points": 3,
-          "dist_pts": -3059,
-          "dist_pct": -7.63,
+          "dist_pts": -3036,
+          "dist_pct": -7.57,
           "side": "support",
           "strength": "強",
-          "strength_note": "3來源重合",
+          "strength_note": "Gamma regime分界；4來源重合",
           "plan_trigger": false
         },
         {
@@ -7200,7 +7207,7 @@
         }
       ],
       "alignment": "日盤可用週期（[5, 15]分K）同為多頭結構，[60]分K樣本不足未判讀；[15]分K布林帶寬收縮至近段低檔（波動壓縮，方向未定，不預測突破方向）",
-      "elapsed_s": 0.006,
+      "elapsed_s": 0.007,
       "caveat": "盤後證據：台指期近月5分K快取計算，日盤與前一夜盤（T0前晚15:00→T0 05:00）分開、換月分段；當晚夜盤逐筆檔於建置時尚未公布，不以舊夜盤冒充當晚；不進Bias、不改劇本，預測力前瞻驗證中"
     },
     "institutional_series": {
@@ -7725,14 +7732,14 @@
         "target": "PCR／Put Wall 有效資料不足時不設定價位觀察"
       },
       "美股連動": {
-        "look": "SOX +8.65%；股票指數全漲；VIX 20.38點；DXY -0.61%",
-        "compass": "費半+8.65%；VIX 20.38點；DXY -0.61%",
+        "look": "SOX +8.65%；股票指數全漲；VIX 20.38點；DXY -0.62%",
+        "compass": "費半+8.65%；VIX 20.38點；DXY -0.62%",
         "target": "分開觀察股票指數、VIX 波動率與 DXY 美元指數"
       },
       "關鍵水位": {
-        "look": "現價38267.23；Put Wall 35000.0；Flip unavailable；Regime 盤整／訊號混合",
+        "look": "現價38267.23；Put Wall 35000.0；Flip 37039.39；Regime 盤整／訊號混合",
         "compass": "只採用當日有效關鍵位；缺失價位不補硬編碼水位",
-        "target": "Put Wall 35000.0 與 Flip unavailable 為階梯觀察位；觸發與失效以操作計畫卡為準，缺值時不設定價位觀察"
+        "target": "Put Wall 35000.0 與 Flip 37039.39 為階梯觀察位；觸發與失效以操作計畫卡為準，缺值時不設定價位觀察"
       },
       "資料完整度檢查": {
         "look": "17F有效16/17；正向6項、負向8項、缺失1項；資料覆蓋93.3%",
@@ -7740,7 +7747,7 @@
         "target": "Bias 51；歷史校準信心見操作計畫卡；資料完整度不足時降低判讀權重"
       },
       "行事曆": {
-        "look": "重大新聞12則，首則道瓊漲逾千點、費半暴漲8.6% 輝達反彈超過11%",
+        "look": "重大新聞12則，首則聯發科、日月光漲4% 台股早盤一度漲返3萬9",
         "compass": "12則新聞，聚焦Yahoo 台股；發布時間：2026-1",
         "target": "關注法人籌碼與新聞共振"
       },
@@ -7815,27 +7822,27 @@
         "target": "選擇權日夜淨交易是流量口數，不等同 OI 存量或單邊方向保證"
       },
       "亞洲指數": {
-        "look": "亞洲市場資料：[{'l': '日經225', 'v': 2.99, 'close': 59765.96, 'raw': ['日經225', '^N225', '59,765.96', '1,732.85', '+2.99', '2026-12-17', '2026-12-18T01:15:18+00:00', 'Asia/Tokyo', 'StockQ 備援（指數明細頁）']}, {'l': '韓國KOSPI', 'v': 2.26, 'close': 5153.66, 'raw': ['韓國KOSPI', '^KS11', '5,153.66', '113.97', '+2.26', '2026-12-17', '2026-12-18T01:15:18+00:00', 'Asia/Seoul', 'StockQ 備援（指數明細頁）']}, {'l': '香港恆生', 'v': -0.38, 'close': 21872.67, 'raw': ['香港恆生', '^HSI', '21,872.67', '-84.14', '-0.38', '2026-12-17', '2026-12-18T01:15:17+00:00', 'Asia/Hong_Kong', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': '上海綜合', 'v': -0.17, 'close': 3616.04, 'raw': ['上海綜合', '000001.SS', '3,616.04', '-6.10', '-0.17', '2026-12-17', '2026-12-18T01:15:17+00:00', 'Asia/Shanghai', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': '深圳成分', 'v': 0.07, 'close': 10813.23, 'raw': ['深圳成分', '399001.SZ', '10,813.23', '7.04', '+0.07', '2026-12-17', '2026-12-18T01:15:17+00:00', 'Asia/Shanghai', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}]",
+        "look": "亞洲市場資料：[{'l': '日經225', 'v': 2.99, 'close': 59765.96, 'raw': ['日經225', '^N225', '59,765.96', '1,732.85', '+2.99', '2026-12-17', '2026-12-18T01:32:21+00:00', 'Asia/Tokyo', 'StockQ 備援（指數明細頁）']}, {'l': '韓國KOSPI', 'v': 2.26, 'close': 5153.66, 'raw': ['韓國KOSPI', '^KS11', '5,153.66', '113.97', '+2.26', '2026-12-17', '2026-12-18T01:32:21+00:00', 'Asia/Seoul', 'StockQ 備援（指數明細頁）']}, {'l': '香港恆生', 'v': -0.38, 'close': 21872.67, 'raw': ['香港恆生', '^HSI', '21,872.67', '-84.14', '-0.38', '2026-12-17', '2026-12-18T01:32:19+00:00', 'Asia/Hong_Kong', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': '上海綜合', 'v': -0.17, 'close': 3616.04, 'raw': ['上海綜合', '000001.SS', '3,616.04', '-6.10', '-0.17', '2026-12-17', '2026-12-18T01:32:19+00:00', 'Asia/Shanghai', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': '深圳成分', 'v': 0.07, 'close': 10813.23, 'raw': ['深圳成分', '399001.SZ', '10,813.23', '7.04', '+0.07', '2026-12-17', '2026-12-18T01:32:19+00:00', 'Asia/Shanghai', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}]",
         "compass": "僅呈現有來源的市場數值，不推定同步連動",
         "target": "依各市場實際變動分別觀察"
       },
       "美股期貨": {
-        "look": "美股期貨資料：[{'l': 'S&P500期貨', 'v': 3.78, 'close': 7235.75, 'raw': ['S&P500期貨', 'ES=F', '7,235.75', '263.50', '+3.78', '2026-12-17', '2026-12-18T01:15:17+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'Nasdaq100期貨', 'v': 4.72, 'close': 27488.0, 'raw': ['Nasdaq100期貨', 'NQ=F', '27,488.00', '1,239.00', '+4.72', '2026-12-17', '2026-12-18T01:15:17+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': '道瓊期貨', 'v': 2.91, 'close': 49333.0, 'raw': ['道瓊期貨', 'YM=F', '49,333.00', '1,397.00', '+2.91', '2026-12-17', '2026-12-18T01:15:17+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'Russell2000期貨', 'v': 3.04, 'close': 2686.2, 'raw': ['Russell2000期貨', 'RTY=F', '2,686.20', '79.20', '+3.04', '2026-12-17', '2026-12-18T01:15:17+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}]",
+        "look": "美股期貨資料：[{'l': 'S&P500期貨', 'v': 3.65, 'close': 7226.75, 'raw': ['S&P500期貨', 'ES=F', '7,226.75', '254.50', '+3.65', '2026-12-17', '2026-12-18T01:32:19+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'Nasdaq100期貨', 'v': 4.5, 'close': 27430.0, 'raw': ['Nasdaq100期貨', 'NQ=F', '27,430.00', '1,181.00', '+4.50', '2026-12-17', '2026-12-18T01:32:20+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': '道瓊期貨', 'v': 2.79, 'close': 49272.0, 'raw': ['道瓊期貨', 'YM=F', '49,272.00', '1,336.00', '+2.79', '2026-12-17', '2026-12-18T01:32:19+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'Russell2000期貨', 'v': 2.85, 'close': 2681.4, 'raw': ['Russell2000期貨', 'RTY=F', '2,681.40', '74.40', '+2.85', '2026-12-17', '2026-12-18T01:32:20+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}]",
         "compass": "僅呈現 DATA_REPORT 有效數值",
         "target": "資料缺值時不推定夜盤方向"
       },
       "美債殖利率": {
-        "look": "美債市場資料：[{'l': '美國 2 年期殖利率', 'v': 0.1, 'close': 4.81, 'raw': ['美國 2 年期殖利率', '2 Yr', '4.81', '0.10', '17-DEC-26', '2026-12-18T01:15:20+00:00', 'U.S. Treasury yield.xml（BC_2YEAR 備援）']}, {'l': '美國 10 年期殖利率', 'v': 0.08, 'close': 4.97, 'raw': ['美國 10 年期殖利率', '10 Yr', '4.97', '0.08', '2026-12-17', '2026-12-18T01:15:20+00:00', 'Yahoo Finance (備援)']}, {'l': '美國 20 年期殖利率', 'v': 0.08, 'close': 5.41, 'raw': ['美國 20 年期殖利率', '20 Yr', '5.41', '0.08', '17-DEC-26', '2026-12-18T01:15:20+00:00', 'U.S. Treasury yield.xml（BC_20YEAR 備援）']}, {'l': '美國 30 年期殖利率', 'v': 0.07, 'close': 5.36, 'raw': ['美國 30 年期殖利率', '30 Yr', '5.36', '0.07', '2026-12-17', '2026-12-18T01:15:20+00:00', 'Yahoo Finance (備援)']}]",
+        "look": "美債市場資料：[{'l': '美國 2 年期殖利率', 'v': 0.1, 'close': 4.81, 'raw': ['美國 2 年期殖利率', '2 Yr', '4.81', '0.10', '17-DEC-26', '2026-12-18T01:32:23+00:00', 'U.S. Treasury yield.xml（BC_2YEAR 備援）']}, {'l': '美國 10 年期殖利率', 'v': 0.08, 'close': 4.97, 'raw': ['美國 10 年期殖利率', '10 Yr', '4.97', '0.08', '2026-12-17', '2026-12-18T01:32:24+00:00', 'Yahoo Finance (備援)']}, {'l': '美國 20 年期殖利率', 'v': 0.08, 'close': 5.41, 'raw': ['美國 20 年期殖利率', '20 Yr', '5.41', '0.08', '17-DEC-26', '2026-12-18T01:32:23+00:00', 'U.S. Treasury yield.xml（BC_20YEAR 備援）']}, {'l': '美國 30 年期殖利率', 'v': 0.07, 'close': 5.36, 'raw': ['美國 30 年期殖利率', '30 Yr', '5.36', '0.07', '2026-12-17', '2026-12-18T01:32:24+00:00', 'Yahoo Finance (備援)']}]",
         "compass": "顯示 DATA_REPORT 原始列值；不以固定門檻推定殖利率曲線",
         "target": "依當日實際殖利率與期限利差另行判讀"
       },
       "匯率": {
-        "look": "匯率市場資料：[{'l': 'USD/TWD', 'v': -0.04, 'close': 33.05, 'raw': ['USD/TWD', 'TWD=X', '33.05', '-0.01', '-0.04', '2026-12-17', '2026-12-18T01:15:17+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'DXY美元指數', 'v': -0.61, 'close': 105.97, 'raw': ['DXY美元指數', 'DX-Y.NYB', '105.97', '-0.65', '-0.61', '2026-12-17', '2026-12-18T01:15:17+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'USD/JPY', 'v': -0.54, 'close': 161.27, 'raw': ['USD/JPY', 'JPY=X', '161.27', '-0.87', '-0.54', '2026-12-17', '2026-12-18T01:15:17+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'USD/KRW', 'v': -1.07, 'close': 1338.69, 'raw': ['USD/KRW', 'KRW=X', '1,338.69', '-14.51', '-1.07', '2026-12-17', '2026-12-18T01:15:17+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}]",
+        "look": "匯率市場資料：[{'l': 'USD/TWD', 'v': -0.03, 'close': 33.06, 'raw': ['USD/TWD', 'TWD=X', '33.06', '-0.01', '-0.03', '2026-12-17', '2026-12-18T01:32:20+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'DXY美元指數', 'v': -0.62, 'close': 105.96, 'raw': ['DXY美元指數', 'DX-Y.NYB', '105.96', '-0.66', '-0.62', '2026-12-17', '2026-12-18T01:32:20+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'USD/JPY', 'v': -0.52, 'close': 161.3, 'raw': ['USD/JPY', 'JPY=X', '161.30', '-0.84', '-0.52', '2026-12-17', '2026-12-18T01:32:20+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'USD/KRW', 'v': -0.84, 'close': 1341.78, 'raw': ['USD/KRW', 'KRW=X', '1,341.78', '-11.42', '-0.84', '2026-12-17', '2026-12-18T01:32:20+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}]",
         "compass": "以當日來源資料呈現，不由單一匯率推定外資匯出",
         "target": "搭配外資現貨與期貨部位交叉觀察"
       },
       "商品": {
-        "look": "商品市場資料：[{'l': 'WTI原油期貨', 'v': 2.8, 'close': 80.53, 'raw': ['WTI原油期貨', 'CL=F', '80.53', '2.19', '+2.80', '2026-12-17', '2026-12-18T01:15:18+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': '黃金期貨', 'v': 2.06, 'close': 3713.6, 'raw': ['黃金期貨', 'GC=F', '3,713.60', '74.80', '+2.06', '2026-12-17', '2026-12-18T01:15:18+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'Bitcoin', 'v': 2.72, 'close': 45186.21, 'raw': ['Bitcoin', 'BTC-USD', '45,186.21', '1,197.67', '+2.72', '2026-12-18', '2026-12-18T01:15:18+00:00', 'UTC', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}]",
+        "look": "商品市場資料：[{'l': 'WTI原油期貨', 'v': 2.57, 'close': 80.35, 'raw': ['WTI原油期貨', 'CL=F', '80.35', '2.01', '+2.57', '2026-12-17', '2026-12-18T01:32:20+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': '黃金期貨', 'v': 2.31, 'close': 3722.9, 'raw': ['黃金期貨', 'GC=F', '3,722.90', '84.10', '+2.31', '2026-12-17', '2026-12-18T01:32:20+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'Bitcoin', 'v': 3.22, 'close': 45404.82, 'raw': ['Bitcoin', 'BTC-USD', '45,404.82', '1,416.28', '+3.22', '2026-12-18', '2026-12-18T01:32:20+00:00', 'UTC', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}]",
         "compass": "商品價格與通膨關係需搭配時間序列判讀",
         "target": "不以缺值或單日變動推定通膨方向"
       }
@@ -8042,6 +8049,11 @@
         "t": "Put Wall 35K",
         "v": 35000,
         "type": "W"
+      },
+      {
+        "t": "Flip 37K",
+        "v": 37039,
+        "type": "F"
       }
     ],
     "historical": {
@@ -8080,6 +8092,14 @@
   },
   "news": [
     {
+      "t": "聯發科、日月光漲4% 台股早盤一度漲返3萬9",
+      "s": "Yahoo 台股；發布時間：2026-12-18T01:07:00Z；台北時間：2026-12-18 09:07",
+      "d": "[FTNN新聞網]記者陳宣穎／綜合報導受惠AI與半導體族群強勢反彈、晶片出口管制疑慮降溫，以及美國就業數據亮眼帶動，美股週四（17日）四大指數強勢反彈，道瓊...",
+      "time": "2026-12-18T01:07:00Z；台北時間：2026-12-18 09:07",
+      "link": "https://tw.stock.yahoo.com/news/%E5%8F%B0%E8%82%A1%E9%87%8D%E8%BF%943%E8%90%AC9-%E5%8F%B0%E7%A9%8D%E9%9B%BB%E8%A1%9D%E4%B8%8A2160%E5%85%83-%E8%81%AF%E7%99%BC%E7%A7%91-%E6%97%A5%E6%9C%88%E5%85%89%E9%A3%86%E6%BC%B24-010700616.html",
+      "rel": 6
+    },
+    {
       "t": "道瓊漲逾千點、費半暴漲8.6% 輝達反彈超過11%",
       "s": "Yahoo 台股；發布時間：2026-12-17T21:35:33Z；台北時間：2026-12-18 05:35",
       "d": "美股週四大反彈，道瓊漲2.21%、那指漲4.14%，費半暴漲8.65%，科技與半導體股領漲。 輝達大漲11.9%，帶動晶片股走揚；市場亦關注其國安與美國晶片出口管制審查。 美國初領失業金降至18.1萬，VIX跌至一週低點，但對AI交易與Fe",
@@ -8088,12 +8108,12 @@
       "rel": 6
     },
     {
-      "t": "美國商務部長國會作證 多次提台灣、預料黃樂很快被起訴",
-      "s": "Yahoo 台股；發布時間：2026-12-17T23:16:52Z；台北時間：2026-12-18 07:16",
-      "d": "美國商務部長盧特尼克十七日上午九時（台灣時間十七日晚間十時）出席參院銀行委員會公開聽證會，面對外界質疑商務部延遲收緊晶片出口限制，盧特尼克強硬為自己的政策辯護，透露輝達執行長黃仁勳曾傳簡訊抱怨美國政府的出口限制使輝達損失四百億美元銷售額，還",
-      "time": "2026-12-17T23:16:52Z；台北時間：2026-12-18 07:16",
-      "link": "https://tw.stock.yahoo.com/news/%E7%BE%8E%E5%9C%8B%E6%9C%83%E4%BD%9C%E8%AD%89-%E7%9B%A7%E7%89%B9%E5%B0%BC%E5%85%8B%E5%A4%9A%E6%AC%A1%E6%8F%90%E5%8F%B0%E7%81%A3-%E9%82%84%E9%A0%90%E6%96%99%E9%BB%83%E6%A8%82%E5%BE%88%E5%BF%AB%E8%A2%AB%E8%B5%B7%E8%A8%B4-231652746.html",
-      "rel": 4
+      "t": "美光庫藏股額度增 財報公布股價仍跌逾7%",
+      "s": "Yahoo 台股；發布時間：2026-12-18T00:53:29Z；台北時間：2026-12-18 08:53",
+      "d": "據美國財經媒體《CNBC》的報導，美光上年同期營收為136.4億美元。倫敦證券交易所集團（LSEG）彙整的分析師原先預估，本季營收為621.2億美元、調整後每股盈餘為38.34美元，美光實際公布的調整後每股盈餘為39.93美元。反映營收扣除",
+      "time": "2026-12-18T00:53:29Z；台北時間：2026-12-18 08:53",
+      "link": "https://tw.stock.yahoo.com/news/%E7%BE%8E%E5%85%89q1%E7%87%9F%E6%94%B6%E5%B9%B4%E5%A2%9E%E9%80%BE4%E5%80%8D-%E8%B2%A1%E5%A0%B1%E5%85%AC%E5%B8%83%E5%BE%8C%E8%82%A1%E5%83%B9%E5%8D%BB%E8%B7%8C%E9%80%BE7-005329656.html",
+      "rel": 3
     },
     {
       "t": "杜金龍曝「W底成形」點名補漲與作帳行情等指標股",
@@ -8112,11 +8132,11 @@
       "rel": 3
     },
     {
-      "t": "「利率緊、房市鬆」法人評估三大類股有望受惠",
-      "s": "Yahoo 台股；發布時間：2026-12-17T23:07:22Z；台北時間：2026-12-18 07:07",
-      "d": "央行昨（17）日決議升息半碼，並鬆綁選擇性信用管制，形成「利率緊、房市鬆」的政策組合。法人評估，目前政策利率實質水準較低，升息不會抽走市場資金，對台股整體影響不大，但營建、資產、金融股等三大族群有望受惠。",
-      "time": "2026-12-17T23:07:22Z；台北時間：2026-12-18 07:07",
-      "link": "https://tw.stock.yahoo.com/news/%E6%B3%95%E4%BA%BA%E7%9C%8B%E5%8D%87%E6%81%AF%E5%8D%8A%E7%A2%BC-%E4%B8%89%E5%A4%A7%E9%A1%9E%E8%82%A1%E5%B0%87%E5%8F%97%E6%83%A0-230722026.html",
+      "t": "房市管制再鬆綁激勵 營建股九檔亮燈漲停",
+      "s": "Yahoo 台股；發布時間：2026-12-18T01:16:02Z；台北時間：2026-12-18 09:16",
+      "d": "營建股全面大漲！央行昨（17）日宣布升息半碼，同步鬆綁房市信用管制，激勵營建股今（18）日早盤全面走揚，包括興富發（2542）、華固（2548）等9檔個股攻上漲停。資深台股分析師李永年表示，除了房市信用管制放寬，年底也是建商入帳旺季，預期營",
+      "time": "2026-12-18T01:16:02Z；台北時間：2026-12-18 09:16",
+      "link": "https://tw.stock.yahoo.com/news/%E5%A4%AE%E8%A1%8C%E9%AC%86%E7%B6%81%E4%BF%A1%E7%94%A8%E7%AE%A1%E5%88%B6%EF%BC%81%E8%88%88%E5%AF%8C%E7%99%BC%E3%80%81%E8%8F%AF%E5%9B%BA%E7%AD%899%E6%AA%94%E7%87%9F%E5%BB%BA%E8%82%A1%E9%A3%86%E6%BC%B2%E5%81%9C-%E5%88%86%E6%9E%90%E5%B8%AB%EF%BC%9A%E5%B9%B4%E5%BA%95%E5%89%8D%E6%9C%89%E6%9C%9B%E7%B6%AD%E6%8C%81%E9%AB%98%E6%AA%94%E9%9C%87%E7%9B%AA-012838674.html",
       "rel": 2
     },
     {
@@ -8166,14 +8186,6 @@
       "time": "",
       "link": "https://www.cnbc.com/2026/12/17/cyberattacks-unemployment-benefits.html",
       "rel": 1
-    },
-    {
-      "t": "金管會：壽險賣股票「一次性獲利」不見得能配股息",
-      "s": "Yahoo 台股；發布時間：2026-12-17T10:50:18Z；台北時間：2026-12-17 18:50",
-      "d": "600萬金控存股族大失望！針對壽險業賣股票大賺錢能否配息？金管會今（17）日最新回應表示，處分股票、債券這類「一次性獲利」，不見得能上繳金控配發股利，最重要的是還要看配息後的財務體質，公司要確保至少「一年比一年強壯」，而且不能影響之後要長期",
-      "time": "2026-12-17T10:50:18Z；台北時間：2026-12-17 18:50",
-      "link": "https://tw.stock.yahoo.com/news/600%E8%90%AC%E9%87%91%E6%8E%A7%E5%AD%98%E8%82%A1%E6%97%8F%E5%A4%A7%E5%A4%B1%E6%9C%9B%EF%BC%81%E9%87%91%E7%AE%A1%E6%9C%83%EF%BC%9A%E5%A3%BD%E9%9A%AA%E8%B3%A3%E8%82%A1%E7%A5%A8%E3%80%8C%E4%B8%80%E6%AC%A1%E6%80%A7%E7%8D%B2%E5%88%A9%E3%80%8D%E4%B8%8D%E8%A6%8B%E5%BE%97%E8%83%BD%E9%85%8D%E8%82%A1%E6%81%AF-105018292.html",
-      "rel": 0
     }
   ],
   "data_source": "DATA_REPORT 2026-12-17 + technical_history=finmind (T0 filtered) + historical_learning=SQLite db"
