@@ -108,6 +108,14 @@ def _tw_news(max_items: int = 6, days: int = 7) -> list[dict]:
                     break
                 seen.add(url)
                 if a is None or a.status_code != 200:
+                    # #249: body fetch is enrichment only. Discarding
+                    # the item when the body degraded (budget/502)
+                    # emptied the whole news section even though the
+                    # list already gave title+link. Emit honestly
+                    # with unavailable pub/summary instead.
+                    out.append({"title": title.strip(), "source": "Yahoo 台股",
+                                "pub": "unavailable", "taipei": "unavailable",
+                                "summary": "unavailable", "link": url})
                     continue
                 try:
                     dp = re.search(r'"datePublished"\s*:\s*"([^"]+)"', a.text)
@@ -234,6 +242,11 @@ def _feed(url: str):
             print(f"[WARN] news feed failed {url} (try {_try + 1}): {e}",
                   file=sys.stderr, flush=True)
             if _try == 0:  # 最後一次失敗後不再空等（無下一次重試）
+                # #249: retry sleep must not consume the news slice
+                # needed by later stages; skip retry when slice low.
+                _left = _budget.domain_remaining(_budget.NEWS_DOMAIN)
+                if _left is not None and _left < 8:
+                    break
                 time.sleep(3)
     return r
 

@@ -140,6 +140,18 @@ def release_domain(name: str) -> None:
         _reservations.pop(name, None)
 
 
+def domain_remaining(name: str) -> float | None:
+    """Seconds left in a domain slice, or None if not reserved."""
+    if _deadline is None:
+        return None
+    now = time.monotonic()
+    with _lock:
+        res = _reservations.get(name)
+    if not res:
+        return None
+    return max(0.0, min(res['slice'], res['deadline'] - now))
+
+
 def remaining() -> float | None:
     if _deadline is None:
         return None
@@ -164,13 +176,23 @@ def cap(timeout: float, tier: int = 1, domain: str | None = None) -> float | Non
     # A domain segment's slice IS its reservation: applying the tier
     # reserve on top would degrade it once other work consumed down
     # to the slice (news tier-2 reserve 60 > slice 30, V9 #862).
-    allowed = rem if domain else rem - TIER_RESERVE_S.get(tier, 25.0)
+    # #249: when TWO domains are reserved at once (news + market
+    # quotes), subtracting the other domain's slice from a domain
+    # segment double-counts the partition -- remaining already
+    # excludes elapsed time, so news cap went None with its 30s
+    # slice untouched (rem=40, quotes slice 50 active). A domain
+    # segment is bounded ONLY by its own slice (and the global
+    # deadline, which the slice deadline already respects).
+    if domain and domain in reservations:
+        res = reservations[domain]
+        allowed = max(0.0, min(res['slice'], res['deadline'] - now, rem))
+        if allowed < MIN_SEGMENT_S:
+            return None
+        return max(MIN_SEGMENT_S, min(float(timeout), allowed))
+    allowed = rem - TIER_RESERVE_S.get(tier, 25.0)
     for name, res in reservations.items():
         slice_left = max(0.0, min(res['slice'], res['deadline'] - now))
-        if name == domain:
-            allowed = min(allowed, slice_left)
-        else:
-            allowed -= slice_left
+        allowed -= slice_left
     if allowed < MIN_SEGMENT_S:
         return None
     return max(MIN_SEGMENT_S, min(float(timeout), allowed))
