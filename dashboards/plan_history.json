@@ -1570,16 +1570,22 @@
       "source": "forward",
       "direction": "long",
       "direction_label": "偏多",
-      "bias": 50,
+      "bias": 51,
       "anchor": 40075.0,
       "anchor_label": "夜盤收",
       "night_relation": "diverge",
       "night_classification": "價格與籌碼背離",
       "levels": [
         {
-          "label": "Put Wall＋夜盤高＋前波高 11-24＋爆量日高 11-25＋整數關卡",
-          "price": 40000.0,
-          "side": "support",
+          "label": "Call Wall＋Fib 38.2%＋前週高＋跳空缺口 12-07",
+          "price": 40500.0,
+          "side": "resistance",
+          "strength": "強"
+        },
+        {
+          "label": "夜盤高＋前波高 11-24＋爆量日高 11-25＋整數關卡",
+          "price": 40111.0,
+          "side": "resistance",
           "strength": "強"
         },
         {
@@ -1592,7 +1598,7 @@
       "key_levels": {
         "anchor": 40075.0,
         "anchor_label": "夜盤收",
-        "max_pain": 38300.0,
+        "max_pain": 36500.0,
         "levels": [
           {
             "label": "整數關卡",
@@ -1617,22 +1623,28 @@
             ]
           },
           {
-            "label": "Fib 38.2%＋前週高＋跳空缺口 12-07",
-            "price": 40624.12,
+            "label": "Call Wall＋Fib 38.2%＋前週高＋跳空缺口 12-07",
+            "price": 40500.0,
             "side": "resistance",
             "strength": "強",
             "stars": 3,
-            "evidence_count": 3,
+            "evidence_count": 4,
             "evidence_groups": [
               "Fibonacci",
               "前週高/低",
-              "跳空缺口"
+              "跳空缺口",
+              "選擇權牆"
             ],
-            "band_low": 40624.12,
-            "band_high": 40624.12,
+            "band_low": 40500.0,
+            "band_high": 40500.0,
             "band_stars": 3,
-            "plan_trigger": false,
+            "plan_trigger": true,
             "sources": [
+              {
+                "label": "Call Wall",
+                "kind": "call_wall",
+                "price": 40500.0
+              },
               {
                 "label": "Fib 38.2%",
                 "kind": "fib",
@@ -1651,29 +1663,23 @@
             ]
           },
           {
-            "label": "Put Wall＋夜盤高＋前波高 11-24＋爆量日高 11-25＋整數關卡",
-            "price": 40000.0,
-            "side": "support",
+            "label": "夜盤高＋前波高 11-24＋爆量日高 11-25＋整數關卡",
+            "price": 40111.0,
+            "side": "resistance",
             "strength": "強",
-            "stars": 4,
-            "evidence_count": 5,
+            "stars": 3,
+            "evidence_count": 4,
             "evidence_groups": [
               "前波高/低",
               "夜盤高/低",
               "整數關卡",
-              "選擇權牆",
               "量價（爆量日）"
             ],
-            "band_low": 40000.0,
-            "band_high": 40000.0,
-            "band_stars": 4,
+            "band_low": 40111.0,
+            "band_high": 40111.0,
+            "band_stars": 3,
             "plan_trigger": true,
             "sources": [
-              {
-                "label": "Put Wall",
-                "kind": "put_wall",
-                "price": 40000.0
-              },
               {
                 "label": "夜盤高",
                 "kind": "night_high",
@@ -1787,9 +1793,9 @@
           "type": "main",
           "title": "主情境",
           "direction": "做多",
-          "entry": 40000.0,
-          "stop": 39000.0,
-          "target": null,
+          "entry": 39000.0,
+          "stop": null,
+          "target": 40111.0,
           "rr": null
         },
         {
@@ -1797,10 +1803,19 @@
           "title": "順勢情境",
           "direction": "做多",
           "entry": 40075.0,
-          "stop": 40000.0,
-          "target": null,
-          "rr": null,
+          "stop": 39000.0,
+          "target": 40500.0,
+          "rr": 0.4,
           "condition": "open_gte_anchor"
+        },
+        {
+          "type": "breakout",
+          "title": "突破情境",
+          "direction": "做多",
+          "entry": 40111.0,
+          "stop": 40075.0,
+          "target": 40500.0,
+          "rr": 10.81
         },
         {
           "type": "invalidation",
