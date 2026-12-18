@@ -145,6 +145,9 @@ def _snapshot_chain_source_label(chain: dict | None, snapshot_date: str | None, 
     if data.get("previous_chain_source") == "worker_fallback":
         fb_date = data.get("previous_chain_date") or prior_date
         return f"TAIFEX Proxy futures-options-chain 備援（{fb_date}→{t0}；快照 chain 缺失）"
+    if data.get("previous_chain_source") == "report_archive":
+        fb_date = data.get("previous_chain_date") or prior_date
+        return f"前日 DATA_REPORT chain 存檔基準（{fb_date}→{t0}；快照 chain 缺失）"
     return f"TAIFEX Proxy snapshot bundle ({date_label}→{t0})"
 
 
@@ -2426,6 +2429,28 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     ))
     for _coverage_line in _coverage_status_lines(_all_partial, _all_unav):
         A(_coverage_line)
+    # Baseline source of record (2026-12-18): archive primary chain OI
+    # and institution day nets so tomorrow's change fields survive
+    # Worker bundle partiality (top historical missing fields).
+    _ca = fx.get("chain_archive") or {}
+    if _ca.get("date") == t0 and _ca.get("rows"):
+        _blob = ";".join(
+            f"{int(s) if float(s) == int(s) else s}:"
+            f"{'C' if k == 'call' else 'P'}:{int(oi)}"
+            for s, k, oi in _ca["rows"])
+        A(f"- 主力選擇權 chain 基準：資料日期 {t0}；到期月份 {_ca['month']}；"
+          f"到期日 {_ca.get('expiry')}；合約 {_blob}")
+    _pf = (fx.get("fut_trade") or {})
+    _po = (fx.get("opt_pos") or {})
+    _pos_vals = [(_pf.get(("day", "foreign")) or {}).get("net"),
+                 (_po.get("foreign") or {}).get("net"),
+                 (_pf.get(("day", "dealer")) or {}).get("net"),
+                 (_po.get("dealer") or {}).get("net")]
+    if all(v is not None for v in _pos_vals):
+        A(f"- 法人部位基準：資料日期 {t0}；外資期貨日淨 {_f2s(_pos_vals[0])}；"
+          f"外資選擇權日淨 {_f2s(_pos_vals[1])}；"
+          f"自營商期貨日淨 {_f2s(_pos_vals[2])}；"
+          f"自營商選擇權日淨 {_f2s(_pos_vals[3])}")
     A("")
     A("## 五、資料來源、時間與完整性")
     A("")

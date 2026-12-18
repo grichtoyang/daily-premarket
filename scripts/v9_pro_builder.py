@@ -3144,10 +3144,23 @@ def build_mtf_structure(t0_iso, cache_path=TX_5M_CACHE_PATH, cache=None):
                     'structure': structure,
                     'bollinger': _mtf_bollinger(bars),
                     'chart': _mtf_chart(bars)}
-            sessions[session] = {'contract_month': contract,
-                                 'segment_start': segment_start,
-                                 'bars_5m': len(series),
-                                 'frames': frames}
+            # Session-date truth (2026-12-18): the TAIFEX tick file
+            # dated D contains the night session that ENDS on D 05:00
+            # (started D-1 15:00), i.e. the night BEFORE the T0 day
+            # session — never the current anchor night (T0 15:00 ->
+            # T0+1 05:00), whose tick file is unpublished at build
+            # time. Label it as such instead of implying freshness.
+            _last = series[-1] if series else None
+            sessions[session] = {
+                'contract_month': contract,
+                'segment_start': segment_start,
+                'bars_5m': len(series),
+                'frames': frames,
+                'label': ('日盤' if session == 'day'
+                          else '前一夜盤（T0前晚15:00→T0 05:00）'),
+                'last_date': _last['date'] if _last else None,
+                'last_label': _last['label'] if _last else None,
+                'last_close': _last['c'] if _last else None}
         # Alignment across timeframes (day session is primary).
         states = []
         for minutes in MTF_TIMEFRAMES:
@@ -3158,10 +3171,16 @@ def build_mtf_structure(t0_iso, cache_path=TX_5M_CACHE_PATH, cache=None):
                                frame['bollinger']))
         ups = [m for m, s, _ in states if s == 'uptrend']
         downs = [m for m, s, _ in states if s == 'downtrend']
+        _avail = [m for m, _, _ in states]
+        _missing_tf = [m for m in MTF_TIMEFRAMES if m not in _avail]
         if states and len(ups) == len(states):
-            alignment = '日盤三週期同為多頭結構'
+            alignment = (f"日盤可用週期（{_avail}分K）同為多頭結構"
+                         + (f"，{_missing_tf}分K樣本不足未判讀"
+                            if _missing_tf else "（三週期齊全）"))
         elif states and len(downs) == len(states):
-            alignment = '日盤三週期同為空頭結構'
+            alignment = (f"日盤可用週期（{_avail}分K）同為空頭結構"
+                         + (f"，{_missing_tf}分K樣本不足未判讀"
+                            if _missing_tf else "（三週期齊全）"))
         elif ups and downs:
             alignment = (f"日盤週期背離：{ups}分K多頭、{downs}分K空頭，"
                          "大小週期方向不一致")
@@ -3183,7 +3202,7 @@ def build_mtf_structure(t0_iso, cache_path=TX_5M_CACHE_PATH, cache=None):
         ladder_levels = []
         for session in ('day', 'night'):
             series, _c, _seg = _mtf_series(cache, t0_iso, session)
-            sess_label = '日盤' if session == 'day' else '夜盤'
+            sess_label = '日盤' if session == 'day' else '前一夜盤'
             for minutes in (15, 30, 60):
                 bars = _mtf_resample(series, minutes)
                 if len(bars) < 20:
@@ -3228,7 +3247,9 @@ def build_mtf_structure(t0_iso, cache_path=TX_5M_CACHE_PATH, cache=None):
                   'ladder_levels': ladder_levels,
                   'alignment': alignment, 'elapsed_s': elapsed,
                   'caveat': ('盤後證據：台指期近月5分K快取計算，'
-                             '日夜盤分開、換月分段；不進Bias、'
+                             '日盤與前一夜盤（T0前晚15:00→T0 05:00）分開、'
+                             '換月分段；當晚夜盤逐筆檔於建置時尚未公布，'
+                             '不以舊夜盤冒充當晚；不進Bias、'
                              '不改劇本，預測力前瞻驗證中')}
         print(f"[V9-17F] MTF structure {t0_iso} {alignment} "
               f"elapsed={elapsed}s")

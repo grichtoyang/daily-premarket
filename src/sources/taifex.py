@@ -913,6 +913,100 @@ def _openapi_txo_chain(t0: str, timeout: int = OPENAPI_CHAIN_TIMEOUT_S) -> list:
         print(f"[INFO] openapi chain failed: {e}", file=sys.stderr, flush=True)
         return []
 
+SNAPSHOT_CHAIN_TIMEOUT_S = 10
+
+
+def _valid_chain_rows(rows) -> bool:
+    """Whole-payload identity check for a TXO chain from any source."""
+    import math
+    if not isinstance(rows, list) or not rows:
+        return False
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            return False
+        month, kind = row.get("contract_month"), row.get("type")
+        strike, oi = row.get("strike"), row.get("open_interest")
+        if not isinstance(month, str) or not month or kind not in ("call", "put"):
+            return False
+        if isinstance(strike, bool) or not isinstance(strike, (int, float)) \
+                or not math.isfinite(float(strike)) or strike <= 0:
+            return False
+        if isinstance(oi, bool) or not isinstance(oi, (int, float)) \
+                or not math.isfinite(float(oi)) or oi < 0:
+            return False
+        key = (month, _normalize_contract_expiry_date(
+            row.get("contract_expiry_date")), strike, kind)
+        if key in seen:
+            return False
+        seen.add(key)
+    return True
+
+
+def _snapshot_txo_chain(t0: str) -> list:
+    """Snapshot-first architecture (2026-12-18): the Worker bundle
+    collected on T0 evening (with V1.9 full-dataset catch-up) is the
+    source of record for the T0 chain; the live endpoint only fills
+    gaps. Morning upstream sickness then cannot blank the chain when
+    evening collection succeeded. Strict bundle date == T0 and whole
+    payload identity validation; [] on any mismatch."""
+    bundle = snapshot_bundle(t0, timeout=SNAPSHOT_CHAIN_TIMEOUT_S, attempts=1)
+    if not bundle or bundle.get("date") != t0:
+        return []
+    rows = (bundle.get("data") or {}).get("chain")
+    return rows if _valid_chain_rows(rows) else []
+
+
+def _prev_report_baseline(t1: str) -> dict:
+    """Previous published DATA_REPORT as baseline source of record.
+
+    Change fields (chain OI / walls / positions) historically depended
+    solely on the T-1 Worker bundle being complete — the top missing
+    fields in 51 reports. Every report now archives its primary-month
+    chain OI and institution day nets in machine-readable lines, so
+    the baseline survives bundle partiality. Strict date match.
+    Returns {"chain": rows, "pos": {inst: (fut_net, opt_net)}} parts
+    only when present and valid."""
+    import re as _re
+    from pathlib import Path as _Path
+    path = (_Path(__file__).resolve().parents[2] / "data_reports"
+            / f"DATA_REPORT_{t1.replace('-', '')}.md")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    out = {}
+    m = _re.search(
+        r"- 主力選擇權 chain 基準：資料日期\s*" + _re.escape(t1)
+        + r"；到期月份\s*(\S+)；到期日\s*(\S+)；合約\s*([0-9CP:;.-]+)", text)
+    if m:
+        month, expiry, blob = m.group(1), m.group(2), m.group(3)
+        rows = []
+        try:
+            for item in blob.split(";"):
+                strike_s, kind_s, oi_s = item.split(":")
+                rows.append({
+                    "contract_month": month,
+                    "contract_expiry_date": None if expiry == "None" else expiry,
+                    "strike": float(strike_s),
+                    "type": "call" if kind_s == "C" else "put",
+                    "open_interest": int(oi_s)})
+        except ValueError:
+            rows = []
+        if _valid_chain_rows(rows):
+            out["chain"] = rows
+    m = _re.search(
+        r"- 法人部位基準：資料日期\s*" + _re.escape(t1)
+        + r"；外資期貨日淨\s*([+-]?[\d,]+)；外資選擇權日淨\s*([+-]?[\d,]+)"
+        + r"；自營商期貨日淨\s*([+-]?[\d,]+)；自營商選擇權日淨\s*([+-]?[\d,]+)",
+        text)
+    if m:
+        vals = [float(m.group(i).replace(",", "")) for i in range(1, 5)]
+        out["pos"] = {"foreign": (vals[0], vals[1]),
+                      "dealer": (vals[2], vals[3])}
+    return out
+
+
 def _by_inst(rows: list) -> dict:
     return {r.get("institution"): r for r in rows if isinstance(r, dict) and r.get("institution")}
 
@@ -1075,7 +1169,7 @@ def _night_ohlc(t0: str, month: str | None, session: str = "全日", now=None) -
         print(f"[NIGHT_OHLC] official exception={type(e).__name__}: {e}")
         return None
 
-def snapshot_bundle(date: str, timeout: int = 40) -> dict | None:
+def snapshot_bundle(date: str, timeout: int = 40, attempts: int = 2) -> dict | None:
     """讀 worker 快照 (V1.4+ /snapshots/bundle)。未部署/無資料回 None。
     日盤部位類僅當 collected_at 與標示日期同日才可信 (cron 當日收盤後收集；
     手動回填舊日期時其無日期源實為抓取當下值，不可採用)。
@@ -1085,13 +1179,14 @@ def snapshot_bundle(date: str, timeout: int = 40) -> dict | None:
     _ck = (base, date)
     if _ck in _SNAP_CACHE:
         return _SNAP_CACHE[_ck]
-    for _try in range(2):
+    for _try in range(max(1, attempts)):
         try:
             r = requests.get(f"{base}/snapshots/bundle", params={"date": date},
                              headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
             if r.status_code != 200:
                 print(f"[WARN] snapshot http {r.status_code} (try {_try + 1})")
-                time.sleep(5)
+                if _try + 1 < max(1, attempts):
+                    time.sleep(5)
                 continue
             j = r.json()
             if isinstance(j, dict) and j.get("ok") is True and isinstance(j.get("data"), dict):
@@ -1121,10 +1216,12 @@ def snapshot_bundle(date: str, timeout: int = 40) -> dict | None:
                 _SNAP_CACHE[_ck] = _res
                 return _res
             print(f"[WARN] snapshot ok!=true (try {_try + 1})")
-            time.sleep(5)
+            if _try + 1 < max(1, attempts):
+                time.sleep(5)
         except Exception as e:  # noqa: BLE001
             print(f"[INFO] snapshot 不可用 (try {_try + 1})：{e}")
-            time.sleep(5)
+            if _try + 1 < max(1, attempts):
+                time.sleep(5)
     return None
 
 def _prev_dates(t0: str, n: int = 5) -> list[str]:
@@ -1374,32 +1471,40 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     # ---------- 期貨 7：對照 (量/OI/籌碼變化；價格變化無昨日價格端點) ----------
     oi_chg = fut_oi["total"]["d_net"]
 
-    # ---------- 選擇權 chain (失敗向 T-1…遞補並標示日期) ----------
-    # Budget (2026-12-17 rerun 3m54s): the chain endpoint slow-502s at
-    # ~28s per date; trying T0/T-1/T-2 sequentially at timeout=90 stacked
-    # ~84s+ on a sick upstream. Cap each attempt at 25s and stop after a
-    # slow failure -- older dates hit the same sick path. Fast failures
-    # may still fall back to T-1 once.
+    # ---------- 選擇權 chain：快照優先架構 (2026-12-18 根除) ----------
+    # Source of record = Worker bundle collected T0 evening (V1.9
+    # catch-up retries all evening); live endpoint fills gaps only;
+    # OpenAPI third. Previously live-first meant a sick upstream at
+    # 08:30 blanked the chain even when the evening bundle was
+    # complete (2026-12-17/18). Budget worst case (all three fail):
+    # snapshot 10s + endpoint 25s + OpenAPI 20s = 55s segment; the
+    # normal snapshot-hit path costs one KV read (~1s) and skips the
+    # slow endpoint entirely.
     chain, chain_date = [], None
     import time as _time
-    for _d in _prev_dates(t0, 2):
-        _started = _time.perf_counter()
-        _p = _fetch("futures-options-chain", _d, timeout=CHAIN_FETCH_TIMEOUT_S)
-        if _p is not None:
-            chain, chain_date = _rows(_p), _d
-            break
-        if _time.perf_counter() - _started > CHAIN_SLOW_FAIL_BREAK_S:
-            notes.append("選擇權 chain 端點慢速失敗，不再向更舊日期遞補（同上游路徑，保護 3 分鐘上限）")
-            break
+    _snap_chain = _snapshot_txo_chain(t0)
+    if _snap_chain:
+        chain, chain_date = _snap_chain, t0
+        notes.append("選擇權 chain 來源：Worker 快照 bundle"
+                     f"（資料日期 {t0}，快照優先）")
+    else:
+        for _d in _prev_dates(t0, 2):
+            _started = _time.perf_counter()
+            _p = _fetch("futures-options-chain", _d, timeout=CHAIN_FETCH_TIMEOUT_S)
+            if _p is not None and _valid_chain_rows(_rows(_p)):
+                chain, chain_date = _rows(_p), _d
+                break
+            if _time.perf_counter() - _started > CHAIN_SLOW_FAIL_BREAK_S:
+                notes.append("選擇權 chain 端點慢速失敗，不再向更舊日期遞補（同上游路徑，保護 3 分鐘上限）")
+                break
     if chain_date != t0:
         # Backup: TAIFEX OpenAPI DailyMarketReportOpt (latest-day only,
-        # strict Date == T0). Only fires when the Worker endpoint did not
-        # deliver a T0 chain; worst added cost OPENAPI_CHAIN_TIMEOUT_S.
+        # strict Date == T0).
         _oa_chain = _openapi_txo_chain(t0)
         if _oa_chain:
             chain, chain_date = _oa_chain, t0
             notes.append("選擇權 chain 來源：TAIFEX OpenAPI DailyMarketReportOpt"
-                         f"（資料日期 {t0}，Worker chain 端點 unavailable）")
+                         f"（資料日期 {t0}，快照與 Worker chain 端點 unavailable）")
     if chain_date and chain_date != t0:
         notes.append(f"選擇權 chain 資料日期 {chain_date} (T0 {t0} 端點不穩，採最新可得)")
     kl = (P["options-key-levels"] or {}).get("data") or {}
@@ -1689,6 +1794,17 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
                     print(f"[INFO] taifex previous-day chain fallback used: snapshot chain empty, "
                           f"worker futures-options-chain date={_t1} rows={len(_previous_chain)}",
                           file=sys.stderr, flush=True)
+                elif (_prev_report_baseline(_t1).get("chain")):
+                    # Baseline source of record: previous published report
+                    # archives its primary-month chain OI daily, so the
+                    # change survives bundle partiality + endpoint outage.
+                    _previous_chain = _prev_report_baseline(_t1)["chain"]
+                    _prev_chain_source = "report_archive"
+                    _prev_chain_fallback_date = _t1
+                    notes.append(
+                        f"選擇權 OI 前日比較採前日報告存檔基準：T-1 快照 chain 缺失且"
+                        f"Worker 端點失敗，改以 DATA_REPORT_{_t1.replace('-', '')} "
+                        f"主力 chain 基準（資料日期 {_t1}）")
                 else:
                     notes.append(
                         f"選擇權 OI 前日比較備援未取得：T-1 快照 chain 缺失，"
@@ -1704,6 +1820,8 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
                     "snapshot_date": _sdate, "current_date": t0,
                     "source": ("Cloudflare Worker KV snapshot bundle"
                                if _prev_chain_source == "snapshot"
+                               else f"previous DATA_REPORT chain archive ({_t1})"
+                               if _prev_chain_source == "report_archive"
                                else f"Worker futures-options-chain fallback ({_t1}; snapshot chain empty)"),
                     "previous_chain_source": _prev_chain_source,
                     "previous_chain_date": _prev_chain_fallback_date or _sdate,
@@ -1801,12 +1919,38 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
             _so = (_sod.get(_k) or {}).get("net_volume")
             _pos[_k] = {"fut_chg": _diff(_cf, _sf), "opt_chg": _diff(_co, _so)}
         snapchg["pos"] = _pos
+    elif _expected_snapshot_date:
+        # Baseline source of record fallback: previous report archives
+        # institution day nets daily (see _prev_report_baseline).
+        _base_pos = _prev_report_baseline(_expected_snapshot_date).get("pos")
+        if _base_pos:
+            _pos = {}
+            for _k in ("foreign", "dealer"):
+                _cf = (fut_trade.get(("day", _k)) or {}).get("net")
+                _co = (opt_pos.get(_k) or {}).get("net")
+                _sf, _so = _base_pos[_k]
+                _pos[_k] = {"fut_chg": _diff(_cf, _sf),
+                            "opt_chg": _diff(_co, _so)}
+            snapchg["pos"] = _pos
+            notes.append(
+                "法人部位前日變化採前日報告存檔基準"
+                f"（資料日期 {_expected_snapshot_date}，快照部位不可信）")
 
     return {"day": day, "night": night, "fut_oi": fut_oi, "fut_trade": fut_trade,
             "basis": basis, "basis_pct": basis_pct, "oi_chg": oi_chg,
             "opt_tot": opt_tot, "opt_conc": opt_conc, "opt_dist": opt_dist, "opt_pos": opt_pos,
             "opt_trade": opt_trade, "opt_split": opt_split, "walls": walls,
             "gamma": gamma, "trade_date": t0, "opt_expiry": prim_month, "snapchg": snapchg,
+            # Daily baseline archive (source of record for tomorrow's
+            # change fields): primary-month chain OI>0 rows + expiry.
+            "chain_archive": (
+                {"date": t0, "month": prim_month,
+                 "expiry": (prim.get("expiry")
+                            or (pc[0].get("contract_expiry_date") if pc else None)),
+                 "rows": [[r.get("strike"), r.get("type"),
+                           r.get("open_interest")]
+                          for r in pc if (r.get("open_interest") or 0) > 0]}
+                if chain_date == t0 and prim_month else None),
             "unavailable": unav, "notes": notes}
 
 

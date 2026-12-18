@@ -622,11 +622,11 @@ function v9MtfCard({data:e}){
       O("div",{className:"grid md:grid-cols-3 gap-3 mt-2",children:["5","15","60"].map(tf=>p(v9MtfMini,{title:"日盤 "+tf+"分K",frame:m.sessions?.day?.frames?.[tf]},tf))}),
       O("div",{className:"mt-2",children:p("table",{className:"w-full text-[11px]",children:[
         p("thead",{children:p("tr",{style:{color:"#5a718a"},children:["週期","市場結構","布林帶寬","通道位置"].map((h,i)=>p("th",{className:"text-left px-2 py-1 font-normal",children:h},i))})}),
-        p("tbody",{children:[...frameRow("日盤",m.sessions?.day),...frameRow("夜盤",m.sessions?.night)]})
+        p("tbody",{children:[...frameRow("日盤",m.sessions?.day),...frameRow(m.sessions?.night?.label||"夜盤",m.sessions?.night)]})
       ]})}),
       O("details",{className:"mt-2 rounded-[9px] border px-3 py-2",style:{borderColor:"#1e2e47",background:"rgba(12,21,36,0.55)"},children:[
-        p("summary",{className:"text-[12px] font-bold cursor-pointer",style:{color:"#a9bdd4"},children:"夜盤K線圖（5/15/60分K）— 點開看"}),
-        O("div",{className:"grid md:grid-cols-3 gap-3 mt-2",children:["5","15","60"].map(tf=>p(v9MtfMini,{title:"夜盤 "+tf+"分K",frame:m.sessions?.night?.frames?.[tf]},tf))})
+        p("summary",{className:"text-[12px] font-bold cursor-pointer",style:{color:"#a9bdd4"},children:"前一夜盤K線圖（5/15/60分K，T0前晚）— 點開看"}),
+        O("div",{className:"grid md:grid-cols-3 gap-3 mt-2",children:["5","15","60"].map(tf=>p(v9MtfMini,{title:"前一夜盤 "+tf+"分K",frame:m.sessions?.night?.frames?.[tf]},tf))})
       ]}),
       p("div",{className:"text-[10px] leading-[1.6] mt-2",style:{color:"#5a718a"},children:m.caveat||""})
     ]})
