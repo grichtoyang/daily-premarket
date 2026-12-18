@@ -3,7 +3,7 @@
 - 報告日期：`2026-12-18`
 - T0 交易日期：`2026-12-17`
 - 首次資料產出時間：`2026-12-18 08:29:16`
-- 本次更新開始時間：`2026-12-18 09:14:07`
+- 本次更新開始時間：`2026-12-18 09:31:52`
 - 時區：`Asia/Taipei`
 - 產出盤別：`全日`
 - 產出者：`actions`
@@ -79,7 +79,7 @@
 
 ### 5. 借券資料
 
-**資料來源：** 各欄位依實際取得市場分別標示；借券賣出餘額／增減使用 TWSE TWT93U（上市）與 TPEx OpenAPI tpex_margin_sbl（上櫃），缺值市場不納入加總。
+**資料來源：** 各欄位依實際取得市場分別標示；借券賣出餘額／增減使用 TWSE TWT93U（上市）與 TPEx S47（上櫃），缺值市場不納入加總。
 
 | 項目 | 數值 | 單位 | 資料來源 |
 |---|---|---|---|
@@ -91,11 +91,11 @@
 | 借券賣出增減 | +20,710.836 | -6,103.086 | +14,607.75 | 張 |
 
 - 上市來源：TWSE TWT93U（上市）；增減來源：TWSE TWT93U（上市）
-- 上櫃來源：TPEx OpenAPI tpex_margin_sbl（上櫃）；增減來源：TPEx OpenAPI tpex_margin_sbl（上櫃）
+- 上櫃來源：TPEx S47（上櫃）；增減來源：TPEx S47（上櫃）
 - 借券賣出餘額完整性：`complete`
 - 借券賣出增減完整性：`complete`
-- TWSE TWT93U（上市）：資料日期：`20261217`；最後預定更新：`23:30`；來源回報產製時間：`不適用（來源未發布）`；本次查詢時間：`2026-12-18T09:14:36+08:00`；狀態：`available_after_schedule`
-- TPEx OpenAPI tpex_margin_sbl（上櫃）：資料日期：`20261217`；最後預定更新：`22:30`；來源回報產製時間：`不適用（來源未發布）`；本次查詢時間：`2026-12-18T09:15:14+08:00`；狀態：`available_after_schedule`
+- TWSE TWT93U（上市）：資料日期：`20261217`；最後預定更新：`23:30`；來源回報產製時間：`不適用（來源未發布）`；本次查詢時間：`2026-12-18T09:32:12+08:00`；狀態：`available_after_schedule`
+- TPEx S47（上櫃）：資料日期：`20261217`；最後預定更新：`22:30`；來源回報產製時間：`不適用（來源未發布）`；本次查詢時間：`2026-12-18T09:32:16+08:00`；狀態：`available_after_schedule`
 
 ### 6. 市場成交結構
 
@@ -115,12 +115,12 @@
 
 | 項目 | Yahoo Finance 代號 | 收盤／最新值 | 漲跌值 | 漲跌幅 | 資料日期（交易所時區） | 擷取時間（UTC） | 交易所時區 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| S&P 500 | ^GSPC | 7,196.60 | 222.52 | +3.19 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Nasdaq Composite | ^IXIC | 24,420.18 | 971.68 | +4.14 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Nasdaq 100 | ^NDX | 27,406.29 | 1,153.62 | +4.39 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Dow Jones | ^DJI | 48,973.79 | 1,057.37 | +2.21 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| 費城半導體 SOX | ^SOX | 10,180.03 | 810.10 | +8.65 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| VIX | ^VIX | 20.38 | -3.39 | -14.26 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/Chicago | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| S&P 500 | ^GSPC | 7,196.60 | 222.52 | +3.19 | 2026-12-17 | 2026-12-18T01:32:19+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Nasdaq Composite | ^IXIC | 24,420.18 | 971.68 | +4.14 | 2026-12-17 | 2026-12-18T01:32:19+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Nasdaq 100 | ^NDX | 27,406.29 | 1,153.62 | +4.39 | 2026-12-17 | 2026-12-18T01:32:19+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Dow Jones | ^DJI | 48,973.79 | 1,057.37 | +2.21 | 2026-12-17 | 2026-12-18T01:32:19+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 費城半導體 SOX | ^SOX | 10,180.03 | 810.10 | +8.65 | 2026-12-17 | 2026-12-18T01:32:19+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| VIX | ^VIX | 20.38 | -3.39 | -14.26 | 2026-12-17 | 2026-12-18T01:32:19+00:00 | America/Chicago | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 2. 亞洲主要指數
 
@@ -128,11 +128,11 @@
 
 | 項目 | Yahoo Finance 代號 | 收盤／最新值 | 漲跌值 | 漲跌幅 | 資料日期（交易所時區） | 擷取時間（UTC） | 交易所時區 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| 日經225 | ^N225 | 59,765.96 | 1,732.85 | +2.99 | 2026-12-17 | 2026-12-18T01:15:18+00:00 | Asia/Tokyo | StockQ 備援（指數明細頁） |
-| 韓國KOSPI | ^KS11 | 5,153.66 | 113.97 | +2.26 | 2026-12-17 | 2026-12-18T01:15:18+00:00 | Asia/Seoul | StockQ 備援（指數明細頁） |
-| 香港恆生 | ^HSI | 21,872.67 | -84.14 | -0.38 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | Asia/Hong_Kong | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| 上海綜合 | 000001.SS | 3,616.04 | -6.10 | -0.17 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | Asia/Shanghai | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| 深圳成分 | 399001.SZ | 10,813.23 | 7.04 | +0.07 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | Asia/Shanghai | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 日經225 | ^N225 | 59,765.96 | 1,732.85 | +2.99 | 2026-12-17 | 2026-12-18T01:32:21+00:00 | Asia/Tokyo | StockQ 備援（指數明細頁） |
+| 韓國KOSPI | ^KS11 | 5,153.66 | 113.97 | +2.26 | 2026-12-17 | 2026-12-18T01:32:21+00:00 | Asia/Seoul | StockQ 備援（指數明細頁） |
+| 香港恆生 | ^HSI | 21,872.67 | -84.14 | -0.38 | 2026-12-17 | 2026-12-18T01:32:19+00:00 | Asia/Hong_Kong | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 上海綜合 | 000001.SS | 3,616.04 | -6.10 | -0.17 | 2026-12-17 | 2026-12-18T01:32:19+00:00 | Asia/Shanghai | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 深圳成分 | 399001.SZ | 10,813.23 | 7.04 | +0.07 | 2026-12-17 | 2026-12-18T01:32:19+00:00 | Asia/Shanghai | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 3. 美股指數期貨
 
@@ -140,10 +140,10 @@
 
 | 項目 | Yahoo Finance 代號 | 最新值 | 漲跌值 | 漲跌幅 | 資料日期（交易所時區） | 擷取時間（UTC） | 交易所時區 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| S&P500期貨 | ES=F | 7,235.75 | 263.50 | +3.78 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Nasdaq100期貨 | NQ=F | 27,488.00 | 1,239.00 | +4.72 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| 道瓊期貨 | YM=F | 49,333.00 | 1,397.00 | +2.91 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Russell2000期貨 | RTY=F | 2,686.20 | 79.20 | +3.04 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| S&P500期貨 | ES=F | 7,226.75 | 254.50 | +3.65 | 2026-12-17 | 2026-12-18T01:32:19+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Nasdaq100期貨 | NQ=F | 27,430.00 | 1,181.00 | +4.50 | 2026-12-17 | 2026-12-18T01:32:20+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 道瓊期貨 | YM=F | 49,272.00 | 1,336.00 | +2.79 | 2026-12-17 | 2026-12-18T01:32:19+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Russell2000期貨 | RTY=F | 2,681.40 | 74.40 | +2.85 | 2026-12-17 | 2026-12-18T01:32:20+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 4. 美國國債殖利率
 
@@ -151,10 +151,10 @@
 
 | 項目 | API 資料欄位／識別 | 殖利率（%） | 日變化（百分點） | 資料日期 | 擷取時間（UTC） | 資料來源 |
 |---|---|---|---|---|---|---|
-| 美國 2 年期殖利率 | 2 Yr | 4.81 | 0.10 | 17-DEC-26 | 2026-12-18T01:15:20+00:00 | U.S. Treasury yield.xml（BC_2YEAR 備援） |
-| 美國 10 年期殖利率 | 10 Yr | 4.97 | 0.08 | 2026-12-17 | 2026-12-18T01:15:20+00:00 | Yahoo Finance (備援) |
-| 美國 20 年期殖利率 | 20 Yr | 5.41 | 0.08 | 17-DEC-26 | 2026-12-18T01:15:20+00:00 | U.S. Treasury yield.xml（BC_20YEAR 備援） |
-| 美國 30 年期殖利率 | 30 Yr | 5.36 | 0.07 | 2026-12-17 | 2026-12-18T01:15:20+00:00 | Yahoo Finance (備援) |
+| 美國 2 年期殖利率 | 2 Yr | 4.81 | 0.10 | 17-DEC-26 | 2026-12-18T01:32:23+00:00 | U.S. Treasury yield.xml（BC_2YEAR 備援） |
+| 美國 10 年期殖利率 | 10 Yr | 4.97 | 0.08 | 2026-12-17 | 2026-12-18T01:32:24+00:00 | Yahoo Finance (備援) |
+| 美國 20 年期殖利率 | 20 Yr | 5.41 | 0.08 | 17-DEC-26 | 2026-12-18T01:32:23+00:00 | U.S. Treasury yield.xml（BC_20YEAR 備援） |
+| 美國 30 年期殖利率 | 30 Yr | 5.36 | 0.07 | 2026-12-17 | 2026-12-18T01:32:24+00:00 | Yahoo Finance (備援) |
 
 ### 5. 主要匯率
 
@@ -163,10 +163,10 @@
 
 | 項目 | Yahoo Finance 代號 | 最新值 | 漲跌值 | 漲跌幅 | 資料日期（交易所時區） | 擷取時間（UTC） | 交易所時區 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| USD/TWD | TWD=X | 33.05 | -0.01 | -0.04 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| DXY美元指數 | DX-Y.NYB | 105.97 | -0.65 | -0.61 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| USD/JPY | JPY=X | 161.27 | -0.87 | -0.54 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| USD/KRW | KRW=X | 1,338.69 | -14.51 | -1.07 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| USD/TWD | TWD=X | 33.06 | -0.01 | -0.03 | 2026-12-17 | 2026-12-18T01:32:20+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| DXY美元指數 | DX-Y.NYB | 105.96 | -0.66 | -0.62 | 2026-12-17 | 2026-12-18T01:32:20+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| USD/JPY | JPY=X | 161.30 | -0.84 | -0.52 | 2026-12-17 | 2026-12-18T01:32:20+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| USD/KRW | KRW=X | 1,341.78 | -11.42 | -0.84 | 2026-12-17 | 2026-12-18T01:32:20+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 6. 台灣相關ADR
 
@@ -174,9 +174,9 @@
 
 | 項目 | Yahoo Finance 代號 | 收盤／最新值 | 漲跌值 | 漲跌幅 | 資料日期（交易所時區） | 擷取時間（UTC） | 交易所時區 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| 台積電ADR | TSM | 357.07 | 23.67 | +7.10 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| 聯電ADR | UMC | 13.68 | 0.93 | +7.29 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| 日月光ADR | ASX | 33.84 | 2.72 | +8.74 | 2026-12-17 | 2026-12-18T01:15:17+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 台積電ADR | TSM | 357.07 | 23.67 | +7.10 | 2026-12-17 | 2026-12-18T01:32:20+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 聯電ADR | UMC | 13.68 | 0.93 | +7.29 | 2026-12-17 | 2026-12-18T01:32:20+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 日月光ADR | ASX | 33.84 | 2.72 | +8.74 | 2026-12-17 | 2026-12-18T01:32:20+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 7. 原油黃金Bitcoin
 
@@ -184,38 +184,38 @@
 
 | 項目 | Yahoo Finance 代號 | 收盤／最新值 | 漲跌值 | 漲跌幅 | 資料日期（交易所時區） | 擷取時間（UTC） | 交易所時區 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| WTI原油期貨 | CL=F | 80.53 | 2.19 | +2.80 | 2026-12-17 | 2026-12-18T01:15:18+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| 黃金期貨 | GC=F | 3,713.60 | 74.80 | +2.06 | 2026-12-17 | 2026-12-18T01:15:18+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
-| Bitcoin | BTC-USD | 45,186.21 | 1,197.67 | +2.72 | 2026-12-18 | 2026-12-18T01:15:18+00:00 | UTC | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| WTI原油期貨 | CL=F | 80.35 | 2.01 | +2.57 | 2026-12-17 | 2026-12-18T01:32:20+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| 黃金期貨 | GC=F | 3,722.90 | 84.10 | +2.31 | 2026-12-17 | 2026-12-18T01:32:20+00:00 | America/New_York | Yahoo Finance Chart API（meta.regularMarketPrice） |
+| Bitcoin | BTC-USD | 45,404.82 | 1,416.28 | +3.22 | 2026-12-18 | 2026-12-18T01:32:20+00:00 | UTC | Yahoo Finance Chart API（meta.regularMarketPrice） |
 
 ### 8. 重大經濟數據、央行事件與重大市場新聞
 
 **資料來源：** 台股 `tw.stock.yahoo.com` (含內文摘要)；國際 `Fed 公告 RSS`＋`CNBC`＋`MarketWatch` (標題、來源、時間與連結)
 
-- 事件1：鴻海子公司出事！輝達晶片遭竊至少10人涉案
+- 事件1：房市管制再鬆綁激勵 營建股九檔亮燈漲停
+  - 來源：Yahoo 台股；發布時間：2026-12-18T01:16:02Z；台北時間：2026-12-18 09:16
+  - 摘要：營建股全面大漲！央行昨（17）日宣布升息半碼，同步鬆綁房市信用管制，激勵營建股今（18）日早盤全面走揚，包括興富發（2542）、華固（2548）等9檔個股攻上漲停。資深台股分析師李永年表示，除了房市信用管制放寬，年底也是建商入帳旺季，預期營
+  - 原文連結：https://tw.stock.yahoo.com/news/%E5%A4%AE%E8%A1%8C%E9%AC%86%E7%B6%81%E4%BF%A1%E7%94%A8%E7%AE%A1%E5%88%B6%EF%BC%81%E8%88%88%E5%AF%8C%E7%99%BC%E3%80%81%E8%8F%AF%E5%9B%BA%E7%AD%899%E6%AA%94%E7%87%9F%E5%BB%BA%E8%82%A1%E9%A3%86%E6%BC%B2%E5%81%9C-%E5%88%86%E6%9E%90%E5%B8%AB%EF%BC%9A%E5%B9%B4%E5%BA%95%E5%89%8D%E6%9C%89%E6%9C%9B%E7%B6%AD%E6%8C%81%E9%AB%98%E6%AA%94%E9%9C%87%E7%9B%AA-012838674.html
+- 事件2：聯發科、日月光漲4% 台股早盤一度漲返3萬9
+  - 來源：Yahoo 台股；發布時間：2026-12-18T01:07:00Z；台北時間：2026-12-18 09:07
+  - 摘要：[FTNN新聞網]記者陳宣穎／綜合報導受惠AI與半導體族群強勢反彈、晶片出口管制疑慮降溫，以及美國就業數據亮眼帶動，美股週四（17日）四大指數強勢反彈，道瓊...
+  - 原文連結：https://tw.stock.yahoo.com/news/%E5%8F%B0%E8%82%A1%E9%87%8D%E8%BF%943%E8%90%AC9-%E5%8F%B0%E7%A9%8D%E9%9B%BB%E8%A1%9D%E4%B8%8A2160%E5%85%83-%E8%81%AF%E7%99%BC%E7%A7%91-%E6%97%A5%E6%9C%88%E5%85%89%E9%A3%86%E6%BC%B24-010700616.html
+- 事件3：美光庫藏股額度增 財報公布股價仍跌逾7%
+  - 來源：Yahoo 台股；發布時間：2026-12-18T00:53:29Z；台北時間：2026-12-18 08:53
+  - 摘要：據美國財經媒體《CNBC》的報導，美光上年同期營收為136.4億美元。倫敦證券交易所集團（LSEG）彙整的分析師原先預估，本季營收為621.2億美元、調整後每股盈餘為38.34美元，美光實際公布的調整後每股盈餘為39.93美元。反映營收扣除
+  - 原文連結：https://tw.stock.yahoo.com/news/%E7%BE%8E%E5%85%89q1%E7%87%9F%E6%94%B6%E5%B9%B4%E5%A2%9E%E9%80%BE4%E5%80%8D-%E8%B2%A1%E5%A0%B1%E5%85%AC%E5%B8%83%E5%BE%8C%E8%82%A1%E5%83%B9%E5%8D%BB%E8%B7%8C%E9%80%BE7-005329656.html
+- 事件4：鴻海子公司出事！輝達晶片遭竊至少10人涉案
   - 來源：Yahoo 台股；發布時間：2026-12-17T16:05:39Z；台北時間：2026-12-18 00:05
   - 摘要：輝達（NVIDIA）近期深陷晶片走私、轉運風暴，台灣也傳出相關爭議。據《TVBS新聞網》報導，鴻海集團旗下鴻佰科技新竹湖口廠有近百片輝達晶片失竊，初步了解涉案嫌犯至少10人，包含主管與員工，失竊晶片疑似被銷往香港及中國大陸。鴻海17日回應，
   - 原文連結：https://tw.stock.yahoo.com/news/%E9%B4%BB%E4%BD%B0%E7%88%86%E5%85%A7%E9%AC%BC-%E8%BF%91%E7%99%BE%E7%89%87%E8%BC%9D%E9%81%94%E6%99%B6%E7%89%87%E9%81%AD%E5%81%B7%E9%81%8B-%E7%96%91%E9%8A%B7%E5%BE%80%E4%B8%AD%E6%B8%AF-%E9%80%BE10%E5%90%8D%E4%B8%BB%E7%AE%A1%E5%93%A1%E5%B7%A5%E6%B6%89%E6%A1%88-%E9%B4%BB%E6%B5%B7-160539214.html
-- 事件2：杜金龍曝「W底成形」點名補漲與作帳行情等指標股
+- 事件5：杜金龍曝「W底成形」點名補漲與作帳行情等指標股
   - 來源：Yahoo 台股；發布時間：2026-12-17T19:05:00Z；台北時間：2026-12-18 03:05
   - 摘要：台股歷經萬點修正後強勢反彈，資深分析師杜金龍認為W底打底訊號浮現，點名台積電、創意、世芯-KY及記憶體、面板股，並分享年底作帳行情與零股五等份操作策略。（記者唐家興）
   - 原文連結：https://tw.stock.yahoo.com/news/%E5%8F%B0%E8%82%A1%E6%9A%B4%E8%B7%8C%E5%BE%8C%E5%BC%B7%E5%BD%88-%E6%9D%9C%E9%87%91%E9%BE%8D%E6%9B%9D-w%E5%BA%95%E6%88%90%E5%BD%A2-%E9%BB%9E%E5%90%8D%E9%80%99%E5%B9%BE%E6%AA%94%E5%B9%B4%E5%BA%95%E4%BD%9C%E5%B8%B3%E9%A3%86%E8%82%A1-190500685.html
-- 事件3：道瓊漲逾千點、費半暴漲8.6% 輝達反彈超過11%
+- 事件6：道瓊漲逾千點、費半暴漲8.6% 輝達反彈超過11%
   - 來源：Yahoo 台股；發布時間：2026-12-17T21:35:33Z；台北時間：2026-12-18 05:35
   - 摘要：美股週四大反彈，道瓊漲2.21%、那指漲4.14%，費半暴漲8.65%，科技與半導體股領漲。 輝達大漲11.9%，帶動晶片股走揚；市場亦關注其國安與美國晶片出口管制審查。 美國初領失業金降至18.1萬，VIX跌至一週低點，但對AI交易與Fe
   - 原文連結：https://tw.stock.yahoo.com/news/%E7%BE%8E%E8%82%A1%E7%9B%A4%E5%BE%8C-%E8%BC%9D%E9%81%94%E9%A3%86%E8%BF%9112-%E8%B2%BB%E5%8D%8A%E5%A4%A7%E6%BC%B28-%E9%82%A3%E6%8C%87%E5%BC%B7%E5%BD%884-%E7%A7%91%E6%8A%80%E8%82%A1%E9%A0%98%E8%BB%8D%E5%8F%8D%E5%BD%88-213533428.html
-- 事件4：「利率緊、房市鬆」法人評估三大類股有望受惠
-  - 來源：Yahoo 台股；發布時間：2026-12-17T23:07:22Z；台北時間：2026-12-18 07:07
-  - 摘要：央行昨（17）日決議升息半碼，並鬆綁選擇性信用管制，形成「利率緊、房市鬆」的政策組合。法人評估，目前政策利率實質水準較低，升息不會抽走市場資金，對台股整體影響不大，但營建、資產、金融股等三大族群有望受惠。
-  - 原文連結：https://tw.stock.yahoo.com/news/%E6%B3%95%E4%BA%BA%E7%9C%8B%E5%8D%87%E6%81%AF%E5%8D%8A%E7%A2%BC-%E4%B8%89%E5%A4%A7%E9%A1%9E%E8%82%A1%E5%B0%87%E5%8F%97%E6%83%A0-230722026.html
-- 事件5：美國商務部長國會作證 多次提台灣、預料黃樂很快被起訴
-  - 來源：Yahoo 台股；發布時間：2026-12-17T23:16:52Z；台北時間：2026-12-18 07:16
-  - 摘要：美國商務部長盧特尼克十七日上午九時（台灣時間十七日晚間十時）出席參院銀行委員會公開聽證會，面對外界質疑商務部延遲收緊晶片出口限制，盧特尼克強硬為自己的政策辯護，透露輝達執行長黃仁勳曾傳簡訊抱怨美國政府的出口限制使輝達損失四百億美元銷售額，還
-  - 原文連結：https://tw.stock.yahoo.com/news/%E7%BE%8E%E5%9C%8B%E6%9C%83%E4%BD%9C%E8%AD%89-%E7%9B%A7%E7%89%B9%E5%B0%BC%E5%85%8B%E5%A4%9A%E6%AC%A1%E6%8F%90%E5%8F%B0%E7%81%A3-%E9%82%84%E9%A0%90%E6%96%99%E9%BB%83%E6%A8%82%E5%BE%88%E5%BF%AB%E8%A2%AB%E8%B5%B7%E8%A8%B4-231652746.html
-- 事件6：金管會：壽險賣股票「一次性獲利」不見得能配股息
-  - 來源：Yahoo 台股；發布時間：2026-12-17T10:50:18Z；台北時間：2026-12-17 18:50
-  - 摘要：600萬金控存股族大失望！針對壽險業賣股票大賺錢能否配息？金管會今（17）日最新回應表示，處分股票、債券這類「一次性獲利」，不見得能上繳金控配發股利，最重要的是還要看配息後的財務體質，公司要確保至少「一年比一年強壯」，而且不能影響之後要長期
-  - 原文連結：https://tw.stock.yahoo.com/news/600%E8%90%AC%E9%87%91%E6%8E%A7%E5%AD%98%E8%82%A1%E6%97%8F%E5%A4%A7%E5%A4%B1%E6%9C%9B%EF%BC%81%E9%87%91%E7%AE%A1%E6%9C%83%EF%BC%9A%E5%A3%BD%E9%9A%AA%E8%B3%A3%E8%82%A1%E7%A5%A8%E3%80%8C%E4%B8%80%E6%AC%A1%E6%80%A7%E7%8D%B2%E5%88%A9%E3%80%8D%E4%B8%8D%E8%A6%8B%E5%BE%97%E8%83%BD%E9%85%8D%E8%82%A1%E6%81%AF-105018292.html
 - 事件7：Federal Reserve Board invites comment on proposal to update more than 20 fixed-dollar thresholds across its banking regulations to reflect changes in the economy
   - 來源：Federal Reserve；發布時間：Thu, 17 Dec 2026 20:30:00 GMT；台北時間：2026-12-18 04:30
   - 摘要：Federal Reserve Board invites comment on proposal to update more than 20 fixed-dollar thresholds across its banking regulations to reflect changes in 
@@ -302,12 +302,11 @@
 
 | 項目 | 口數 | 資料來源 |
 |---|---|---|
-| 前十大交易人多方 OI | 104,488 | TAIFEX Proxy |
-| 前十大交易人空方 OI | 89,358 | TAIFEX Proxy |
-| 前十大交易人多空淨 OI | +15,130 | TAIFEX Proxy |
-| 多空淨 OI 變化 (2026-12-16→2026-12-17) | +2,572 | TAIFEX Proxy snapshots (2026-12-16) |
+| 前十大交易人多方 OI | 104,488 | 沿用前版（原來源：TAIFEX Proxy） |
+| 前十大交易人空方 OI | 89,358 | 沿用前版（原來源：TAIFEX Proxy） |
+| 前十大交易人多空淨 OI | +15,130 | 沿用前版（原來源：TAIFEX Proxy） |
+| 多空淨 OI 變化 | +2,572 | 沿用前版（原來源：TAIFEX Proxy snapshots (2026-12-16)） |
 - 資料日期：2026-12-17 (TypeOfTraders=0 全部交易人；契約月份 202701)
-- 所有契約前十大基準：資料日期 2026-12-17；多方 OI 104,547；空方 OI 89,594；淨 OI +14,953
 
 ### 5．日盤、夜盤法人交易資料
 
@@ -367,10 +366,10 @@
 
 | 項目 | 口數 | 資料來源 |
 |---|---|---|
-| 前十大交易人多方 OI | 104,488 | TAIFEX Proxy |
-| 前十大交易人空方 OI | 89,358 | TAIFEX Proxy |
-| 前十大交易人多空淨 OI | +15,130 | TAIFEX Proxy |
-| 前十大交易人多空淨 OI 變化 (2026-12-16→2026-12-17) | +2,572 | TAIFEX Proxy snapshots (2026-12-16) |
+| 前十大交易人多方 OI | 104,488 | 沿用前版（原來源：TAIFEX Proxy） |
+| 前十大交易人空方 OI | 89,358 | 沿用前版（原來源：TAIFEX Proxy） |
+| 前十大交易人多空淨 OI | +15,130 | 沿用前版（原來源：TAIFEX Proxy） |
+| 前十大交易人多空淨 OI 變化 | +2,572 | 沿用前版（原來源：TAIFEX Proxy snapshots (2026-12-16)） |
 
 #### 7.4 夜盤流量分類 (規則對應：夜盤漲跌（漲／跌／持平）× 外資夜盤偏多空（偏多／偏空／中性）；分類事實，機率未校準)
 
@@ -393,7 +392,7 @@
 |---|---|---|
 | 交易日期 | 2026-12-17 | TAIFEX Proxy |
 | 到期月份／到期日 | 202612F3 | TAIFEX Proxy |
-| 本次報告產製時間 | 2026-12-18 09:14:07 | 本機 |
+| 本次報告產製時間 | 2026-12-18 09:31:52 | 本機 |
 | 日盤／夜盤標記 | 日盤收盤後資料 | TAIFEX Proxy |
 
 ### 2．Call 總成交量、OI、OI 增減
@@ -419,9 +418,9 @@
 | Call／Put 成交量比例 | 0.95 | 倍 | TAIFEX Proxy |
 | Call／Put 未平倉量比例 | 1.48 | 倍 | TAIFEX Proxy |
 | Put／Call Ratio | 0.67 | 倍 | TAIFEX Proxy |
-| Call／Put 成交量比例變化 (2026-12-16→2026-12-17) | 7.03 | 百分點（pp） | TAIFEX Proxy |
-| Call／Put OI 比例變化 (2026-12-16→2026-12-17) | 23.21 | 百分點（pp） | TAIFEX Proxy |
-**資料來源：** 比例 `TAIFEX Proxy chain`；變化 `TAIFEX Proxy PutCallRatio`
+| Call／Put 成交量比例變化 | 7.03 | 百分點（pp） | 沿用前版（原來源：TAIFEX Proxy） |
+| Call／Put OI 比例變化 | 23.21 | 百分點（pp） | 沿用前版（原來源：TAIFEX Proxy） |
+**資料來源：** 比例 `TAIFEX Proxy chain`；變化 `TAIFEX OpenAPI PutCallRatio`
 
 ### 5．外資 Call／Put 部位
 
@@ -547,44 +546,70 @@
 
 | 項目 | 數值 | 資料來源 |
 |---|---|---|
-| Gamma Wall 價位 | 39,000.00 | 沿用前版（原來源：options-gamma-levels） |
-| Gamma Wall 來源到期月份 | 202612F3 | 沿用前版（原來源：options-gamma-levels） |
-| Gamma Wall 來源到期日 | 2026-12-18 | 沿用前版（原來源：options-gamma-levels） |
-| GEX 實際使用到期月份 | 202612F3 | 沿用前版（原來源：options-gamma-levels（GEX 實際使用）） |
-| GEX 實際到期日 | 2026-12-18 | 沿用前版（原來源：options-gamma-levels（GEX 實際使用）） |
+| Gamma Wall 價位 | 39,000.00 | options-market-structure-compact (proxy) |
+| Gamma Wall 來源到期月份 | 202612F3 | options-market-structure-compact (proxy) |
+| Gamma Wall 來源到期日 | 2026-12-18 | options-market-structure-compact (proxy) |
+| GEX 實際使用到期月份 | unavailable | unavailable |
+| GEX 實際到期日 | unavailable | unavailable |
 | Options Key Levels 主到期月份 | 202612F3 | TAIFEX Proxy |
-| Gamma Wall 資料日期 | 2026-12-17 | 沿用前版（原來源：TAIFEX Proxy (options-gamma-levels)） |
+| Gamma Wall 資料日期 | 2026-12-17 | TAIFEX Proxy (options-market-structure-compact (proxy)) |
 
 ### 14．Gamma Flip
 
 | 項目 | 數值 | 資料來源 |
 |---|---|---|
-| Gamma Flip 狀態 | T0 正式 GEX 模型 Flip（模型估算，非實際 Dealer 部位） | 沿用前版（原來源：options-gamma-levels） |
-| Gamma Flip 價位 | unavailable | unavailable |
-| Gamma Flip 來源到期月份 | 202612F3 | 沿用前版（原來源：options-gamma-levels） |
-| Gamma Flip 來源到期日 | 2026-12-18 | 沿用前版（原來源：options-gamma-levels） |
-| Gamma Flip 資料日期 | 2026-12-17 | 沿用前版（原來源：TAIFEX Proxy (options-gamma-levels)） |
-| GEX 實際使用到期月份 | 202612F3 | 沿用前版（原來源：options-gamma-levels（GEX 實際使用）） |
-| GEX 實際到期日 | 2026-12-18 | 沿用前版（原來源：options-gamma-levels（GEX 實際使用）） |
+| Gamma Flip 狀態 | T0 Proxy（非正式 GEX 模型結果） | options-market-structure-compact (proxy) |
+| Gamma Flip 價位 | 37,039.39 | options-market-structure-compact (proxy) |
+| Gamma Flip 來源到期月份 | 202612F3 | options-market-structure-compact (proxy) |
+| Gamma Flip 來源到期日 | 2026-12-18 | options-market-structure-compact (proxy) |
+| Gamma Flip 資料日期 | 2026-12-17 | TAIFEX Proxy (options-market-structure-compact (proxy)) |
+| GEX 實際使用到期月份 | unavailable | unavailable |
+| GEX 實際到期日 | unavailable | unavailable |
 | GEX 資料日期 | unavailable | unavailable |
 | 主到期月份（Key Levels） | 202612F3 | TAIFEX Proxy |
-| 原始 Call OI（選定到期日全部有效 Chain 合約） | 57,388 | 沿用前版（原來源：options-gamma-levels（GEX 到期日）） |
+| 原始 Call OI（選定到期日全部有效 Chain 合約） | 57,388 | options-gamma-levels（GEX 到期日） |
 | 模型納入 Call OI（通過 GEX 計算條件） | 0 | TAIFEX Gamma model（逐履約價） |
-| 原始 Put OI（選定到期日全部有效 Chain 合約） | 38,717 | 沿用前版（原來源：options-gamma-levels（GEX 到期日）） |
+| 原始 Put OI（選定到期日全部有效 Chain 合約） | 38,717 | options-gamma-levels（GEX 到期日） |
 | 模型納入 Put OI（通過 GEX 計算條件） | 0 | TAIFEX Gamma model（逐履約價） |
 - OI 對帳口徑：原始 OI 統計選定到期日全部有效 Chain 合約；模型納入 OI 僅統計通過結算價、IV 與 Gamma 計算條件並納入逐履約價 GEX 的合約。兩者差額不等於 Chain 缺漏。
+
+**Gamma Flip Proxy 零交叉搜尋診斷**
+- 搜尋標的區間：34,440.51～42,093.95
+- 搜尋步長／計算次數：10.00／261
+- 起點／終點 Net GEX：-1,543,641,507.32／2,135,850.49
+- 搜尋區間最低／最高 Net GEX：-1,577,598,491.27／2,135,850.49
+- 正負號交叉次數：1
+- 注意：本段診斷與上方 Proxy Flip 使用同一來源欄位；它不是正式 GEX 模型的零交叉結果，也不代表 Dealer 實際淨部位。
+
+**Gamma Proxy 到期日配對診斷（原始候選清單）**
+```json
+{"requested_date":"2026-12-17","chain_expiries":[{"contract_month":"202612F3","expiry":"2026-12-18"},{"contract_month":"202612W4","expiry":"2026-12-23"},{"contract_month":"202612F4","expiry":"2026-12-28"},{"contract_month":"202612W5","expiry":"2026-12-30"},{"contract_month":"202701","expiry":"2027-01-20"},{"contract_month":"202702","expiry":"2027-02-17"},{"contract_month":"202703","expiry":"2027-03-17"},{"contract_month":"202706","expiry":"2027-06-16"},{"contract_month":"202709","expiry":"2027-09-16"}],"delta_expiries":[{"contract_month":"202612F3","expiry":"2026-12-18"},{"contract_month":"202612W4","expiry":"2026-12-23"},{"contract_month":"202612F4","expiry":"2026-12-28"},{"contract_month":"202612W5","expiry":"2026-12-30"},{"contract_month":"202701","expiry":"2027-01-20"},{"contract_month":"202702","expiry":"2027-02-17"},{"contract_month":"202703","expiry":"2027-03-17"},{"contract_month":"202706","expiry":"2027-06-16"},{"contract_month":"202709","expiry":"2027-09-16"}],"common_expiries":[{"contract_month":"202612F3","expiry":"2026-12-18","delta_contract_month":"202612F3","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202612W4","expiry":"2026-12-23","delta_contract_month":"202612W4","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202612F4","expiry":"2026-12-28","delta_contract_month":"202612F4","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202612W5","expiry":"2026-12-30","delta_contract_month":"202612W5","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202701","expiry":"2027-01-20","delta_contract_month":"202701","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202702","expiry":"2027-02-17","delta_contract_month":"202702","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202703","expiry":"2027-03-17","delta_contract_month":"202703","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202706","expiry":"2027-06-16","delta_contract_month":"202706","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202709","expiry":"2027-09-16","delta_contract_month":"202709","match_type":"exact_contract_month_and_expiry"}],"same_day_common_expiries":[],"future_common_expiries":[{"contract_month":"202612F3","expiry":"2026-12-18","delta_contract_month":"202612F3","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202612W4","expiry":"2026-12-23","delta_contract_month":"202612W4","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202612F4","expiry":"2026-12-28","delta_contract_month":"202612F4","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202612W5","expiry":"2026-12-30","delta_contract_month":"202612W5","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202701","expiry":"2027-01-20","delta_contract_month":"202701","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202702","expiry":"2027-02-17","delta_contract_month":"202702","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202703","expiry":"2027-03-17","delta_contract_month":"202703","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202706","expiry":"2027-06-16","delta_contract_month":"202706","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202709","expiry":"2027-09-16","delta_contract_month":"202709","match_type":"exact_contract_month_and_expiry"}],"future_exact_common_expiries":[{"contract_month":"202612F3","expiry":"2026-12-18","delta_contract_month":"202612F3","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202612W4","expiry":"2026-12-23","delta_contract_month":"202612W4","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202612F4","expiry":"2026-12-28","delta_contract_month":"202612F4","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202612W5","expiry":"2026-12-30","delta_contract_month":"202612W5","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202701","expiry":"2027-01-20","delta_contract_month":"202701","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202702","expiry":"2027-02-17","delta_contract_month":"202702","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202703","expiry":"2027-03-17","delta_contract_month":"202703","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202706","expiry":"2027-06-16","delta_contract_month":"202706","match_type":"exact_contract_month_and_expiry"},{"contract_month":"202709","expiry":"2027-09-16","delta_contract_month":"202709","match_type":"exact_contract_month_and_expiry"}],"future_date_fallback_common_expiries":[],"per_expiry_row_counts":[{"contract_month":"202612F3","expiry":"2026-12-18","chain_rows":446,"delta_rows":446},{"contract_month":"202612W4","expiry":"2026-12-23","chain_rows":314,"delta_rows":314},{"contract_month":"202612F4","expiry":"2026-12-28","chain_rows":310,"delta_rows":310},{"contract_month":"202612W5","expiry":"2026-12-30","chain_rows":226,"delta_rows":226},{"contract_month":"202701","expiry":"2027-01-20","chain_rows":472,"delta_rows":472},{"contract_month":"202702","expiry":"2027-02-17","chain_rows":358,"delta_rows":358},{"contract_month":"202703","expiry":"2027-03-17","chain_rows":424,"delta_rows":424},{"contract_month":"202706","expiry":"2027-06-16","chain_rows":312,"delta_rows":312},{"contract_month":"202709","expiry":"2027-09-16","chain_rows":152,"delta_rows":152}],"selected":{"contract_month":"202612F3","expiry":"2026-12-18","delta_contract_month":"202612F3","match_type":"exact_contract_month_and_expiry"},"selection_reason":"earliest_future_exact_common_expiry"}
+```
+
+**TAIFEX Delta 原始資料與 Parser 階段診斷**
+```json
+{"requested_date":"2026-12-17","source":"taifex_csv","fallback_used":false,"csv_duration_ms":1770,"attempts":[{"source":"taifex_csv","duration_ms":1770,"http_status":200,"bytes":410908,"parser":{"requested_date":"2026-12-17","source_date":"2026-12-17","published_at":"2026/12/17 04:36:35 PM","input_lines":8302,"txo_rows":3014,"parsed_rows":3014,"invalid_rows":0,"call_rows":1507,"put_rows":1507},"accepted_txo_rows":3014}],"parser":{"requested_date":"2026-12-17","source_date":"2026-12-17","published_at":"2026/12/17 04:36:35 PM","input_lines":8302,"txo_rows":3014,"parsed_rows":3014,"invalid_rows":0,"call_rows":1507,"put_rows":1507},"final_rows":3014}
+```
+
+**Gamma Flip Proxy 擴大區間診斷（±15%）**
+- 搜尋標的區間：32,527.15～44,007.31
+- 搜尋步長／計算次數：10.00／1149
+- 起點／終點 Net GEX：-751,262,270.89／339,729,691.86
+- 搜尋區間最低／最高 Net GEX：-1,577,593,399.62／7,263,541,508.06
+- 正負號交叉次數：1
+- 擴大區間診斷 Flip：37,039.39
 
 ### 14A．GEX 整體曝險與履約價分布
 
 | 項目 | 數值 | 資料來源 |
 |---|---|---|
-| Net GEX（標的變動 1%） | 3,938,335,324.27 NT$ | 沿用前版（原來源：TAIFEX Gamma model；NT$／標的變動 1%） |
-| Gross GEX（標的變動 1%） | 10,582,753,981.35 NT$ | 沿用前版（原來源：TAIFEX Gamma model；NT$／標的變動 1%） |
-| 模型品質 | usable | 沿用前版（原來源：Black-Scholes Gamma using TAIFEX settlement-implied volatility） |
-| 部位正負號假設 | Call 正／Put 負為模型假設；Aggregate OI 不揭露 Dealer 實際淨部位，此值不可視為實際 Dealer GEX | 沿用前版（原來源：模型限制；非 TAIFEX 公布的 Dealer 部位） |
-| 履約價資料筆數 | 204 | 沿用前版（原來源：資料日期：2026-12-17） |
-| 正 Net GEX 最大履約價 | 39,000 | 沿用前版（原來源：依 Net GEX 排序） |
-| 負 Net GEX 最低履約價 | 37,500 | 沿用前版（原來源：依 Net GEX 排序） |
+| Net GEX（標的變動 1%） | unavailable | 端點未提供 |
+| Gross GEX（標的變動 1%） | unavailable | 端點未提供 |
+| 模型品質 | unavailable | unavailable |
+| 部位正負號假設 | unavailable | 模型限制；非 TAIFEX 公布的 Dealer 部位 |
+| 履約價資料筆數 | unavailable | 資料日期：2026-12-17 |
+| 正 Net GEX 最大履約價 | unavailable | 依 Net GEX 排序 |
+| 負 Net GEX 最低履約價 | unavailable | 依 Net GEX 排序 |
 - GEX 明細 unavailable；不以 Wall／Flip proxy 代替。
 
 ### 15．Max Pain
@@ -599,10 +624,10 @@
 
 | 法人 | 日盤多單 | 日盤空單 | 日盤淨 | 夜盤多單 | 夜盤空單 | 夜盤淨 | 淨變化 (日-夜) | 資料來源 |
 |---|---|---|---|---|---|---|---|---|
-| 外資 | 92,310 | 90,311 | +1,999 | 85,762 | 83,876 | +1,886 | +113 | TAIFEX Proxy |
-| 投信 | 536 | 3,171 | -2,635 | 0 | 0 | +0 | -2,635 | TAIFEX Proxy |
-| 自營商 | 75,549 | 68,687 | +6,862 | 47,830 | 39,274 | +8,556 | -1,694 | TAIFEX Proxy |
-| 三大法人合計 | 168,395 | 162,169 | +6,226 | 133,592 | 123,150 | +10,442 | -4,216 | TAIFEX Proxy |
+| 外資 | 92,310 | 90,311 | +1,999 | 85,762 | 83,876 | +1,886 | +113 | 沿用前版（原來源：TAIFEX Proxy） |
+| 投信 | 536 | 3,171 | -2,635 | 0 | 0 | +0 | -2,635 | 沿用前版（原來源：TAIFEX Proxy） |
+| 自營商 | 75,549 | 68,687 | +6,862 | 47,830 | 39,274 | +8,556 | -1,694 | 沿用前版（原來源：TAIFEX Proxy） |
+| 三大法人合計 | 168,395 | 162,169 | +6,226 | 133,592 | 123,150 | +10,442 | -4,216 | 沿用前版（原來源：TAIFEX Proxy） |
 - 方法論：多方＝買Call＋賣Put（看多），空方＝賣Call＋買Put（看空），淨額＝看多－看空（已用 Call／Put 拆分頁交叉驗算一致）
 - 公式：多方(買)－空方(賣)＝（買call＋賣put）－（賣call＋買put）＝看多－看空
 - 速記：多＝BC＋SP、空＝SC＋BP
@@ -620,49 +645,46 @@
 
 | 項目 | 口數 | 資料來源 |
 |---|---|---|
-| 買權多方 OI | 7,830 | TAIFEX Proxy |
-| 買權空方 OI | 9,813 | TAIFEX Proxy |
-| 買權多空淨 OI | -1,983 | TAIFEX Proxy |
-| 買權多空淨 OI 變化 (2026-12-16→2026-12-17) | +584 | TAIFEX Proxy snapshots (2026-12-16) |
+| 買權多方 OI | 7,830 | 沿用前版（原來源：TAIFEX Proxy） |
+| 買權空方 OI | 9,813 | 沿用前版（原來源：TAIFEX Proxy） |
+| 買權多空淨 OI | -1,983 | 沿用前版（原來源：TAIFEX Proxy） |
+| 買權多空淨 OI 變化 | +584 | 沿用前版（原來源：TAIFEX Proxy snapshots (2026-12-16)） |
 
 | 項目 | 口數 | 資料來源 |
 |---|---|---|
-| 賣權多方 OI | 5,368 | TAIFEX Proxy |
-| 賣權空方 OI | 5,299 | TAIFEX Proxy |
-| 賣權多空淨 OI | +69 | TAIFEX Proxy |
-| 賣權多空淨 OI 變化 (2026-12-16→2026-12-17) | +15 | TAIFEX Proxy snapshots (2026-12-16) |
+| 賣權多方 OI | 5,368 | 沿用前版（原來源：TAIFEX Proxy） |
+| 賣權空方 OI | 5,299 | 沿用前版（原來源：TAIFEX Proxy） |
+| 賣權多空淨 OI | +69 | 沿用前版（原來源：TAIFEX Proxy） |
+| 賣權多空淨 OI 變化 | +15 | 沿用前版（原來源：TAIFEX Proxy snapshots (2026-12-16)） |
 - 資料日期：買權 2026-12-17／賣權 2026-12-17 (TypeOfTraders=0 全部交易人；契約月份 202701)
-- 買權所有契約前十大基準：資料日期 2026-12-17；多方 OI 54,962；空方 OI 71,881；淨 OI -16,919
-- 賣權所有契約前十大基準：資料日期 2026-12-17；多方 OI 28,924；空方 OI 22,942；淨 OI +5,982
 
 #### 大戶流向（全日；前十大無日夜拆分）
 
 | 項目 | 淨變化 | 區間 | 資料來源 |
 |---|---|---|---|
-| 期貨前十大 | +2,572 | 2026-12-16→2026-12-17 | TAIFEX Proxy snapshots (2026-12-16) |
-| 買權前十大 | +584 | 2026-12-16→2026-12-17 | TAIFEX Proxy snapshots (2026-12-16) |
-| 賣權前十大 | +15 | 2026-12-16→2026-12-17 | TAIFEX Proxy snapshots (2026-12-16) |
+| 期貨前十大 | +2,572 | — | 沿用前版（原來源：TAIFEX Proxy snapshots (2026-12-16)） |
+| 買權前十大 | +584 | — | 沿用前版（原來源：TAIFEX Proxy snapshots (2026-12-16)） |
+| 賣權前十大 | +15 | — | 沿用前版（原來源：TAIFEX Proxy snapshots (2026-12-16)） |
 
 ### 18．資料來源、時間、時區與狀態
 
 - 資料來源：TAIFEX 經 Cloudflare Worker Proxy
-- 資料日期：2026-12-17；本次報告產製時間：2026-12-18 09:14:07；時區：`Asia/Taipei`
+- 資料日期：2026-12-17；本次報告產製時間：2026-12-18 09:31:52；時區：`Asia/Taipei`
 - 日盤／夜盤標記：日盤收盤後 + 夜盤盤後
-- Worker KV 快照：日期 `2026-12-17`；collection_status `complete`；coverage.complete `true`
-- Worker KV Bundle：available `top10fut, top10opt, chain, fut_trade_day, fut_trade_night, opt_pos_day, walls`；missing `無`
-- Worker KV 選擇權前十大診斷：source `openapi`；found `True`；date `2026-12-16`；rows `2`；call/put `1/1`
+- Worker KV 快照：`unavailable`（未取得與 T0 完全相符的快照）
 - Worker KV 前日快照（T-1 2026-12-16）：日期 `2026-12-16`；collection_status `partial`；coverage.complete `false`
 - Worker KV 前日快照：available `top10opt, fut_trade_night`；missing `top10fut, chain, fut_trade_day, opt_pos_day, walls`
 - 選擇權 OI 前日 Chain 來源：Worker 端點備援（快照 chain 缺失），資料日期 `2026-12-16`
 - 部分取得欄位 (0)：無
 - 註記：--force-rewrite 明示覆蓋（人工指定）
-- 註記：同 T0 保護：34 格沿用前版有值（本次抓取缺失不覆寫）
-- 註記：同 T0 覆蓋：146 格以本次新抓取覆蓋（該 T0 尚無報告，無凍結對象）
-- 未取得欄位 (3)：futures.gamma_wall, futures.gamma_flip, options.pos_change
+- 註記：同 T0 保護：56 格沿用前版有值（本次抓取缺失不覆寫）
+- 註記：同 T0 覆蓋：76 格以本次新抓取覆蓋（該 T0 尚無報告，無凍結對象）
+- 真實缺失：22 格（unavailable 格，扣除說明文字；未取得欄位清單為欄位盤點，非格數）
+- 未取得欄位 (10)：options.pos_change, futures.top10_change, options.top10_change, options.top10_call.buy_oi, options.top10_call.sell_oi, options.top10_call.net_oi, options.top10_put.buy_oi, options.top10_put.sell_oi, options.top10_put.net_oi, worker.snapshot_bundle
 - 主力選擇權 chain 基準：資料日期 2026-12-17；到期月份 202612F3；到期日 2026-12-18；合約 32400:C:1;32400:P:1115;32500:P:154;32600:P:55;32700:P:64;32800:P:155;32900:P:85;33000:P:381;33100:P:419;33200:P:339;33300:P:173;33400:P:167;33500:C:15;33500:P:451;33600:P:134;33700:P:145;33800:C:15;33800:P:148;33900:P:177;34000:C:40;34000:P:1937;34100:C:1;34100:P:203;34200:C:17;34200:P:405;34300:P:153;34400:P:166;34500:C:12;34500:P:810;34600:C:9;34600:P:229;34700:C:1;34700:P:339;34800:C:50;34800:P:435;34900:C:3;34900:P:421;35000:C:50;35000:P:2659;35050:C:5;35050:P:197;35100:C:5;35100:P:188;35150:C:2;35150:P:34;35200:C:13;35200:P:396;35250:C:19;35250:P:109;35300:C:36;35300:P:431;35350:C:11;35350:P:74;35400:C:5;35400:P:246;35450:C:1;35450:P:82;35500:C:59;35500:P:1468;35550:C:18;35550:P:212;35600:C:15;35600:P:311;35650:C:14;35650:P:68;35700:C:28;35700:P:180;35750:C:16;35750:P:56;35800:C:93;35800:P:548;35850:C:11;35850:P:163;35900:C:3609;35900:P:1069;35950:C:4;35950:P:64;36000:C:3654;36000:P:2508;36050:C:25;36050:P:85;36100:C:50;36100:P:368;36150:C:31;36150:P:188;36200:C:70;36200:P:448;36250:C:11;36250:P:95;36300:C:103;36300:P:334;36350:C:35;36350:P:102;36400:C:3669;36400:P:627;36450:C:26;36450:P:181;36500:C:3785;36500:P:1508;36550:C:41;36550:P:203;36600:C:2699;36600:P:717;36650:C:35;36650:P:279;36700:C:139;36700:P:477;36750:C:91;36750:P:206;36800:C:286;36800:P:547;36850:C:114;36850:P:296;36900:C:139;36900:P:340;36950:C:85;36950:P:215;37000:C:1547;37000:P:1974;37050:C:121;37050:P:316;37100:C:203;37100:P:299;37150:C:81;37150:P:110;37200:C:289;37200:P:476;37250:C:147;37250:P:107;37300:C:342;37300:P:342;37350:C:151;37350:P:139;37400:C:198;37400:P:429;37450:C:90;37450:P:230;37500:C:798;37500:P:1047;37550:C:110;37550:P:135;37600:C:299;37600:P:329;37650:C:131;37650:P:72;37700:C:814;37700:P:354;37750:C:218;37750:P:277;37800:C:367;37800:P:414;37850:C:160;37850:P:220;37900:C:288;37900:P:328;37950:C:174;37950:P:115;38000:C:1363;38000:P:1177;38050:C:223;38050:P:139;38100:C:242;38100:P:242;38150:C:267;38150:P:122;38200:C:453;38200:P:304;38250:C:186;38250:P:127;38300:C:369;38300:P:213;38350:C:236;38350:P:81;38400:C:385;38400:P:128;38450:C:140;38450:P:71;38500:C:1082;38500:P:155;38550:C:133;38550:P:29;38600:C:567;38600:P:33;38650:C:123;38650:P:18;38700:C:621;38700:P:102;38750:C:152;38750:P:27;38800:C:849;38800:P:28;38850:C:140;38850:P:8;38900:C:321;38900:P:6;38950:C:103;38950:P:7;39000:C:2088;39000:P:248;39050:C:195;39050:P:5;39100:C:1854;39100:P:120;39150:C:368;39150:P:2;39200:C:899;39200:P:9;39250:C:108;39300:C:1406;39300:P:3;39350:C:126;39350:P:1;39400:C:396;39400:P:4;39450:C:128;39450:P:4;39500:C:1019;39500:P:20;39550:C:369;39550:P:3;39600:C:241;39600:P:3;39650:C:69;39700:C:245;39700:P:5;39750:C:242;39750:P:2;39800:C:241;39800:P:1;39850:C:68;39850:P:2;39900:C:118;39900:P:3;39950:C:196;39950:P:5;40000:C:3098;40000:P:2;40050:C:40;40050:P:1;40100:C:100;40150:C:106;40200:C:192;40250:C:66;40300:C:155;40350:C:88;40400:C:66;40450:C:36;40500:C:5770;40500:P:1;40550:C:128;40600:C:121;40600:P:1;40650:C:46;40700:C:52;40750:C:27;40800:C:22;40850:C:7;40900:C:14;40950:C:2;41000:C:887;41000:P:1;41050:C:1;41100:C:8;41150:C:1;41200:C:6;41300:C:5;41350:C:1;41400:C:3;41450:C:6;41500:C:33;41550:C:7;41600:C:10;41650:C:3;41700:C:2;41750:C:3;41800:C:10;42000:C:579;42050:C:2;42100:C:3;42150:C:1;42200:C:5;42300:C:1;42350:C:1;42400:C:6;42400:P:1;42450:C:2;42500:C:25;42550:C:52;42600:C:23;42650:C:2;42900:C:4;42950:C:2;43000:C:65;43100:C:3;43150:C:1;43200:C:1;43250:C:1;43300:C:2;43400:C:7;43500:C:7;43600:C:1;43800:C:5;43900:C:5;44000:C:170;44100:C:1;44200:C:64;44300:C:3;44400:C:4;44500:C:411;44600:C:3;44800:C:4;44900:C:2;45000:C:615;45100:C:8;45300:C:6;45500:C:1;45700:C:1;46000:C:13;46300:C:29;46300:P:1
 - 法人部位基準：資料日期 2026-12-17；外資期貨日淨 -2,409；外資選擇權日淨 +1,999；自營商期貨日淨 -1,243；自營商選擇權日淨 +6,862
 - 牆位基準：資料日期 2026-12-17；到期月份 202612F3；Call Wall 40,500；Put Wall 35,000；Max Pain 36,500
-- 全域時間預算降級（reason=budget，誠實 unavailable）：taifex:options-market-structure-compact:retry
+- 全域時間預算降級（reason=budget，誠實 unavailable）：taifex_official、taifex_official_get、snapshot:2026-12-17
 
 ## 五、資料來源、時間與完整性
 
@@ -679,25 +701,22 @@
 - margin_ratio：`TWSE 上市自建估算（當日暫估；資料日期：2026-12-17；估值 1252 檔；6 檔採最近有效收盤價（價格日期 20261209 至 20261217）；Blave 同 T0 交叉驗證 160.5910%；差異 0.029 個百分點；門檻 <1.00 個百分點；PASS）`
 - sbl_bal：`TWSE TWT72U（SLBNLB；上市+上櫃）`
 - sbl_sale_bal_listed：`TWSE TWT93U（上市）`
-- sbl_sale_bal_otc：`TPEx OpenAPI tpex_margin_sbl（上櫃）`
+- sbl_sale_bal_otc：`TPEx S47（上櫃）`
 - sbl_sale_chg_listed：`TWSE TWT93U（上市）`
-- sbl_sale_chg_otc：`TPEx OpenAPI tpex_margin_sbl（上櫃）`
-- sbl_sale_bal：`TWSE TWT93U（上市） + TPEx OpenAPI tpex_margin_sbl（上櫃）`
-- sbl_sale_chg：`TWSE TWT93U（上市） + TPEx OpenAPI tpex_margin_sbl（上櫃）`
+- sbl_sale_chg_otc：`TPEx S47（上櫃）`
+- sbl_sale_bal：`TWSE TWT93U（上市） + TPEX S47（上櫃）`
+- sbl_sale_chg：`TWSE TWT93U（上市） + TPEX S47（上櫃）`
 - 期貨選擇權：`TAIFEX Proxy`
 - 新聞：台股 Yahoo／國際 Fed＋CNBC＋MarketWatch；台股 Yahoo（不足時財訊快報備援）/ 國際 Fed 公告＋CNBC＋MarketWatch RSS；Fed 無摘要；investing 港股為主已退役；cnyes CSR、wantgoo JS 算繪、中央社/台灣央行路徑待查，未採用
 - 美股/亞股/期貨/匯率/ADR/商品：`Yahoo Finance Chart API`；美債：`Yahoo Finance (備援)`
 - 註記：上市市場維持率為當日暫估，以 TWSE 自建計算為主；6 檔採最近有效收盤價（價格日期 20261209 至 20261217）。Blave 同 T0 交叉驗證 160.5910%；差異 0.029 個百分點；門檻 <1.00 個百分點；PASS。Blave 不可用不影響 DATA_REPORT 產出。
 - 註記：上市 MI_MARGN 無日期欄，採用最新可得
-- 註記：上櫃借券賣出由 TPEx OpenAPI tpex_margin_sbl 備援補齊 (S47 未取得)
 - TAIFEX 註記：快照優先：Worker bundle（資料日期 2026-12-17）為真相來源，已種入 futures-institutional、options-institutional、options-key-levels，即時端點只補缺
 - TAIFEX 註記：futures-price-after-hours 回傳資料日期 2026-12-17 與預期夜盤交易日 2026-12-18 不一致，視為非本次夜盤節次，不採用
-- TAIFEX 註記：GEX Worker 診斷：code=TXO_CHAIN_BOTH_SOURCES_TIMEOUT；stage=chain_fetch；HTTP=502；TAIFEX option chain request failed；The operation was aborted due to timeout
-- TAIFEX 註記：Gamma Flip Proxy 查詢診斷：2026-12-17: response=unavailable, response_date=None, status=None, wall=None, flip=None, error=TXO_CHAIN_BOTH_SOURCES_TIMEOUT；2026-12-16: response=unavailable, response_date=None, status=None, wall=None, flip=None, error=TXO_CHAIN_PRIMARY_TIMEOUT；2026-12-15: response=unavailable, response_date=None, status=None, wall=None, flip=None, error=REQUEST_TIMEOUT
+- TAIFEX 註記：GEX Worker 診斷：code=TXO_DELTA_FETCH_FAILED；stage=delta_fetch；HTTP=502；TAIFEX Daily Delta not found；OpenAPI Delta date unknown does not contain requested 2026-12-17
 - TAIFEX 註記：法人交易量未提供前日變化端點；日盤、夜盤交易量及日夜淨額差仍照常列示
 - TAIFEX 註記：選擇權 chain 來源：Worker 快照 bundle（資料日期 2026-12-17，快照優先）
-- TAIFEX 註記：Gamma Wall 原始端點與 Proxy 備援皆未取得有效價位，標 unavailable
-- TAIFEX 註記：Gamma Flip 原始端點與 Proxy 備援皆未取得有效價位，標 unavailable
+- TAIFEX 註記：Gamma 原始端點不可用（上游 502）；已由 options-market-structure-compact (proxy) 備援取得（Wall 有值；Flip 有值）
 - TAIFEX 註記：逐履約價 GEX／Net GEX／Gross GEX 未取得或資料不完整，標 unavailable（不以 Wall/Flip proxy 代替）
 - TAIFEX 註記：選擇權 OI 前日比較採 Worker 端點備援：T-1 快照 chain 缺失，改以 futures-options-chain?date=2026-12-16 取得前日 chain（資料日期 2026-12-16）
 - TAIFEX 註記：前日快照主力月份無法確認（快照值：缺失）；選擇權比較仍僅按當日主力月份及共同合約判定
@@ -709,6 +728,6 @@
 
 | 法人 | 現貨買賣超(億) | 期貨OI淨(口) | 期貨日淨 | 期貨夜淨 | 選擇權日淨 | 選擇權夜淨 | 判定 | 期選組合 | 資料來源 |
 |---|---|---|---|---|---|---|---|---|---|
-| 外資 | -96.2 | -101,935 | -2,409 | -862 | +1,999 | +1,886 | 避險／對沖 | 分歧 | twse-proxy／TAIFEX Proxy |
-| 投信 | +195.1 | +99,776 | +4,950 | +0 | -2,635 | +0 | 避險／對沖 | 分歧 | twse-proxy／TAIFEX Proxy |
-| 自營商 | +56.9 | -1,155 | -1,243 | -51 | +6,862 | +8,556 | 避險／對沖 | 強避險 | twse-proxy／TAIFEX Proxy |
+| 外資 | -96.2 | -101,935 | -2,409 | -862 | +1,999 | +1,886 | 避險／對沖 | 分歧 | 沿用前版（原來源：twse-proxy／TAIFEX Proxy） |
+| 投信 | +195.1 | +99,776 | +4,950 | +0 | -2,635 | +0 | 避險／對沖 | 分歧 | 沿用前版（原來源：twse-proxy／TAIFEX Proxy） |
+| 自營商 | +56.9 | -1,155 | -1,243 | -51 | +6,862 | +8,556 | 避險／對沖 | 強避險 | 沿用前版（原來源：twse-proxy／TAIFEX Proxy） |
