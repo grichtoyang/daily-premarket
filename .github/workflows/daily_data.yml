@@ -89,8 +89,14 @@ jobs:
             fi
             T0FILE=''
             if [ "$i" -lt 2 ]; then
-              echo "fetch incomplete or report validation failed, attempt $i/2; sleep 90s before retry"
-              sleep 90
+              NOW_EPOCH=$(date +%s)
+              ELAPSED_S=$((NOW_EPOCH - ${DAILY_DATA_JOB_START_EPOCH:-0}))
+              if [ "$ELAPSED_S" -le 60 ]; then
+                echo "fetch incomplete or report validation failed, attempt $i/2 after ${ELAPSED_S}s (<=60s budget); retrying immediately without sleep"
+              else
+                echo "FATAL: fetch incomplete or report validation failed, attempt $i/2 after ${ELAPSED_S}s (>60s budget); failing loudly without second attempt"
+                break
+              fi
             else
               echo "fetch incomplete or report validation failed after final attempt $i/2; no further retry"
             fi
