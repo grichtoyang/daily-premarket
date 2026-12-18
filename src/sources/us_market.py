@@ -10,6 +10,7 @@ import re
 import time
 import requests
 from src.utils import HEADERS
+from src import budget as _budget
 
 def _exchange_date(timestamp: int | float, timezone_name: str | None) -> str:
     """Convert Yahoo's UNIX timestamp using the instrument's exchange timezone."""
@@ -109,7 +110,7 @@ def _quote_attempt(sym: str, expected_date: str | None, host: str, attempt: int)
         r = requests.get(
             f"https://{host}/v8/finance/chart/{sym}?interval=1d&range=1mo",
             headers={**HEADERS, "Accept": "application/json"},
-            timeout=QUOTE_TIMEOUT_SECONDS,
+            timeout=_budget.cap(QUOTE_TIMEOUT_SECONDS, tier=1) or 3,
         )
         r.raise_for_status()
         out["retrieved_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -400,7 +401,7 @@ def _quote_stockq(symbol: str, expected_date: str) -> dict | None:
     try:
         r = requests.get(
             f"https://m.stockq.org/index/{code}.php",
-            headers=_STOCKQ_HEADERS, timeout=20,
+            headers=_STOCKQ_HEADERS, timeout=_budget.cap(20, tier=1) or 3,
         )
         r.raise_for_status()
         rows = _stockq_parse_history(r.text)

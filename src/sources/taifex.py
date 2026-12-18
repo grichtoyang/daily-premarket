@@ -20,6 +20,7 @@ import sys
 from datetime import datetime
 import requests
 from src.utils import HEADERS
+from src import budget as _budget
 
 BASE = "https://taifex.grichtoyang.workers.dev"
 DATE_EPS = {"futures-institutional", "futures-institutional-oi", "futures-institutional-oi-history", "futures-options-chain",
@@ -97,8 +98,23 @@ FUT_INST_SNAPSHOT_TIMEOUT_S = 10
 FUT_INST_RETRY_TIMEOUT_S = 12
 
 
+_CORE_EPS = {"futures-price", "futures-price-after-hours",
+             "futures-institutional", "options-institutional",
+             "options-key-levels", "futures-options-chain"}
+
+
 def _get_impl(ep: str, t0: str, timeout: int = 40) -> dict | None:
     import time
+    _tier = 0 if ep in _CORE_EPS else 1
+    _capped = _budget.cap(timeout, tier=_tier)
+    if _capped is None:
+        _budget.degrade(f"taifex:{ep}")
+        _LAST_FETCH_ERRORS[ep] = {"error_code": "BUDGET_DEGRADED",
+                                  "stage": "global_budget",
+                                  "error": "global time budget exhausted; "
+                                           "honest unavailable (reason=budget)"}
+        return None
+    timeout = _capped
     if ep in DATE_EPS:
         params = f"date={t0}"
         if ep == "futures-institutional-oi-history":
@@ -108,6 +124,9 @@ def _get_impl(ep: str, t0: str, timeout: int = 40) -> dict | None:
         url = f"{BASE}/{ep}"
     _LAST_FETCH_ERRORS.pop(ep, None)
     for attempt in range(2):
+        if attempt and _budget.cap(1, tier=_tier) is None:
+            _budget.degrade(f'taifex:{ep}:retry')
+            return None
         _attempt_started = time.perf_counter()
         try:
             r = requests.get(url, headers={**HEADERS, "accept": "application/json"}, timeout=timeout)
@@ -252,9 +271,10 @@ def _memoized_build_fetch(fetch):
 
 
 
-def _fetch_initial_batch(fetch, t0: str) -> dict:
-    """Fetch independent TAIFEX endpoints concurrently with a bounded worker pool."""
-    endpoints = BUILD_INITIAL_EPS
+def _fetch_initial_batch(fetch, t0: str, skip: frozenset = frozenset()) -> dict:
+    """Fetch independent TAIFEX endpoints concurrently with a bounded worker pool.
+    Snapshot-seeded endpoints are skipped (source of record already held)."""
+    endpoints = tuple(ep for ep in BUILD_INITIAL_EPS if ep not in skip)
     if len(endpoints) <= 1:
         return {ep: fetch(ep, t0) for ep in endpoints}
     with ThreadPoolExecutor(
@@ -902,6 +922,11 @@ def _parse_openapi_txo_chain(rows, t0: str) -> list:
 
 def _openapi_txo_chain(t0: str, timeout: int = OPENAPI_CHAIN_TIMEOUT_S) -> list:
     """Fetch the TXO chain from TAIFEX OpenAPI; [] on any failure."""
+    _capped = _budget.cap(timeout, tier=1)
+    if _capped is None:
+        _budget.degrade("openapi_chain")
+        return []
+    timeout = _capped
     try:
         r = requests.get(OPENAPI_CHAIN_URL,
                          headers={**HEADERS, "accept": "application/json"},
@@ -991,6 +1016,56 @@ def _snapshot_gex(t0: str) -> dict | None:
             "source": "snapshot_bundle"}
 
 
+def _snapshot_seed(t0: str) -> tuple[dict, list[str]]:
+    """Full snapshot-first (stage 3): every bundle dataset is the
+    source of record; live endpoints only fill gaps. Morning live
+    fetch remains only for non-bundle data (prices, night session,
+    OI history). Strict bundle date == T0; dateless position sets
+    require trust_pos (collected on T0); walls require finite
+    strikes + primary expiry identity. Returns (ep->payload, notes).
+    Night datasets are NOT seeded: the T0-evening bundle predates
+    the T0 night session, so its night rows are the previous night.
+    """
+    bundle = snapshot_bundle(t0, timeout=SNAPSHOT_CHAIN_TIMEOUT_S,
+                             attempts=1)
+    if not bundle or bundle.get("date") != t0:
+        return {}, []
+    data = bundle.get("data") or {}
+    seed, notes = {}, []
+    rows = data.get("fut_trade_day")
+    if bundle.get("trust_pos") is True and isinstance(rows, list) and rows:
+        payload = {"ok": True, "date": t0, "data": rows,
+                   "source": "snapshot_bundle"}
+        valid, _ = _valid_futures_institutional_payload(payload, t0)
+        if valid:
+            seed["futures-institutional"] = payload
+    rows = data.get("opt_pos_day")
+    if bundle.get("trust_pos") is True and isinstance(rows, list) and rows \
+            and all(isinstance(r, dict) and r.get("institution")
+                    and isinstance(r.get("net_volume"), (int, float))
+                    for r in rows):
+        seed["options-institutional"] = {
+            "ok": True, "date": t0, "data": rows,
+            "source": "snapshot_bundle"}
+    walls = data.get("walls")
+    if isinstance(walls, dict):
+        prim = walls.get("primary_expiry") or {}
+        strikes = [(walls.get(k) or {}).get("strike")
+                   for k in ("call_wall", "put_wall", "max_pain")]
+        if prim.get("contract_month") and prim.get("expiry") and all(
+                isinstance(v, (int, float)) and not isinstance(v, bool)
+                and v > 0 for v in strikes):
+            seed["options-key-levels"] = {
+                "ok": True, "date": t0, "data": walls,
+                "source": "snapshot_bundle"}
+    if seed:
+        notes.append(
+            "快照優先：Worker bundle（資料日期 {}）為真相來源，"
+            "已種入 {}，即時端點只補缺".format(
+                t0, "、".join(sorted(seed))))
+    return seed, notes
+
+
 def _prev_report_baseline(t1: str) -> dict:
     """Previous published DATA_REPORT as baseline source of record.
 
@@ -1029,6 +1104,15 @@ def _prev_report_baseline(t1: str) -> dict:
             rows = []
         if _valid_chain_rows(rows):
             out["chain"] = rows
+    m = _re.search(
+        r"- 牆位基準：資料日期\s*" + _re.escape(t1)
+        + r"；到期月份\s*(\S+)；Call Wall\s*([\d,]+)；Put Wall\s*([\d,]+)"
+        + r"；Max Pain\s*([\d,]+)", text)
+    if m:
+        out["walls"] = {"month": m.group(1),
+                        "call": float(m.group(2).replace(",", "")),
+                        "put": float(m.group(3).replace(",", "")),
+                        "maxpain": float(m.group(4).replace(",", ""))}
     m = _re.search(
         r"- 法人部位基準：資料日期\s*" + _re.escape(t1)
         + r"；外資期貨日淨\s*([+-]?[\d,]+)；外資選擇權日淨\s*([+-]?[\d,]+)"
@@ -1142,7 +1226,7 @@ def _night_ohlc(t0: str, month: str | None, session: str = "全日", now=None) -
     if month:
         try:
             r = requests.get(f"{base}/futures-night-ohlc", params={"date": query_date, "month": month},
-                             headers={**HEADERS, "accept": "application/json"}, timeout=30)
+                             headers={**HEADERS, "accept": "application/json"}, timeout=_budget.cap(30, tier=0) or 3)
             print(f"[NIGHT_OHLC] proxy status={r.status_code} query_date={query_date} month={month}")
             if r.status_code == 200:
                 j = r.json()
@@ -1209,6 +1293,11 @@ def snapshot_bundle(date: str, timeout: int = 40, attempts: int = 2) -> dict | N
     手動回填舊日期時其無日期源實為抓取當下值，不可採用)。
     F1：同 (proxy, date) 命中 _SNAP_CACHE 直接回傳（只快取成功結果）。"""
     import os, time
+    _capped = _budget.cap(timeout, tier=0)
+    if _capped is None:
+        _budget.degrade(f"snapshot:{date}")
+        return None
+    timeout = _capped
     base = os.getenv("TAIFEX_PROXY_BASE_URL", BASE).rstrip("/")
     _ck = (base, date)
     if _ck in _SNAP_CACHE:
@@ -1287,7 +1376,10 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     if _content != t0:
         notes.append(f"無日期端點為最新盤勢快照 (判定資料日期 {_content}，非 T0 {t0})，"
                      "適用：日盤價／法人交易／夜盤／選擇權法人；T0 相符時不另標註")
-    P = _fetch_initial_batch(_fetch, t0)
+    _seed, _seed_notes = _snapshot_seed(t0)
+    notes.extend(_seed_notes)
+    P = _fetch_initial_batch(_fetch, t0, skip=frozenset(_seed))
+    P.update(_seed)
     _inst_payload = P.get("futures-institutional")
     if _inst_payload is not None:
         _inst_valid, _inst_reason = _valid_futures_institutional_payload(_inst_payload, t0)
@@ -1381,11 +1473,17 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     else:
         for _d in _prev_dates(t0, 2):
             if kl_pay is None:
-                _p = _fetch("options-key-levels", _d, timeout=90)
+                _p = _fetch("options-key-levels", _d, timeout=_budget.cap(25, tier=1) or 3)
+                if _p is not None and (_p.get("date") or _d) != _d:
+                    notes.append(f"options-key-levels 回傳日期 {_p.get('date')} 與查詢 {_d} 不符，拒收（牆位日期標籤一致性）")
+                    _p = None
                 if (((_p or {}).get("data") or {}).get("call_wall") or {}).get("strike") is not None:
                     kl_pay, kl_date = _p, _d
             if cp_pay is None:
-                _p = P["options-market-structure-compact"] if _d == t0 else _fetch("options-market-structure-compact", _d, timeout=90)
+                _p = P["options-market-structure-compact"] if _d == t0 else _fetch("options-market-structure-compact", _d, timeout=_budget.cap(25, tier=1) or 3)
+                if _p is not None and (_p.get("date") or _d) != _d:
+                    notes.append(f"options-market-structure-compact 回傳日期 {_p.get('date')} 與查詢 {_d} 不符，拒收（牆位日期標籤一致性）")
+                    _p = None
                 if (((_p or {}).get("data") or {}).get("call_wall") or {}).get("strike") is not None:
                     cp_pay, cp_date = _p, _d
             if kl_pay is not None and cp_pay is not None:
@@ -1635,10 +1733,15 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     if _walls_override is not None:
         walls = {"call": _wall(_walls_override.get("call_wall")),
                  "put": _wall(_walls_override.get("put_wall")),
-                 "maxpain": _wall(_walls_override.get("max_pain")), "expiry": prim_month}
+                 "maxpain": _wall(_walls_override.get("max_pain")), "expiry": prim_month,
+                 "date": chain_date, "source": "chain OI 重算"}
     else:
+        _kl_src = (P.get("options-key-levels") or {}).get("source")
         walls = {"call": _wall(kl.get("call_wall")), "put": _wall(kl.get("put_wall")),
-                 "maxpain": _wall(kl.get("max_pain")), "expiry": prim_month}
+                 "maxpain": _wall(kl.get("max_pain")), "expiry": prim_month,
+                 "date": walls_date,
+                 "source": ("Worker 快照 bundle" if _kl_src == "snapshot_bundle"
+                            else "TAIFEX Proxy")}
     # ---------- Gamma (T0 缺時已遞補，g_date 為實際日期) ----------
     gdata = (P["options-gamma-levels"] or {}).get("data") or {}
     cdata = (P["options-market-structure-compact"] or {}).get("data") or {}
@@ -1945,9 +2048,26 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
                         "current_rows": _cur_levels["chain_stats"]["rows"],
                         "previous_rows": _prev_levels["chain_stats"]["rows"]}
         if not snapchg["walls"]:
-            _wd = snapchg["walls_diagnostic"]
-            notes.append("選擇權 Call Wall／Put Wall／Max Pain 前日變化 unavailable：reason={}; detail={}".format(
-                _wd.get("reason"), _wd.get("detail") or "n/a"))
+            # Archive baseline fallback: previous report archives walls
+            # daily; same-month only, current walls must be T0-dated.
+            _bw = _prev_report_baseline(_expected_snapshot_date).get("walls") \
+                if _expected_snapshot_date else None
+            if (_bw and _bw.get("month") == prim_month
+                    and walls.get("date") == t0
+                    and (walls.get("call") or {}).get("strike") is not None):
+                snapchg["walls"] = {
+                    "call": _diff(walls["call"]["strike"], _bw["call"]),
+                    "put": _diff((walls.get("put") or {}).get("strike"), _bw["put"]),
+                    "maxpain": _diff((walls.get("maxpain") or {}).get("strike"),
+                                     _bw["maxpain"]),
+                    "source": "report_archive"}
+                notes.append(
+                    "選擇權牆位前日變化採前日報告牆位存檔基準"
+                    f"（資料日期 {_expected_snapshot_date}，同月份 {prim_month}）")
+            else:
+                _wd = snapchg["walls_diagnostic"]
+                notes.append("選擇權 Call Wall／Put Wall／Max Pain 前日變化 unavailable：reason={}; detail={}".format(
+                    _wd.get("reason"), _wd.get("detail") or "n/a"))
 
     # 法人部位差值獨立於選擇權 Chain/Walls 換月；只要求前一交易日快照可信。
     if _sdate == _expected_snapshot_date and (_sb or {}).get("trust_pos") is True:

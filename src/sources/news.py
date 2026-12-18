@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urljoin
 from zoneinfo import ZoneInfo
 import requests
+from src import budget as _budget
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 YAHOO_LIST = "https://tw.stock.yahoo.com/news"
@@ -93,7 +94,7 @@ def _tw_news(max_items: int = 6, days: int = 7) -> list[dict]:
     """Yahoo 台股新聞列表 + 內文時間/摘要（內文並行預取，輸出順序與逐筆抓取一致）。"""
     out: list[dict] = []
     try:
-        r = requests.get(YAHOO_LIST, headers=UA, timeout=25)
+        r = requests.get(YAHOO_LIST, headers=UA, timeout=_budget.cap(25, tier=2) or 3)
         r.raise_for_status()
         links = re.findall(r'href="((?:https://tw\.stock\.yahoo\.com)?/news/[^"]+\.html)"[^>]*>([^<]{8,80})<', r.text)
         seen = set()
@@ -129,7 +130,7 @@ def _investor_news(max_items: int = 6, days: int = 7) -> list[dict]:
     + 內文全標題/摘要。Yahoo 不足時補位（內文並行預取，輸出順序不變）。"""
     out: list[dict] = []
     try:
-        r = requests.get(INVESTOR_LIST, headers=UA, timeout=25)
+        r = requests.get(INVESTOR_LIST, headers=UA, timeout=_budget.cap(25, tier=2) or 3)
         r.raise_for_status()
         t = r.content.decode("cp950", errors="replace")
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
@@ -225,7 +226,7 @@ def _feed(url: str):
     r = None
     for _try in range(2):
         try:
-            r = requests.get(url, headers=UA, timeout=25)
+            r = requests.get(url, headers=UA, timeout=_budget.cap(25, tier=2) or 3)
             r.raise_for_status()
             return r
         except Exception as e:  # noqa: BLE001

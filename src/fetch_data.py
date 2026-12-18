@@ -23,6 +23,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.sources import spot, us_market, treasury, taifex, taifex_official, news  # noqa: E402
+from src import budget as _budget  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "data_reports"
@@ -1452,6 +1453,7 @@ def last_weekday(d: date) -> date:
     return d
 
 def build(report_date: str, t0: str, session: str = "全日", slot: str = "") -> str:
+    _budget.start()  # global deadline: total <=170s + render reserve
     now = datetime.now(TAIPEI).strftime("%Y-%m-%d %H:%M:%S")
     s = _timed_call("spot.build", spot.build, t0)
     tx, lb, ob = s["taiex"], s["listed_breadth"], s["otc_breadth"]
@@ -1595,7 +1597,13 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         A("")
         A(_market_quote_table(rows, col))
         A("")
-    y = _timed_call("treasury.get_yields", treasury.get_yields)
+    if _budget.cap(1, tier=2) is None:
+        _budget.degrade("treasury")
+        y = {k: {"yield": None, "chg": None, "date": None,
+                 "source": "unavailable (reason=budget)", "ok": False}
+             for k in ("2Y", "10Y", "20Y", "30Y")}
+    else:
+        y = _timed_call("treasury.get_yields", treasury.get_yields)
     num += 1
     A(f"### {num}. 美國國債殖利率")
     A("")
@@ -1620,7 +1628,11 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A("")
     A("**資料來源：** 台股 `tw.stock.yahoo.com` (含內文摘要)；國際 `Fed 公告 RSS`＋`CNBC`＋`MarketWatch` (標題、來源、時間與連結)")
     A("")
-    _nw = _timed_call("news.get", news.get)
+    if _budget.cap(1, tier=2) is None:
+        _budget.degrade("news")
+        _nw = {"items": [], "note": "unavailable (reason=budget)", "ok": False}
+    else:
+        _nw = _timed_call("news.get", news.get)
     if _nw["items"]:
         for _i, it in enumerate(_nw["items"], 1):
             A(f"- 事件{_i}：{it['title']}")
@@ -2451,6 +2463,17 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
           f"外資選擇權日淨 {_f2s(_pos_vals[1])}；"
           f"自營商期貨日淨 {_f2s(_pos_vals[2])}；"
           f"自營商選擇權日淨 {_f2s(_pos_vals[3])}")
+    _warch = fx.get("walls") or {}
+    if (_warch.get("date") == t0 and _warch.get("expiry")
+            and all((_warch.get(k) or {}).get("strike") is not None
+                    for k in ("call", "put", "maxpain"))):
+        A(f"- 牆位基準：資料日期 {t0}；到期月份 {_warch['expiry']}；"
+          f"Call Wall {_fi(_warch['call']['strike'])}；"
+          f"Put Wall {_fi(_warch['put']['strike'])}；"
+          f"Max Pain {_fi(_warch['maxpain']['strike'])}")
+    if _budget.degraded():
+        A(f"- 全域時間預算降級（reason=budget，誠實 unavailable）："
+          f"{'、'.join(_budget.degraded())}")
     A("")
     A("## 五、資料來源、時間與完整性")
     A("")

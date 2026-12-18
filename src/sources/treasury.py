@@ -5,6 +5,7 @@
 - 日變化單位：百分點
 """
 from __future__ import annotations
+from src import budget as _budget
 from datetime import datetime, timezone
 from time import perf_counter
 from src.sources.us_market import quote
@@ -29,7 +30,7 @@ def _treasury() -> dict | None:
         candidate_status = "error"
         candidate = "v2" if "/v2/" in url else "v1"
         try:
-            r = requests.get(url, headers={**HEADERS, "Accept": "application/json"}, timeout=20)
+            r = requests.get(url, headers={**HEADERS, "Accept": "application/json"}, timeout=_budget.cap(20, tier=2) or 3)
             if r.status_code != 200:
                 candidate_status = f"http_{r.status_code}"
                 continue
@@ -86,7 +87,7 @@ def _xml_yields(fields: dict[str, str]) -> dict[str, dict]:
         for label in fields
     }
     try:
-        r = requests.get(YIELD_XML, headers={**HEADERS, "Accept": "application/xml"}, timeout=30)
+        r = requests.get(YIELD_XML, headers={**HEADERS, "Accept": "application/xml"}, timeout=_budget.cap(30, tier=2) or 3)
         r.raise_for_status()
         retrieved_at = _retrieved_at()
         bodies = re.findall(r"<G_NEW_DATE>(.*?)</G_NEW_DATE>", r.text, re.S)

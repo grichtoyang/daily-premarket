@@ -9,6 +9,7 @@ import csv
 import io
 import requests
 from src.utils import HEADERS
+from src import budget as _budget
 
 BASE = "https://openapi.taifex.com.tw/v1"
 PROXY = "https://taifex.grichtoyang.workers.dev"
@@ -26,7 +27,7 @@ def _proxy_top10(kind: str, t0: str, month: str) -> dict | None:
         params["type"] = kind
     try:
         r = requests.get(f"{base}/{ep}", params=params,
-                         headers={**HEADERS, "accept": "application/json"}, timeout=30)
+                         headers={**HEADERS, "accept": "application/json"}, timeout=_budget.cap(30, tier=1) or 3)
         if r.status_code != 200:
             return None
         j = r.json()
@@ -58,7 +59,7 @@ def _proxy_top10(kind: str, t0: str, month: str) -> dict | None:
         print(f"[INFO] proxy top10 不可用 ({kind})，改官方備援：{e}")
         return None
 
-def _get(path: str, timeout: int = 60, attempts: int = 2):
+def _get(path: str, timeout: int = 25, attempts: int = 2):
     if path not in _cache:
         _cache[path] = []
         import time
@@ -348,7 +349,7 @@ def putcall_history() -> dict:
             import requests
             from src.utils import HEADERS
             r = requests.get(f"{base}/put-call-ratio-history",
-                             headers={**HEADERS, "accept": "application/json"}, timeout=30)
+                             headers={**HEADERS, "accept": "application/json"}, timeout=_budget.cap(30, tier=1) or 3)
             if r.status_code == 200:
                 j = r.json()
                 if isinstance(j, dict) and j.get("ok") is True and isinstance(j.get("data"), list):
