@@ -99,6 +99,17 @@ class TestTemplateCharts(unittest.TestCase):
         self.assertIn('價值區VA涵蓋70%量', self.tpl)
         self.assertIn('night_profile', self.tpl)
         self.assertIn('前一夜盤量價分布', self.tpl)
+        # Night overlay toggle default OFF + persisted; VWAP lines.
+        self.assertIn('夜盤量價疊加', self.tpl)
+        self.assertIn('v9-ladder-night-overlay', self.tpl)
+        self.assertIn('role:"switch"', self.tpl)
+        self.assertIn('"全日VWAP"', self.tpl)
+        self.assertIn('"日盤VWAP"', self.tpl)
+        self.assertNotIn('"夜VWAP"', self.tpl)
+        self.assertIn('vwap-full-line', self.tpl)
+        # Enlarged chart geometry.
+        self.assertIn('const W=400,H=480', self.tpl)
+        self.assertIn('maxWidth:780', self.tpl)
         self.assertIn('遠端位階未入圖', self.tpl)
         self.assertIn('量價分布 unavailable', self.tpl)
 

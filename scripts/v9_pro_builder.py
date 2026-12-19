@@ -2684,6 +2684,10 @@ def _tx_volume_profile(day_ticks, night_ticks, bucket=TX_PROFILE_BUCKET):
                'night_volume': sum(q for _, _, q in night_ticks),
                'vwap_day': vwap(day_ticks),
                'vwap_night': vwap(night_ticks),
+               # Single full-day VWAP (user ruling 2026-12-19): day+night
+               # ticks volume-weighted; None scope handled by helper.
+               'vwap_full': vwap(day_ticks + night_ticks)
+               if night_ticks else None,
                'poc': None, 'vah': None, 'val': None,
                'night_profile': None}
     def stats(ticks):
@@ -2922,7 +2926,7 @@ def ensure_tx_volume_profile(t0_iso, cache_path=TX_5M_CACHE_PATH,
         print(f"[V9-17F] TX volume profile {t0_iso} "
               f"contract={profile['contract_month']} POC={profile.get('poc')} "
               f"VA={profile.get('val')}-{profile.get('vah')} "
-              f"VWAP day={profile.get('vwap_day')} night={profile.get('vwap_night')} "
+              f"VWAP full={profile.get('vwap_full')} day={profile.get('vwap_day')} "
               f"cache_days={len(days)} elapsed={elapsed}s")
         return profile
     except Exception as e:
@@ -3312,6 +3316,27 @@ def _mtf_archive_state(mtf):
             'frames': frames}
     return out
 
+def _profile_vwap(profile):
+    """(value, scope) for the single displayed VWAP.
+
+    Full-day (day+night volume-weighted) when night ticks exist;
+    honest day-only label when they do not. Old caches without
+    vwap_full derive it from session VWAPs x session volumes.
+    """
+    if not profile:
+        return None, None
+    full = profile.get('vwap_full')
+    if full is not None:
+        return full, 'full'
+    vd, vn = profile.get('vwap_day'), profile.get('vwap_night')
+    vol_d = profile.get('day_volume') or 0
+    vol_n = profile.get('night_volume') or 0
+    if vd is not None and vn is not None and vol_d > 0 and vol_n > 0:
+        return round((vd * vol_d + vn * vol_n) / (vol_d + vol_n), 1), 'full'
+    if vd is not None:
+        return vd, 'day'
+    return None, None
+
 def _volume_profile_candidates(profile, current_contract_month=None):
     """Ladder candidates from prev-day TX volume profile (evidence-only).
 
@@ -3334,8 +3359,11 @@ def _volume_profile_candidates(profile, current_contract_month=None):
     add(f"前日最大量價位POC{tag}", 'poc', profile.get('poc'))
     add(f"前日價值區上緣{tag}", 'value_area_high', profile.get('vah'))
     add(f"前日價值區下緣{tag}", 'value_area_low', profile.get('val'))
-    add(f"前日VWAP{tag}", 'vwap_day', profile.get('vwap_day'))
-    add(f"夜盤VWAP{tag}", 'vwap_night', profile.get('vwap_night'))
+    vwap_value, vwap_scope = _profile_vwap(profile)
+    if vwap_scope == 'full':
+        add(f"全日VWAP{tag}", 'vwap_full', vwap_value)
+    elif vwap_scope == 'day':
+        add(f"日盤VWAP{tag}", 'vwap_day', vwap_value)
     return out
 
 def _confluence_stars(group_count, strength_points):
@@ -4800,6 +4828,7 @@ _KEY_LEVEL_SOURCE_GROUPS = {
     'fib_ext': 'Fibonacci擴展', 'poc': '量價（POC）',
     'value_area_high': '量價（價值區）', 'value_area_low': '量價（價值區）',
     'vwap_day': '量價（VWAP）', 'vwap_night': '量價（VWAP）',
+    'vwap_full': '量價（VWAP）',
     # Multi-timeframe ladder evidence (2026-12-16).
     'mtf_ma': '多週期MA', 'mtf_swing': '多週期轉折',
     'mtf_bos': '多週期結構突破',

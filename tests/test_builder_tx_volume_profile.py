@@ -81,6 +81,22 @@ class TickParseTests(unittest.TestCase):
         self.assertAlmostEqual(p["vwap_day"], round(expected_vwap, 1))
         self.assertAlmostEqual(p["vwap_night"],
                                round((36000*10 + 36100*5) / 15, 1))
+        # Single full-day VWAP: day+night ticks volume-weighted.
+        self.assertAlmostEqual(
+            p["vwap_full"],
+            round((expected_vwap * 200 + (36000*10 + 36100*5)) / 215, 1))
+        value, scope = b._profile_vwap(p)
+        self.assertEqual((value, scope), (p["vwap_full"], "full"))
+        # Old cache without vwap_full derives the same from volumes.
+        legacy = {k: v for k, v in p.items() if k != "vwap_full"}
+        value2, scope2 = b._profile_vwap(legacy)
+        self.assertEqual(scope2, "full")
+        self.assertAlmostEqual(value2, p["vwap_full"], delta=0.2)
+        # Night missing: honest day-only scope.
+        day_only = dict(p, vwap_full=None, vwap_night=None,
+                        night_volume=0)
+        self.assertEqual(b._profile_vwap(day_only),
+                         (p["vwap_day"], "day"))
 
     def test_malformed_raises(self):
         with self.assertRaises(Exception):
@@ -178,8 +194,7 @@ class LadderIntegrationTests(unittest.TestCase):
         kinds = {c[1] for c in b._volume_profile_candidates(
             self._profile(), "202612")}
         self.assertEqual(kinds, {"poc", "value_area_high",
-                                 "value_area_low", "vwap_day",
-                                 "vwap_night"})
+                                 "value_area_low", "vwap_full"})
         old = b._volume_profile_candidates(self._profile(), "202701")
         self.assertTrue(all("202612舊約" in c[0] for c in old))
 
@@ -194,11 +209,12 @@ class LadderIntegrationTests(unittest.TestCase):
             parsed, tech=None, volume_profile=self._profile())
         kinds = {s["kind"] for lvl in ladder["levels"]
                   + ladder["far_levels"] for s in lvl["sources"]}
-        self.assertTrue({"poc", "value_area_high", "vwap_day"} <= kinds)
+        self.assertTrue({"poc", "value_area_high", "vwap_full"} <= kinds)
         # Evidence-only kinds: never scenario triggers by themselves
         # (a merged entry may still be plan_trigger via another source).
         self.assertFalse({"poc", "value_area_high", "value_area_low",
-                          "vwap_day", "vwap_night", "fib_ext"}
+                          "vwap_day", "vwap_night", "vwap_full",
+                          "fib_ext"}
                          & b._PLAN_TRIGGER_KINDS)
         self.assertEqual(b._KEY_LEVEL_SOURCE_GROUPS["poc"], "量價（POC）")
         self.assertEqual(b._KEY_LEVEL_SOURCE_GROUPS["value_area_high"],

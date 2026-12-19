@@ -318,7 +318,7 @@ function v9LevelFamilies(l){
     swing_high:"技術面",swing_low:"技術面",fib:"技術面",fib_ext:"技術面",bollinger_upper:"技術面",bollinger_lower:"技術面",
     ma5:"技術面",ma10:"技術面",ma20:"技術面",ma60:"技術面",mtf_ma:"技術面",mtf_swing:"技術面",mtf_bos:"技術面",prev_week_high:"技術面",prev_week_low:"技術面",
     prev_month_high:"技術面",prev_month_low:"技術面",gap:"技術面",round_number:"技術面",
-    volume_day_high:"量價",volume_day_low:"量價",vwap20:"量價",poc:"量價",value_area_high:"量價",value_area_low:"量價",vwap_day:"量價",vwap_night:"量價",
+    volume_day_high:"量價",volume_day_low:"量價",vwap20:"量價",poc:"量價",value_area_high:"量價",value_area_low:"量價",vwap_day:"量價",vwap_night:"量價",vwap_full:"量價",
     night_high:"價格結構",night_low:"價格結構",day_high:"價格結構",day_low:"價格結構",
     prev_high:"價格結構",prev_low:"價格結構",prev_close:"價格結構",pivot:"價格結構"};
   const order=["籌碼面","技術面","量價","價格結構"];
@@ -326,6 +326,14 @@ function v9LevelFamilies(l){
   return order.filter(f=>found.has(f));
 }
 function v9LadderChart({data:e}){
+  // Night overlay default OFF (cleaner); choice persists locally.
+  const [showNight,setShowNight]=en.useState(()=>{
+    try{return localStorage.getItem("v9-ladder-night-overlay")==="1";}catch(_){return false;}
+  });
+  const toggleNight=()=>setShowNight(v=>{
+    try{localStorage.setItem("v9-ladder-night-overlay",v?"0":"1");}catch(_){}
+    return !v;
+  });
   const tp=e?.analysis?.trade_plan, lad=e?.analysis?.level_ladder;
   const levels=(Array.isArray(lad?.levels)&&lad.levels.length?lad.levels:(tp?.levels||[]))
     .filter(l=>l&&Number.isFinite(Number(l.price)));
@@ -337,10 +345,11 @@ function v9LadderChart({data:e}){
   const prices=levels.map(l=>Number(l.price)).concat([anchor]);
   let lo=Math.min(...prices),hi=Math.max(...prices);
   const pad=Math.max((hi-lo)*0.08,60);lo-=pad;hi+=pad;
-  const W=400,H=340,axisX=198,right=394,top=14,bottom=H-22;
+  const W=400,H=480,axisX=198,right=394,top=16,bottom=H-24;
   const y=v=>top+(hi-v)/(hi-lo)*(bottom-top);
   const famColor={"籌碼面":"#c792ea","技術面":"#6bb6ff","量價":"#ffb26b","價格結構":"#8ea7c3"};
-  const nightBuckets=(prof?.status==="ok"&&Array.isArray(prof.night_profile?.chart_buckets))?prof.night_profile.chart_buckets:[];
+  const nightRaw=(prof?.status==="ok"&&Array.isArray(prof.night_profile?.chart_buckets))?prof.night_profile.chart_buckets:[];
+  const nightBuckets=showNight?nightRaw:[];
   const maxVol=Math.max(1,...buckets.map(b=>Number(b[1])||0),...nightBuckets.map(b=>Number(b[1])||0));
   const shortLabel=l=>String((l.sources&&l.sources[0]?.label)||l.label||"").slice(0,14);
   const markers=[];
@@ -391,6 +400,7 @@ function v9LadderChart({data:e}){
   });
   // VAH/VAL/POC labels: merged ladder levels hide these names, so the
   // profile overlay labels itself (right of axis, pitch-adjusted).
+  let vaRows=[];
   if(hasVa){
     [[vah,"VAH"],[val,"VAL"]].forEach(([v])=>{
       if(v>=lo&&v<=hi)els.push(p("line",{x1:axisX,x2:right,y1:y(v),y2:y(v),
@@ -399,21 +409,48 @@ function v9LadderChart({data:e}){
     if(Number.isFinite(poc)&&poc>=lo&&poc<=hi)
       els.push(p("line",{x1:axisX,x2:right,y1:y(poc),y2:y(poc),
         stroke:"rgba(255,178,107,0.85)",strokeWidth:1.2,strokeDasharray:"5 3"},"poc-line"));
-    const vaRows=[[vah,"VAH"],[poc,"POC"],[val,"VAL"]]
+    vaRows=[[vah,"VAH","#ffb26b"],[poc,"POC","#ffb26b"],[val,"VAL","#ffb26b"]]
       .filter(([v])=>Number.isFinite(v)&&v>=lo&&v<=hi)
-      .map(([v,t])=>({v,t,y:y(v)-3})).sort((a,b)=>a.y-b.y);
+      .map(([v,t,c])=>({v,t,c,y:y(v)-3}));
+    vaRows.sort((a,b)=>a.y-b.y);
     vaRows.forEach((r,i)=>{r.labelY=Math.max(top+8,r.y);
-      if(i)r.labelY=Math.max(r.labelY,vaRows[i-1].labelY+13);});
+      if(i)r.labelY=Math.max(r.labelY,vaRows[i-1].labelY+15);});
     if(vaRows.length&&vaRows[vaRows.length-1].labelY>bottom-2){
       const shift=vaRows[vaRows.length-1].labelY-(bottom-2);
       vaRows.forEach(r=>r.labelY-=shift);}
     for(let i=vaRows.length-2;i>=0;i--)
-      vaRows[i].labelY=Math.min(vaRows[i].labelY,vaRows[i+1].labelY-13);
+      vaRows[i].labelY=Math.min(vaRows[i].labelY,vaRows[i+1].labelY-15);
     vaRows.forEach((r,i)=>{
-      els.push(p("text",{x:axisX+4,y:r.labelY,fontSize:9.5,fontWeight:700,
-        fill:"#ffb26b",stroke:"#0c1524",strokeWidth:3,paintOrder:"stroke",
+      els.push(p("text",{x:axisX+4,y:r.labelY,fontSize:10,fontWeight:700,
+        fill:r.c,stroke:"#0c1524",strokeWidth:3,paintOrder:"stroke",
         children:r.t+" "+g(Math.round(r.v))},"va-label"+i));
     });
+  }
+  // Single full-day VWAP (day+night volume-weighted; honest
+  // day-only label when night ticks missing). Old payloads derive
+  // it from session VWAPs x session volumes.
+  const vwapFullRaw=Number(prof?.vwap_full),vwapDay=Number(prof?.vwap_day),
+    vwapNight=Number(prof?.vwap_night),
+    volD=Number(prof?.day_volume)||0,volN=Number(prof?.night_volume)||0;
+  let vwapValue=null,vwapLabel=null;
+  if(Number.isFinite(vwapFullRaw)){vwapValue=vwapFullRaw;vwapLabel="全日VWAP";}
+  else if(Number.isFinite(vwapDay)&&Number.isFinite(vwapNight)&&volD>0&&volN>0){
+    vwapValue=(vwapDay*volD+vwapNight*volN)/(volD+volN);vwapLabel="全日VWAP";}
+  else if(Number.isFinite(vwapDay)){vwapValue=vwapDay;vwapLabel="日盤VWAP";}
+  if(buckets.length&&vwapValue!=null&&vwapValue>=lo&&vwapValue<=hi){
+    els.push(p("line",{x1:axisX,x2:right,y1:y(vwapValue),y2:y(vwapValue),
+      stroke:"rgba(45,212,191,0.9)",strokeWidth:1.6,strokeDasharray:"8 3"},"vwap-full-line"));
+    const placed=(hasVa?vaRows:[]).map(r=>r.labelY);
+    let ly=Math.max(top+8,Math.min(bottom-2,y(vwapValue)-3));
+    for(let guard=0;guard<40;guard++){
+      const clash=placed.find(py=>Math.abs(py-ly)<15);
+      if(clash==null)break;
+      ly=clash+15;if(ly>bottom-2)ly=clash-15;
+    }
+    ly=Math.max(top+8,Math.min(bottom-2,ly));
+    els.push(p("text",{x:axisX+4,y:ly,fontSize:10,fontWeight:700,
+      fill:"#2dd4bf",stroke:"#0c1524",strokeWidth:3,paintOrder:"stroke",
+      children:vwapLabel+" "+g(Math.round(vwapValue))},"vwap-label"));
   }
   els.push(p("line",{x1:axisX,x2:axisX,y1:top,y2:bottom,stroke:"#2a3a52",strokeWidth:1},"axis"));
   els.push(p("line",{x1:axisX-6,x2:right,y1:y(anchor),y2:y(anchor),stroke:"#ffd93d",strokeWidth:1.6,strokeDasharray:"6 3"},"anchor"));
@@ -421,20 +458,20 @@ function v9LadderChart({data:e}){
   // a few points from the anchor cannot overprint the anchor label.
   const labelRows=levels.map(l=>({v:Number(l.price),y:y(Number(l.price))}))
     .concat([{v:anchor,y:y(anchor),anchor:true}]).sort((a,b)=>a.y-b.y);
-  labelRows.forEach((r,i)=>{r.labelY=Math.max(top+6,r.y);if(i)r.labelY=Math.max(r.labelY,labelRows[i-1].labelY+15);});
+  labelRows.forEach((r,i)=>{r.labelY=Math.max(top+6,r.y);if(i)r.labelY=Math.max(r.labelY,labelRows[i-1].labelY+17);});
   if(labelRows.length&&labelRows[labelRows.length-1].labelY>bottom-4){
     const shift=labelRows[labelRows.length-1].labelY-(bottom-4);
     labelRows.forEach(r=>r.labelY-=shift);
   }
-  for(let i=labelRows.length-2;i>=0;i--)labelRows[i].labelY=Math.min(labelRows[i].labelY,labelRows[i+1].labelY-15);
+  for(let i=labelRows.length-2;i>=0;i--)labelRows[i].labelY=Math.min(labelRows[i].labelY,labelRows[i+1].labelY-17);
   const labelYByPrice={};let anchorLabelY=y(anchor);
   labelRows.forEach(r=>{if(r.anchor)anchorLabelY=r.labelY;else labelYByPrice[r.v]=r.labelY;});
-  els.push(p("text",{x:axisX-10,y:anchorLabelY+3.5,textAnchor:"end",fontSize:11,fontWeight:700,fill:"#ffd93d",children:"錨點 "+g(anchor)},"at"));
+  els.push(p("text",{x:axisX-10,y:anchorLabelY+3.5,textAnchor:"end",fontSize:11.5,fontWeight:700,fill:"#ffd93d",children:"錨點 "+g(anchor)},"at"));
   levels.forEach((l,i)=>{
     const v=Number(l.price),color=l.side==="resistance"?"#ff6b6b":"#3dd68c";
     const w=l.strength==="強"?2.6:l.strength==="中"?1.8:1.1;
     els.push(p("line",{x1:axisX,x2:right,y1:y(v),y2:y(v),stroke:color,strokeWidth:w,opacity:0.9},"lv"+i));
-    els.push(p("text",{x:axisX-10,y:(labelYByPrice[v]??y(v))+3.5,textAnchor:"end",fontSize:10.5,fill:"#d6e2f0",
+    els.push(p("text",{x:axisX-10,y:(labelYByPrice[v]??y(v))+3.5,textAnchor:"end",fontSize:11,fill:"#d6e2f0",
       children:shortLabel(l)+" "+g(v)+(l.stars?" ★"+l.stars:"")},"lt"+i));
     v9LevelFamilies(l).forEach((f,j)=>{
       els.push(p("circle",{cx:8+j*11,cy:y(v),r:3.6,fill:famColor[f]},"fd"+i+"-"+j));
@@ -444,22 +481,34 @@ function v9LadderChart({data:e}){
   const merged={};
   markers.forEach(m=>{const k=m.v;merged[k]=merged[k]?{t:merged[k].t+"/"+m.t,v:m.v,main:merged[k].main||m.main}:{...m};});
   const markerRows=Object.values(merged).map(m=>({...m,y:y(m.v)-4})).sort((a,b)=>a.y-b.y);
-  markerRows.forEach((m,i)=>{m.labelY=Math.max(top+8,m.y);if(i)m.labelY=Math.max(m.labelY,markerRows[i-1].labelY+14);});
+  markerRows.forEach((m,i)=>{m.labelY=Math.max(top+8,m.y);if(i)m.labelY=Math.max(m.labelY,markerRows[i-1].labelY+16);});
   if(markerRows.length&&markerRows[markerRows.length-1].labelY>bottom-2){
     const shift=markerRows[markerRows.length-1].labelY-(bottom-2);
     markerRows.forEach(m=>m.labelY-=shift);
   }
-  for(let i=markerRows.length-2;i>=0;i--)markerRows[i].labelY=Math.min(markerRows[i].labelY,markerRows[i+1].labelY-14);
+  for(let i=markerRows.length-2;i>=0;i--)markerRows[i].labelY=Math.min(markerRows[i].labelY,markerRows[i+1].labelY-16);
   markerRows.forEach((m,i)=>{
-    els.push(p("text",{x:right-2,y:m.labelY,textAnchor:"end",fontSize:10,fontWeight:700,
+    els.push(p("text",{x:right-2,y:m.labelY,textAnchor:"end",fontSize:10.5,fontWeight:700,
       fill:m.main?"#ffffff":"#a9bdd4",stroke:"#0c1524",strokeWidth:3,paintOrder:"stroke",children:m.t},"mk"+i));
   });
   return O("div",{className:"mt-2",children:[
-    p("svg",{viewBox:"0 0 "+W+" "+H,style:{width:"100%",maxWidth:660,height:"auto",display:"block",margin:"0 auto"},
+    nightRaw.length?O("div",{className:"flex items-center gap-2 mb-1",children:[
+      p("button",{type:"button",role:"switch","aria-checked":showNight,onClick:toggleNight,
+        className:"inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-bold border",
+        style:{borderColor:showNight?"#6bb6ff":"#2a3a52",
+          background:showNight?"rgba(107,182,255,0.16)":"rgba(12,21,36,0.55)",
+          color:showNight?"#9fd0ff":"#8ea7c3"},
+        children:"夜盤量價疊加 "+(showNight?"開":"關")}),
+      p("span",{className:"text-[10px]",style:{color:"#5a718a"},
+        children:"淡藍=前一夜盤量價，預設關閉，選擇會記住"})
+    ]}):null,
+    p("svg",{viewBox:"0 0 "+W+" "+H,style:{width:"100%",maxWidth:780,height:"auto",display:"block",margin:"0 auto"},
       role:"img","aria-label":"關鍵位階梯圖",children:els}),
     p("div",{className:"text-[10px] leading-[1.6]",style:{color:"#5a718a"},children:
       "階梯圖：壓力紅/支撐綠，線越粗位階越強，色帶=相鄰位階聚成的關鍵帶，★=共振星等（獨立證據越多星越多，準不準驗證累積中），黃點=劇本位，左側圓點=家族（籌碼紫/技術藍/量價橘/結構灰），主進/主停/主目=主情境、順=順勢情境；遠端位階未入圖（見下方展開）。"
-      +(buckets.length?("橘色橫條=前日量價分布（"+step+"點桶；深橘=價值區VA涵蓋70%量，VAH/VAL為其上下緣，亮橘與虛線=POC最大量價位）"+(nightBuckets.length?"；淡藍橫條=前一夜盤量價分布（前晚15:00→當日05:00，同量尺，藍虛線=夜盤POC）":"；前一夜盤量價 unavailable")+"。"):"前日量價分布 unavailable，僅顯示階梯。")})
+      +(buckets.length?("橘色橫條=前日量價分布（"+step+"點桶；深橘=價值區VA涵蓋70%量，VAH/VAL為其上下緣，亮橘與虛線=POC最大量價位）"
+        +(vwapValue!=null?"；青虛線="+vwapLabel+" "+g(Math.round(vwapValue))+(vwapLabel==="全日VWAP"?"（日+夜盤量加權）":"（夜盤逐筆缺失，僅日盤）")+(vwapValue<lo||vwapValue>hi?"（超出圖面範圍未入圖）":""):"")
+        +(nightRaw.length?(showNight?"；淡藍橫條=前一夜盤量價分布（前晚15:00→當日05:00，同量尺，藍虛線=夜盤POC）":"；前一夜盤量價分布目前關閉（上方開關開啟後顯示）"):"；前一夜盤量價 unavailable")+"。"):"前日量價分布 unavailable，僅顯示階梯。")})
   ]});
 }
 function v9MtfMini({title,frame}){
@@ -611,7 +660,7 @@ function v9TradePlanCard({data:e}){
           col("上方壓力（賣壓區：漲到這裡容易被賣下來）","#ff6b6b",res,l=>row(l,"#ff9f9f")),
           col("下方支撐（買盤區：跌到這裡容易有人接）","#7fe3b1",sup,l=>row(l,"#7fe3b1"))
         ]});})(),
-    e?.analysis?.volume_profile?p("div",{className:"text-[11px] leading-[1.6] mt-2",style:{color:"#8ea7c3"},children:e.analysis.volume_profile.status==="ok"?("前日量價（"+e.analysis.volume_profile.date+" 台指期"+e.analysis.volume_profile.contract_month+"逐筆）：最大量價位 POC "+g(e.analysis.volume_profile.poc)+"、價值區 "+g(e.analysis.volume_profile.val)+"～"+g(e.analysis.volume_profile.vah)+"、日盤VWAP "+g(e.analysis.volume_profile.vwap_day)+(e.analysis.volume_profile.vwap_night!=null?"、夜盤VWAP "+g(e.analysis.volume_profile.vwap_night):"")+"（證據位階，未證實前不當劇本位）"):e.analysis.volume_profile.note}):null,
+    e?.analysis?.volume_profile?p("div",{className:"text-[11px] leading-[1.6] mt-2",style:{color:"#8ea7c3"},children:e.analysis.volume_profile.status==="ok"?("前日量價（"+e.analysis.volume_profile.date+" 台指期"+e.analysis.volume_profile.contract_month+"逐筆）：最大量價位 POC "+g(e.analysis.volume_profile.poc)+"、價值區 "+g(e.analysis.volume_profile.val)+"～"+g(e.analysis.volume_profile.vah)+"、"+(e.analysis.volume_profile.vwap_full!=null||e.analysis.volume_profile.vwap_night!=null?"全日VWAP ":"日盤VWAP ")+g(e.analysis.volume_profile.vwap_full??((e.analysis.volume_profile.vwap_day*(e.analysis.volume_profile.day_volume||0)+e.analysis.volume_profile.vwap_night*(e.analysis.volume_profile.night_volume||0))/((e.analysis.volume_profile.day_volume||0)+(e.analysis.volume_profile.night_volume||0))))+"（證據位階，未證實前不當劇本位）"):e.analysis.volume_profile.note}):null,
       ]})
     ]}):null,
     (tp.far_levels||[]).length?O("details",{className:"mt-2 rounded-[9px] border px-3 py-2",style:{borderColor:"#1e2e47",background:"rgba(12,21,36,0.55)"},children:[

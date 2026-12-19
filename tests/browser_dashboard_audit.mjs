@@ -118,6 +118,68 @@ try {
             || !vaCheck.vaNote || !vaCheck.nightNote)) {
           throw new Error(`${viewport.name} / 總覽: volume profile VA labels missing: ${JSON.stringify(vaCheck)}`);
         }
+        // Night overlay toggle (default OFF) + VWAP labels (2026-12-19:
+        // chart looked messy with night always on; VWAP was text-only).
+        const vwapCheck = await page.evaluate(() => {
+          const prof = window.DASHBOARD_DATA?.analysis?.volume_profile;
+          if (!prof || prof.status !== "ok" || !prof.chart_buckets?.length)
+            return null;
+          const svgTexts = [...document.querySelectorAll("#main-content svg text")]
+            .map(e => e.textContent || "");
+          const bodyText = document.querySelector("#main-content")?.innerText || "";
+          const toggle = [...document.querySelectorAll('#main-content button[role="switch"]')]
+            .find(b => (b.textContent || "").includes("夜盤量價疊加"));
+          return {
+            hasNight: !!prof.night_profile?.chart_buckets?.length,
+            toggle: !!toggle,
+            toggleOff: toggle?.getAttribute("aria-checked") === "false",
+            // Single full-day VWAP (day-only label if night missing).
+            vwapLabel: prof.vwap_day == null
+              || svgTexts.some(x => x.startsWith("全日VWAP ")
+                || x.startsWith("日盤VWAP "))
+              || bodyText.includes("超出圖面範圍未入圖"),
+            vwapNote: prof.vwap_day == null
+              || bodyText.includes("全日VWAP")
+              || bodyText.includes("日盤VWAP"),
+            noSplitVwap: !svgTexts.some(x => x.startsWith("夜VWAP ")
+              || x.startsWith("日VWAP ")),
+          };
+        });
+        if (vwapCheck && ((vwapCheck.hasNight && (!vwapCheck.toggle || !vwapCheck.toggleOff))
+            || !vwapCheck.vwapLabel || !vwapCheck.vwapNote
+            || !vwapCheck.noSplitVwap)) {
+          throw new Error(`${viewport.name} / 總覽: night toggle/VWAP check failed: ${JSON.stringify(vwapCheck)}`);
+        }
+        if (vwapCheck?.hasNight) {
+          await page.evaluate(() => {
+            const toggle = [...document.querySelectorAll('#main-content button[role="switch"]')]
+              .find(b => (b.textContent || "").includes("夜盤量價疊加"));
+            toggle?.click();
+          });
+          const nightOn = await page.evaluate(() => {
+            const prof = window.DASHBOARD_DATA?.analysis?.volume_profile;
+            const svgTexts = [...document.querySelectorAll("#main-content svg text")]
+              .map(e => e.textContent || "");
+            const toggle = [...document.querySelectorAll('#main-content button[role="switch"]')]
+              .find(b => (b.textContent || "").includes("夜盤量價疊加"));
+            return {
+              on: toggle?.getAttribute("aria-checked") === "true",
+              persisted: (() => { try {
+                return localStorage.getItem("v9-ladder-night-overlay") === "1";
+              } catch { return false; } })(),
+              nightVwap: !svgTexts.some(x => x.startsWith("夜VWAP ")),
+            };
+          });
+          if (!nightOn.on || !nightOn.persisted || !nightOn.nightVwap) {
+            throw new Error(`${viewport.name} / 總覽: night overlay toggle-on failed: ${JSON.stringify(nightOn)}`);
+          }
+          // Restore default OFF so later checks see the clean chart.
+          await page.evaluate(() => {
+            const toggle = [...document.querySelectorAll('#main-content button[role="switch"]')]
+              .find(b => (b.textContent || "").includes("夜盤量價疊加"));
+            toggle?.click();
+          });
+        }
       }
       if (tab.key === "markets") {
         const marketText = await page.locator("#main-content").innerText();
