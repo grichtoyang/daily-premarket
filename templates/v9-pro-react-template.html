@@ -333,14 +333,15 @@ function v9LadderChart({data:e}){
   if(!levels.length||!Number.isFinite(anchor))return null;
   const prof=e?.analysis?.volume_profile;
   const buckets=(prof?.status==="ok"&&Array.isArray(prof.chart_buckets))?prof.chart_buckets:[];
-  const step=Number(prof?.chart_bucket_pts)||50;
+  const step=Number(prof?.chart_bucket_pts)||25;
   const prices=levels.map(l=>Number(l.price)).concat([anchor]);
   let lo=Math.min(...prices),hi=Math.max(...prices);
   const pad=Math.max((hi-lo)*0.08,60);lo-=pad;hi+=pad;
   const W=400,H=340,axisX=198,right=394,top=14,bottom=H-22;
   const y=v=>top+(hi-v)/(hi-lo)*(bottom-top);
   const famColor={"籌碼面":"#c792ea","技術面":"#6bb6ff","量價":"#ffb26b","價格結構":"#8ea7c3"};
-  const maxVol=buckets.length?Math.max(...buckets.map(b=>Number(b[1])||0),1):1;
+  const nightBuckets=(prof?.status==="ok"&&Array.isArray(prof.night_profile?.chart_buckets))?prof.night_profile.chart_buckets:[];
+  const maxVol=Math.max(1,...buckets.map(b=>Number(b[1])||0),...nightBuckets.map(b=>Number(b[1])||0));
   const shortLabel=l=>String((l.sources&&l.sources[0]?.label)||l.label||"").slice(0,14);
   const markers=[];
   (tp?.scenarios||[]).forEach(s=>{
@@ -359,14 +360,61 @@ function v9LadderChart({data:e}){
     els.push(p("rect",{x:axisX,y:yTop,width:right-axisX,height:Math.max(2,yBot-yTop),
       fill:"rgba("+c+","+(0.05+0.025*(b.stars||1))+")"},"band"+i));
   });
+  // Previous-night profile: faint blue underlay, same volume scale
+  // as day (honest magnitude), day profile stays primary.
+  nightBuckets.forEach(([b,vol],i)=>{
+    const yTop=y(Number(b)+step),yBot=y(Number(b));
+    if(yBot<top||yTop>bottom)return;
+    els.push(p("rect",{x:axisX,y:Math.max(yTop,top),width:Math.max(1,(Number(vol)/maxVol)*168),
+      height:Math.max(1.5,Math.min(yBot,bottom)-Math.max(yTop,top)),
+      fill:"rgba(107,182,255,0.20)"},"npb"+i));
+  });
+  const nightPoc=Number(prof?.night_profile?.poc);
+  if(nightBuckets.length&&Number.isFinite(nightPoc)&&nightPoc>=lo&&nightPoc<=hi)
+    els.push(p("line",{x1:axisX,x2:right,y1:y(nightPoc),y2:y(nightPoc),
+      stroke:"rgba(107,182,255,0.55)",strokeWidth:1,strokeDasharray:"2 4"},"night-poc-line"));
+  const vah=Number(prof?.vah),val=Number(prof?.val),poc=Number(prof?.poc);
+  const hasVa=buckets.length&&Number.isFinite(vah)&&Number.isFinite(val)&&vah>val;
+  if(hasVa){
+    const yVaTop=Math.max(y(vah),top),yVaBot=Math.min(y(val),bottom);
+    if(yVaBot>yVaTop)els.push(p("rect",{x:axisX,y:yVaTop,width:right-axisX,
+      height:yVaBot-yVaTop,fill:"rgba(255,178,107,0.07)"},"va-band"));
+  }
   buckets.forEach(([b,vol],i)=>{
     const yTop=y(Number(b)+step),yBot=y(Number(b));
     if(yBot<top||yTop>bottom)return;
-    const isPoc=prof?.poc!=null&&Number(b)<=prof.poc&&prof.poc<Number(b)+step;
+    const isPoc=Number.isFinite(poc)&&Number(b)<=poc&&poc<Number(b)+step;
+    const inVa=hasVa&&Number(b)+step>val&&Number(b)<vah;
     els.push(p("rect",{x:axisX,y:Math.max(yTop,top),width:Math.max(1,(Number(vol)/maxVol)*168),
       height:Math.max(1.5,Math.min(yBot,bottom)-Math.max(yTop,top)),
-      fill:isPoc?"rgba(255,178,107,0.55)":"rgba(255,178,107,0.22)"},"pb"+i));
+      fill:isPoc?"rgba(255,178,107,0.65)":inVa?"rgba(255,178,107,0.38)":"rgba(255,178,107,0.16)"},"pb"+i));
   });
+  // VAH/VAL/POC labels: merged ladder levels hide these names, so the
+  // profile overlay labels itself (right of axis, pitch-adjusted).
+  if(hasVa){
+    [[vah,"VAH"],[val,"VAL"]].forEach(([v])=>{
+      if(v>=lo&&v<=hi)els.push(p("line",{x1:axisX,x2:right,y1:y(v),y2:y(v),
+        stroke:"rgba(255,178,107,0.55)",strokeWidth:1,strokeDasharray:"2 3"},"va-line"+v));
+    });
+    if(Number.isFinite(poc)&&poc>=lo&&poc<=hi)
+      els.push(p("line",{x1:axisX,x2:right,y1:y(poc),y2:y(poc),
+        stroke:"rgba(255,178,107,0.85)",strokeWidth:1.2,strokeDasharray:"5 3"},"poc-line"));
+    const vaRows=[[vah,"VAH"],[poc,"POC"],[val,"VAL"]]
+      .filter(([v])=>Number.isFinite(v)&&v>=lo&&v<=hi)
+      .map(([v,t])=>({v,t,y:y(v)-3})).sort((a,b)=>a.y-b.y);
+    vaRows.forEach((r,i)=>{r.labelY=Math.max(top+8,r.y);
+      if(i)r.labelY=Math.max(r.labelY,vaRows[i-1].labelY+13);});
+    if(vaRows.length&&vaRows[vaRows.length-1].labelY>bottom-2){
+      const shift=vaRows[vaRows.length-1].labelY-(bottom-2);
+      vaRows.forEach(r=>r.labelY-=shift);}
+    for(let i=vaRows.length-2;i>=0;i--)
+      vaRows[i].labelY=Math.min(vaRows[i].labelY,vaRows[i+1].labelY-13);
+    vaRows.forEach((r,i)=>{
+      els.push(p("text",{x:axisX+4,y:r.labelY,fontSize:9.5,fontWeight:700,
+        fill:"#ffb26b",stroke:"#0c1524",strokeWidth:3,paintOrder:"stroke",
+        children:r.t+" "+g(Math.round(r.v))},"va-label"+i));
+    });
+  }
   els.push(p("line",{x1:axisX,x2:axisX,y1:top,y2:bottom,stroke:"#2a3a52",strokeWidth:1},"axis"));
   els.push(p("line",{x1:axisX-6,x2:right,y1:y(anchor),y2:y(anchor),stroke:"#ffd93d",strokeWidth:1.6,strokeDasharray:"6 3"},"anchor"));
   // Left labels (levels + anchor) get a minimum pitch so a level sitting
@@ -411,7 +459,7 @@ function v9LadderChart({data:e}){
       role:"img","aria-label":"關鍵位階梯圖",children:els}),
     p("div",{className:"text-[10px] leading-[1.6]",style:{color:"#5a718a"},children:
       "階梯圖：壓力紅/支撐綠，線越粗位階越強，色帶=相鄰位階聚成的關鍵帶，★=共振星等（獨立證據越多星越多，準不準驗證累積中），黃點=劇本位，左側圓點=家族（籌碼紫/技術藍/量價橘/結構灰），主進/主停/主目=主情境、順=順勢情境；遠端位階未入圖（見下方展開）。"
-      +(buckets.length?("橘色橫條=前日量價分布（"+step+"點桶，亮橘=POC所在桶）。"):"前日量價分布 unavailable，僅顯示階梯。")})
+      +(buckets.length?("橘色橫條=前日量價分布（"+step+"點桶；深橘=價值區VA涵蓋70%量，VAH/VAL為其上下緣，亮橘與虛線=POC最大量價位）"+(nightBuckets.length?"；淡藍橫條=前一夜盤量價分布（前晚15:00→當日05:00，同量尺，藍虛線=夜盤POC）":"；前一夜盤量價 unavailable")+"。"):"前日量價分布 unavailable，僅顯示階梯。")})
   ]});
 }
 function v9MtfMini({title,frame}){

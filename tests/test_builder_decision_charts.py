@@ -10,14 +10,35 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class TestProfileChartBuckets(unittest.TestCase):
-    def test_buckets_aggregated_50pt(self):
+    def test_buckets_aggregated_25pt_from_ticks(self):
+        # 25pt display buckets aggregate from ticks (25 is not a
+        # multiple of the 10pt calc bucket; re-bucketing would
+        # misalign). POC/VA stay 10pt-exact.
         ticks = [(90000, 36005, 10), (90100, 36045, 5),
                  (90200, 36055, 7), (90300, 35980, 3)]
         prof = b._tx_volume_profile(ticks, [])
-        self.assertEqual(prof['chart_bucket_pts'], 50)
+        self.assertEqual(prof['chart_bucket_pts'], 25)
         self.assertEqual(prof['chart_buckets'],
-                         [[35950, 3], [36000, 15], [36050, 7]])
+                         [[35975, 3], [36000, 10], [36025, 5],
+                          [36050, 7]])
         self.assertEqual(sum(v for _, v in prof['chart_buckets']), 25)
+        self.assertEqual(prof['poc'], 36005)
+
+    def test_night_profile_overlay_data(self):
+        day = [(90000, 36005, 10)]
+        night = [(150000, 36105, 4), (150100, 36155, 6)]
+        prof = b._tx_volume_profile(day, night)
+        self.assertEqual(prof['night_profile']['chart_buckets'],
+                         [[36100, 4], [36150, 6]])
+        self.assertEqual(prof['night_profile']['poc'], 36155)
+        # No night ticks -> honest absence, day intact.
+        prof2 = b._tx_volume_profile(day, [])
+        self.assertIsNone(prof2['night_profile'])
+        self.assertEqual(prof2['poc'], 36005)
+        # Night-only still computes overlay, day poc stays None.
+        prof3 = b._tx_volume_profile([], night)
+        self.assertIsNone(prof3['poc'])
+        self.assertIsNotNone(prof3['night_profile'])
 
     def test_empty_day_no_buckets(self):
         prof = b._tx_volume_profile([], [(150000, 36000, 2)])
@@ -69,6 +90,15 @@ class TestTemplateCharts(unittest.TestCase):
         self.assertIn('function v9LadderChart', self.tpl)
         self.assertIn('p(v9LadderChart,{data:e})', self.tpl)
         self.assertIn('chart_buckets', self.tpl)
+        # VA shading + VAH/VAL/POC self-labels (merged ladder levels
+        # hide these names; overlay must label itself).
+        self.assertIn('va-band', self.tpl)
+        self.assertIn('"VAH"', self.tpl)
+        self.assertIn('"VAL"', self.tpl)
+        self.assertIn('"POC"', self.tpl)
+        self.assertIn('價值區VA涵蓋70%量', self.tpl)
+        self.assertIn('night_profile', self.tpl)
+        self.assertIn('前一夜盤量價分布', self.tpl)
         self.assertIn('遠端位階未入圖', self.tpl)
         self.assertIn('量價分布 unavailable', self.tpl)
 

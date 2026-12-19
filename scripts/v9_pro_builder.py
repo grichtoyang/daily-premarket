@@ -2684,39 +2684,51 @@ def _tx_volume_profile(day_ticks, night_ticks, bucket=TX_PROFILE_BUCKET):
                'night_volume': sum(q for _, _, q in night_ticks),
                'vwap_day': vwap(day_ticks),
                'vwap_night': vwap(night_ticks),
-               'poc': None, 'vah': None, 'val': None}
-    if not day_ticks:
-        return profile
-    buckets = {}
-    for _, price, qty in day_ticks:
-        b = int(price // bucket) * bucket
-        buckets[b] = buckets.get(b, 0) + qty
-    poc_bucket = max(buckets, key=lambda b: buckets[b])
-    total = sum(buckets.values())
-    lo = hi = poc_bucket
-    covered = buckets[poc_bucket]
-    while covered < 0.70 * total:
-        below = buckets.get(lo - bucket, 0)
-        above = buckets.get(hi + bucket, 0)
-        if below == 0 and above == 0:
-            break
-        if above >= below:
-            hi += bucket; covered += above
-        else:
-            lo -= bucket; covered += below
-    # Chart buckets: 10pt buckets aggregated to 50pt for the ladder
-    # chart overlay (bounded JSON/cache size; POC/VA stay 10pt-exact).
-    chart_step = bucket * 5
-    chart = {}
-    for b, vol in buckets.items():
-        cb = int(b // chart_step) * chart_step
-        chart[cb] = chart.get(cb, 0) + vol
-    profile.update({'poc': poc_bucket + bucket / 2,
-                    'poc_bucket': [poc_bucket, poc_bucket + bucket],
-                    'vah': hi + bucket, 'val': lo,
-                    'poc_volume': buckets[poc_bucket],
-                    'chart_bucket_pts': chart_step,
-                    'chart_buckets': [[b, chart[b]] for b in sorted(chart)]})
+               'poc': None, 'vah': None, 'val': None,
+               'night_profile': None}
+    def stats(ticks):
+        """POC/VA (10pt-exact) + 25pt chart buckets for one session.
+
+        Chart buckets aggregate from ticks, not the 10pt buckets:
+        25 is not a multiple of 10, re-bucketing would misalign
+        edges by up to 5pt. Display only.
+        """
+        if not ticks:
+            return None
+        buckets = {}
+        for _, price, qty in ticks:
+            b = int(price // bucket) * bucket
+            buckets[b] = buckets.get(b, 0) + qty
+        poc_bucket = max(buckets, key=lambda b: buckets[b])
+        total = sum(buckets.values())
+        lo = hi = poc_bucket
+        covered = buckets[poc_bucket]
+        while covered < 0.70 * total:
+            below = buckets.get(lo - bucket, 0)
+            above = buckets.get(hi + bucket, 0)
+            if below == 0 and above == 0:
+                break
+            if above >= below:
+                hi += bucket; covered += above
+            else:
+                lo -= bucket; covered += below
+        chart = {}
+        for _, price, qty in ticks:
+            cb = int(price // 25) * 25
+            chart[cb] = chart.get(cb, 0) + qty
+        return {'poc': poc_bucket + bucket / 2,
+                'poc_bucket': [poc_bucket, poc_bucket + bucket],
+                'vah': hi + bucket, 'val': lo,
+                'poc_volume': buckets[poc_bucket],
+                'chart_buckets': [[b, chart[b]] for b in sorted(chart)]}
+    day = stats(day_ticks)
+    if day:
+        profile.update(day)
+        profile['chart_bucket_pts'] = 25
+    # Previous-night session (tick file D night = D-1 15:00 -> D
+    # 05:00): faint chart overlay only, never ladder levels or
+    # scenario input. Absent ticks -> None, honestly not drawn.
+    profile['night_profile'] = stats(night_ticks)
     return profile
 
 def parse_tx_tick_zip(content, date_iso):
@@ -2837,11 +2849,17 @@ def ensure_tx_volume_profile(t0_iso, cache_path=TX_5M_CACHE_PATH,
         missing = [d for d in window
                    if d not in days and d not in unavailable]
         # One-time cache upgrade: T0 profile cached before chart
-        # buckets existed -> refetch T0 once; failure keeps the old
-        # profile (chart overlay honestly absent, levels intact).
+        # buckets existed, or with a stale display bucket width
+        # (50pt before 2026-12-19, now 25pt) -> refetch T0 once;
+        # failure keeps the old profile (levels intact, overlay
+        # renders at its stored width via chart_bucket_pts).
         t0_entry = days.get(t0_iso)
-        if t0_entry and not (t0_entry.get('profile') or {}).get(
-                'chart_buckets') and t0_iso not in missing:
+        t0_profile = (t0_entry or {}).get('profile') or {}
+        if t0_entry and (not t0_profile.get('chart_buckets')
+                         or t0_profile.get('chart_bucket_pts') != 25
+                         or (t0_profile.get('night_volume')
+                             and not t0_profile.get('night_profile'))) \
+                and t0_iso not in missing:
             missing.insert(0, t0_iso)
         changed = False
         # T0 first, serially, so the profile never waits on backfill.

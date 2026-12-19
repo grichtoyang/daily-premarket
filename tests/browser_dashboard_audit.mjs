@@ -94,6 +94,31 @@ try {
         }));
         throw new Error(`${viewport.name} / ${tab.label}: tab content did not become ready; state=${JSON.stringify(state)}; pageErrors=${errors.join(" | ")}; cause=${error.message}`);
       }
+      if (tab.key === "overview") {
+        // Volume-profile overlay must self-label VAH/VAL/POC when the
+        // profile is available (2026-12-19: VA was invisible, labels
+        // merged into neighbouring ladder levels).
+        const vaCheck = await page.evaluate(() => {
+          const prof = window.DASHBOARD_DATA?.analysis?.volume_profile;
+          if (!prof || prof.status !== "ok" || !prof.chart_buckets?.length)
+            return null;
+          const svgTexts = [...document.querySelectorAll("#main-content svg text")]
+            .map(e => e.textContent || "");
+          const bodyText = document.querySelector("#main-content")?.innerText || "";
+          return {
+            labels: ["VAH ", "VAL ", "POC "].filter(t =>
+              svgTexts.some(x => x.startsWith(t))),
+            bucketNote: bodyText.includes(prof.chart_bucket_pts + "點桶"),
+            vaNote: bodyText.includes("價值區VA"),
+            nightNote: !prof.night_profile?.chart_buckets?.length
+              || bodyText.includes("前一夜盤量價分布")
+          };
+        });
+        if (vaCheck && (vaCheck.labels.length !== 3 || !vaCheck.bucketNote
+            || !vaCheck.vaNote || !vaCheck.nightNote)) {
+          throw new Error(`${viewport.name} / 總覽: volume profile VA labels missing: ${JSON.stringify(vaCheck)}`);
+        }
+      }
       if (tab.key === "markets") {
         const marketText = await page.locator("#main-content").innerText();
         const requiredMarketChecks = ["VIX水準", "2Y–10Y", "重大新聞", "DATA_REPORT 第8節"];
