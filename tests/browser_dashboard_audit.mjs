@@ -150,6 +150,31 @@ try {
             || !vwapCheck.noSplitVwap)) {
           throw new Error(`${viewport.name} / 總覽: night toggle/VWAP check failed: ${JSON.stringify(vwapCheck)}`);
         }
+        // Chip visibility (2026-12-19): Max Pain/walls merged into
+        // bands or far levels must still label themselves on chart.
+        const chipCheck = await page.evaluate(() => {
+          const lad = window.DASHBOARD_DATA?.analysis?.level_ladder;
+          if (!lad?.levels?.length) return null;
+          const kinds = {call_wall:"Call Wall",put_wall:"Put Wall",
+            gamma_wall:"Gamma Wall",flip:"Gamma Flip",max_pain:"Max Pain"};
+          const found = new Set();
+          [...(lad.levels||[]),...(lad.far_levels||[])].forEach(en =>
+            (en.sources||[]).forEach(src => { if (kinds[src.kind]) found.add(kinds[src.kind]); }));
+          const svgTexts = [...document.querySelectorAll("#main-content svg text")]
+            .map(e => e.textContent || "");
+          const bodyText = document.querySelector("#main-content")?.innerText || "";
+          return {
+            expected: [...found],
+            labelled: [...found].filter(label =>
+              svgTexts.some(x => x.includes(label + " "))),
+            note: bodyText.includes("邊緣箭頭"),
+          };
+        });
+        if (chipCheck && chipCheck.expected.length
+            && (chipCheck.labelled.length !== chipCheck.expected.length
+                || !chipCheck.note)) {
+          throw new Error(`${viewport.name} / 總覽: chip labels missing on ladder chart: ${JSON.stringify(chipCheck)}`);
+        }
         if (vwapCheck?.hasNight) {
           await page.evaluate(() => {
             const toggle = [...document.querySelectorAll('#main-content button[role="switch"]')]

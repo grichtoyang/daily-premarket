@@ -119,6 +119,12 @@ class TestTemplateCharts(unittest.TestCase):
         self.assertIn('夜盤K線圖', self.tpl)
         self.assertIn('漲紅跌綠', self.tpl)
 
+    def test_ladder_chip_visibility(self):
+        # Max Pain/walls merged into bands or far levels self-label.
+        for token in ('chipDefs', '"max_pain","Max Pain"', 'chip-far-up',
+                      'chip-far-down', '邊緣箭頭', '距錨點%'):
+            self.assertIn(token, self.tpl)
+
     def test_taiwan_candle_colors(self):
         self.assertIn('const up=b[4]>=b[1],color=up?"#ff6b6b":"#3dd68c"',
                       self.tpl)

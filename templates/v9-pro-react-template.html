@@ -437,6 +437,7 @@ function v9LadderChart({data:e}){
   else if(Number.isFinite(vwapDay)&&Number.isFinite(vwapNight)&&volD>0&&volN>0){
     vwapValue=(vwapDay*volD+vwapNight*volN)/(volD+volN);vwapLabel="全日VWAP";}
   else if(Number.isFinite(vwapDay)){vwapValue=vwapDay;vwapLabel="日盤VWAP";}
+  let vwapLabelY=null;
   if(buckets.length&&vwapValue!=null&&vwapValue>=lo&&vwapValue<=hi){
     els.push(p("line",{x1:axisX,x2:right,y1:y(vwapValue),y2:y(vwapValue),
       stroke:"rgba(45,212,191,0.9)",strokeWidth:1.6,strokeDasharray:"8 3"},"vwap-full-line"));
@@ -447,11 +448,66 @@ function v9LadderChart({data:e}){
       if(clash==null)break;
       ly=clash+15;if(ly>bottom-2)ly=clash-15;
     }
-    ly=Math.max(top+8,Math.min(bottom-2,ly));
+    ly=Math.max(top+8,Math.min(bottom-2,ly));vwapLabelY=ly;
     els.push(p("text",{x:axisX+4,y:ly,fontSize:10,fontWeight:700,
       fill:"#2dd4bf",stroke:"#0c1524",strokeWidth:3,paintOrder:"stroke",
       children:vwapLabel+" "+g(Math.round(vwapValue))},"vwap-label"));
   }
+
+  // Chip （籌碼面） visibility (2026-12-19): merged ladder levels hid
+  // Max Pain/walls behind the first source label and far walls were
+  // detail-only. In-range chip levels self-label with a dashed line;
+  // out-of-range walls become edge arrows with value+distance so the
+  // scale is never stretched for them.
+  const chipDefs=[["call_wall","Call Wall","#ff9f9f"],["put_wall","Put Wall","#7fe3b1"],
+    ["gamma_wall","Gamma Wall","#6bb6ff"],["flip","Gamma Flip","#ffd93d"],
+    ["max_pain","Max Pain","#c792ea"]];
+  const chipFound={};
+  [...(lad?.levels||[]),...(lad?.far_levels||[])].forEach(entry=>{
+    (entry.sources||[]).forEach(src=>{
+      if(chipDefs.some(d=>d[0]===src.kind)&&Number.isFinite(Number(src.price))
+         &&!(src.kind in chipFound))chipFound[src.kind]=Number(src.price);
+    });
+  });
+  const opt=e?.options||{};
+  [["call_wall",opt.callWall],["put_wall",opt.putWall],
+   ["gamma_wall",opt.gammaWall],["max_pain",opt.maxPain]].forEach(([k,v])=>{
+    if(!(k in chipFound)&&Number.isFinite(Number(v))&&v!=null)chipFound[k]=Number(v);
+  });
+  const chipRows=chipDefs.filter(d=>d[0] in chipFound)
+    .map(d=>({kind:d[0],label:d[1],color:d[2],v:chipFound[d[0]]}));
+  const rightPlaced=(hasVa?vaRows:[]).map(r=>r.labelY)
+    .concat(vwapLabelY!=null?[vwapLabelY]:[]);
+  chipRows.filter(c=>c.v>=lo&&c.v<=hi).forEach((c,i)=>{
+    els.push(p("line",{x1:axisX,x2:right,y1:y(c.v),y2:y(c.v),stroke:c.color,
+      strokeWidth:1.3,strokeDasharray:"3 3",opacity:0.85},"chip-line"+i));
+    let ly=Math.max(top+8,Math.min(bottom-2,y(c.v)-3));
+    for(let guard=0;guard<40;guard++){
+      const clash=rightPlaced.find(py=>Math.abs(py-ly)<15);
+      if(clash==null)break;
+      ly=clash+15;if(ly>bottom-2)ly=clash-15;
+    }
+    ly=Math.max(top+8,Math.min(bottom-2,ly));rightPlaced.push(ly);
+    els.push(p("text",{x:axisX+4,y:ly,fontSize:10,fontWeight:700,fill:c.color,
+      stroke:"#0c1524",strokeWidth:3,paintOrder:"stroke",
+      children:c.label+" "+g(Math.round(c.v))},"chip-label"+i));
+  });
+  const chipFarAbove=chipRows.filter(c=>c.v>hi).sort((a,b)=>a.v-b.v);
+  const chipFarBelow=chipRows.filter(c=>c.v<lo).sort((a,b)=>b.v-a.v);
+  chipFarAbove.forEach((c,i)=>{
+    const pct=(c.v-anchor)/anchor*100;
+    els.push(p("text",{x:right-2,y:top+10+i*15,textAnchor:"end",fontSize:10,
+      fontWeight:700,fill:c.color,stroke:"#0c1524",strokeWidth:3,paintOrder:"stroke",
+      children:"↑ "+c.label+" "+g(Math.round(c.v))+" ("+(pct>0?"+":"")+pct.toFixed(2)+"%)"},
+      "chip-far-up"+i));
+  });
+  chipFarBelow.forEach((c,i)=>{
+    const pct=(c.v-anchor)/anchor*100;
+    els.push(p("text",{x:right-2,y:bottom-4-i*15,textAnchor:"end",fontSize:10,
+      fontWeight:700,fill:c.color,stroke:"#0c1524",strokeWidth:3,paintOrder:"stroke",
+      children:"↓ "+c.label+" "+g(Math.round(c.v))+" ("+(pct>0?"+":"")+pct.toFixed(2)+"%)"},
+      "chip-far-down"+i));
+  });
   els.push(p("line",{x1:axisX,x2:axisX,y1:top,y2:bottom,stroke:"#2a3a52",strokeWidth:1},"axis"));
   els.push(p("line",{x1:axisX-6,x2:right,y1:y(anchor),y2:y(anchor),stroke:"#ffd93d",strokeWidth:1.6,strokeDasharray:"6 3"},"anchor"));
   // Left labels (levels + anchor) get a minimum pitch so a level sitting
@@ -505,7 +561,7 @@ function v9LadderChart({data:e}){
     p("svg",{viewBox:"0 0 "+W+" "+H,style:{width:"100%",maxWidth:780,height:"auto",display:"block",margin:"0 auto"},
       role:"img","aria-label":"關鍵位階梯圖",children:els}),
     p("div",{className:"text-[10px] leading-[1.6]",style:{color:"#5a718a"},children:
-      "階梯圖：壓力紅/支撐綠，線越粗位階越強，色帶=相鄰位階聚成的關鍵帶，★=共振星等（獨立證據越多星越多，準不準驗證累積中），黃點=劇本位，左側圓點=家族（籌碼紫/技術藍/量價橘/結構灰），主進/主停/主目=主情境、順=順勢情境；遠端位階未入圖（見下方展開）。"
+      "階梯圖：壓力紅/支撐綠，線越粗位階越強，色帶=相鄰位階聚成的關鍵帶，★=共振星等（獨立證據越多星越多，準不準驗證累積中），黃點=劇本位，左側圓點=家族（籌碼紫/技術藍/量價橘/結構灰），主進/主停/主目=主情境、順=順勢情境；籌碼面位階（Call/Put/Gamma Wall、Gamma Flip、Max Pain）圖內以虛線＋標籤標示，超出圖面的牆位以邊緣箭頭標示價位與距錨點%；其餘遠端位階未入圖（見下方展開）。"
       +(buckets.length?("橘色橫條=前日量價分布（"+step+"點桶；深橘=價值區VA涵蓋70%量，VAH/VAL為其上下緣，亮橘與虛線=POC最大量價位）"
         +(vwapValue!=null?"；青虛線="+vwapLabel+" "+g(Math.round(vwapValue))+(vwapLabel==="全日VWAP"?"（日+夜盤量加權）":"（夜盤逐筆缺失，僅日盤）")+(vwapValue<lo||vwapValue>hi?"（超出圖面範圍未入圖）":""):"")
         +(nightRaw.length?(showNight?"；淡藍橫條=前一夜盤量價分布（前晚15:00→當日05:00，同量尺，藍虛線=夜盤POC）":"；前一夜盤量價分布目前關閉（上方開關開啟後顯示）"):"；前一夜盤量價 unavailable")+"。"):"前日量價分布 unavailable，僅顯示階梯。")})
