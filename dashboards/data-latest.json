@@ -3960,16 +3960,16 @@
           "avg_overshoot_pts": 529.8
         },
         "by_source": {
-          "日盤高/低": {
+          "前週高/低": {
             "n_levels": 3,
-            "n_touched": 2,
-            "untouched": 1,
+            "n_touched": 1,
+            "untouched": 2,
             "reversed": 0,
-            "broken": 2,
-            "pierced": 2,
+            "broken": 1,
+            "pierced": 1,
             "reversal_rate": 0.0,
             "break_rate": 100.0,
-            "avg_overshoot_pts": 696.5
+            "avg_overshoot_pts": 294.0
           },
           "多週期轉折": {
             "n_levels": 5,
@@ -3981,6 +3981,28 @@
             "reversal_rate": 0.0,
             "break_rate": 100.0,
             "avg_overshoot_pts": 673.5
+          },
+          "Max Pain": {
+            "n_levels": 2,
+            "n_touched": 1,
+            "untouched": 1,
+            "reversed": 0,
+            "broken": 1,
+            "pierced": 1,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 294.0
+          },
+          "日盤高/低": {
+            "n_levels": 3,
+            "n_touched": 2,
+            "untouched": 1,
+            "reversed": 0,
+            "broken": 2,
+            "pierced": 2,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 696.5
           },
           "多週期MA": {
             "n_levels": 2,
@@ -4004,28 +4026,6 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 624.4
           },
-          "Max Pain": {
-            "n_levels": 2,
-            "n_touched": 1,
-            "untouched": 1,
-            "reversed": 0,
-            "broken": 1,
-            "pierced": 1,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 294.0
-          },
-          "前週高/低": {
-            "n_levels": 3,
-            "n_touched": 1,
-            "untouched": 2,
-            "reversed": 0,
-            "broken": 1,
-            "pierced": 1,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 294.0
-          },
           "選擇權牆": {
             "n_levels": 3,
             "n_touched": 2,
@@ -4036,28 +4036,6 @@
             "reversal_rate": 0.0,
             "break_rate": 100.0,
             "avg_overshoot_pts": 540.0
-          },
-          "跳空缺口": {
-            "n_levels": 3,
-            "n_touched": 2,
-            "untouched": 1,
-            "reversed": 0,
-            "broken": 2,
-            "pierced": 2,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 580.5
-          },
-          "前日高/低/收": {
-            "n_levels": 3,
-            "n_touched": 2,
-            "untouched": 1,
-            "reversed": 0,
-            "broken": 2,
-            "pierced": 2,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 789.5
           },
           "夜盤高/低": {
             "n_levels": 5,
@@ -4070,6 +4048,28 @@
             "break_rate": 66.7,
             "avg_overshoot_pts": 649.9
           },
+          "前日高/低/收": {
+            "n_levels": 3,
+            "n_touched": 2,
+            "untouched": 1,
+            "reversed": 0,
+            "broken": 2,
+            "pierced": 2,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 789.5
+          },
+          "跳空缺口": {
+            "n_levels": 3,
+            "n_touched": 2,
+            "untouched": 1,
+            "reversed": 0,
+            "broken": 2,
+            "pierced": 2,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 580.5
+          },
           "量價（價值區）": {
             "n_levels": 3,
             "n_touched": 2,
@@ -4081,17 +4081,6 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 959.9
           },
-          "量價（VWAP）": {
-            "n_levels": 3,
-            "n_touched": 2,
-            "untouched": 1,
-            "reversed": 0,
-            "broken": 2,
-            "pierced": 2,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 710.4
-          },
           "P樞紐": {
             "n_levels": 1,
             "n_touched": 1,
@@ -4102,6 +4091,17 @@
             "reversal_rate": 0.0,
             "break_rate": 100.0,
             "avg_overshoot_pts": 820.8
+          },
+          "量價（VWAP）": {
+            "n_levels": 3,
+            "n_touched": 2,
+            "untouched": 1,
+            "reversed": 0,
+            "broken": 2,
+            "pierced": 2,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 710.4
           },
           "量價（POC）": {
             "n_levels": 2,
@@ -4136,16 +4136,16 @@
             "break_rate": 0.0,
             "avg_overshoot_pts": 788.8
           },
-          "前波高/低": {
-            "n_levels": 3,
-            "n_touched": 2,
+          "量價（爆量日）": {
+            "n_levels": 2,
+            "n_touched": 1,
             "untouched": 1,
             "reversed": 1,
-            "broken": 1,
-            "pierced": 2,
-            "reversal_rate": 50.0,
-            "break_rate": 50.0,
-            "avg_overshoot_pts": 570.7
+            "broken": 0,
+            "pierced": 1,
+            "reversal_rate": 100.0,
+            "break_rate": 0.0,
+            "avg_overshoot_pts": 460.4
           },
           "布林通道": {
             "n_levels": 1,
@@ -4158,16 +4158,16 @@
             "break_rate": 0.0,
             "avg_overshoot_pts": 460.4
           },
-          "量價（爆量日）": {
-            "n_levels": 2,
-            "n_touched": 1,
+          "前波高/低": {
+            "n_levels": 3,
+            "n_touched": 2,
             "untouched": 1,
             "reversed": 1,
-            "broken": 0,
-            "pierced": 1,
-            "reversal_rate": 100.0,
-            "break_rate": 0.0,
-            "avg_overshoot_pts": 460.4
+            "broken": 1,
+            "pierced": 2,
+            "reversal_rate": 50.0,
+            "break_rate": 50.0,
+            "avg_overshoot_pts": 570.7
           },
           "前月高/低": {
             "n_levels": 1,
@@ -9455,7 +9455,7 @@
         }
       ],
       "alignment": "日盤可用週期（[5, 15]分K）同為空頭結構，[60]分K樣本不足未判讀；[5, 15]分K布林帶寬收縮至近段低檔（波動壓縮，方向未定，不預測突破方向）",
-      "elapsed_s": 0.009,
+      "elapsed_s": 0.008,
       "caveat": "盤後證據：台指期近月5分K快取計算，日盤與前一夜盤（T0前晚15:00→T0 05:00）分開、換月分段；當晚夜盤逐筆檔於建置時尚未公布，不以舊夜盤冒充當晚；不進Bias、不改劇本，預測力前瞻驗證中"
     },
     "institutional_series": {
