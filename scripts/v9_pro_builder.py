@@ -4209,12 +4209,73 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
                      "方向上較好但未證實，先當備案劇本。")
         scen['plain_text']="".join(parts)
         return scen
+    # Parallel measured variants (user 2026-12-19: 新增劇本多點彈性,
+    # main unchanged). Band-stop: main stop may sit inside a key band;
+    # variant moves stop outside the band far edge + buffer
+    # max(10pts, 0.1% of anchor). Breakout/breakdown extension: when
+    # the second trigger level (R2/S2) is missing, target = nearest
+    # evidence level beyond R/S (labelled source). Both archive/settle
+    # separately, labelled 量測中未證實, choose-one-not-add-on.
+    def band_stop_scenario(main_scen, short):
+        if not main_scen or main_scen.get('stop') is None:
+            return None
+        stop=main_scen['stop']
+        band=next((b for b in (ladder.get('bands') or [])
+                   if b.get('is_band') and b['low']<=stop<=b['high']),None)
+        if band is None:
+            return None
+        buffer=max(10,round(anchor*0.001))
+        new_stop=(band['high']+buffer) if short else (band['low']-buffer)
+        if (short and new_stop<=stop) or (not short and new_stop>=stop):
+            return None
+        scen=scenario('band_stop','帶外停損（量測中）',main_scen['direction'],
+            f"同主情境進場，停損改放關鍵帶 { _tp_fmt(band['low'])}–{_tp_fmt(band['high'])} "
+            f"外側 {_tp_fmt(new_stop)}（帶緣外加緩衝 {buffer} 點）",
+            main_scen['entry'],new_stop,main_scen['target'])
+        scen['measuring']=True
+        scen['variant_note']=(f"band {band['low']}-{band['high']} "
+                              f"buffer {buffer}")
+        scen['plain_text']+=("白話：主情境停損落在關鍵帶裡面，容易被帶內震盪掃出；"
+            "這個平行劇本把停損放到帶外，風險變大、風報比變差，換取不被掃。"
+            "量測中未證實，與主情境擇一，不要同時加碼。")
+        return scen
+    def extension_scenario(short):
+        base_lvl=S if short else R
+        second=S2 if short else R2
+        if base_lvl is None or second is not None:
+            return None
+        cands=[l for l in (ladder.get('levels') or [])
+               if (l['price']<base_lvl['price'] if short
+                   else l['price']>base_lvl['price'])]
+        if not cands:
+            cands=[l for l in (ladder.get('far_levels') or [])
+                   if (l['price']<base_lvl['price'] if short
+                       else l['price']>base_lvl['price'])]
+        if not cands:
+            return None
+        tgt=(max(cands,key=lambda l:l['price']) if short
+             else min(cands,key=lambda l:l['price']))
+        dir_text='做空' if short else '做多'
+        title='跌破延伸（量測中）' if short else '突破延伸（量測中）'
+        trig=(f"{'跌破' if short else '突破'} {base_lvl['label']} "
+              f"{_tp_fmt(base_lvl['price'])} 且{'站不回' if short else '站穩'}；"
+              f"目標取最近證據位 {tgt['label']} {_tp_fmt(tgt['price'])}")
+        scen=scenario('breakdown_ext' if short else 'breakout_ext',
+                      title,dir_text,trig,base_lvl['price'],anchor,
+                      tgt['price'])
+        scen['measuring']=True
+        scen['variant_note']=f"target_source {tgt['label']}"
+        scen['plain_text']+=("白話：原本劇本缺第二個目標位，這個平行劇本用圖上最近的"
+            "證據位當目標，來源已標示。量測中未證實，與原劇本擇一，不要同時加碼。")
+        return scen
     if direction in ("strong_short","weak_short"):
         if R is not None:
             plan['scenarios'].append(scenario(
                 'main','主情境','做空',
                 f"反彈至 {R['label']} {_tp_fmt(R['price'])} 附近不過（站不穩該價位）",
                 R['price'],px(R2),px(S)))
+            _bs=band_stop_scenario(plan['scenarios'][-1],short=True)
+            if _bs: plan['scenarios'].append(_bs)
         if direction=="strong_short":
             plan['scenarios'].append(trend_scenario(short=True))
         if S is not None:
@@ -4222,6 +4283,8 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
                 'breakdown','跌破情境','做空',
                 f"跌破 {S['label']} {_tp_fmt(S['price'])} 且站不回",
                 S['price'],anchor,px(S2)))
+            _ext=extension_scenario(short=True)
+            if _ext: plan['scenarios'].append(_ext)
         if R is not None:
             plan['scenarios'].append(scenario(
                 'invalidation','失效','觀望',
@@ -4238,12 +4301,16 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
                 'main','主情境','做多',
                 f"回檔至 {S['label']} {_tp_fmt(S['price'])} 附近有撐（跌不破該價位）",
                 S['price'],px(S2),px(R)))
+            _bs=band_stop_scenario(plan['scenarios'][-1],short=False)
+            if _bs: plan['scenarios'].append(_bs)
         plan['scenarios'].append(trend_scenario(short=False))
         if R is not None:
             plan['scenarios'].append(scenario(
                 'breakout','突破情境','做多',
                 f"突破 {R['label']} {_tp_fmt(R['price'])} 且站穩",
                 R['price'],anchor,px(R2)))
+            _ext=extension_scenario(short=False)
+            if _ext: plan['scenarios'].append(_ext)
         if S is not None:
             plan['scenarios'].append(scenario(
                 'invalidation','失效','觀望',
@@ -4270,11 +4337,15 @@ def build_trade_plan(parsed, analyzer, ladder=None, series=None, settlement=None
                 'breakout','突破情境','做多',
                 f"突破 {R['label']} {_tp_fmt(R['price'])} 且站穩",
                 R['price'],anchor,px(R2)))
+            _ext=extension_scenario(short=False)
+            if _ext: plan['scenarios'].append(_ext)
         if S is not None:
             plan['scenarios'].append(scenario(
                 'breakdown','跌破情境','做空',
                 f"跌破 {S['label']} {_tp_fmt(S['price'])} 且站不回",
                 S['price'],anchor,px(S2)))
+            _ext=extension_scenario(short=True)
+            if _ext: plan['scenarios'].append(_ext)
     # 夜盤劇本考量 (important consideration factor, user 2026-12-14):
     # night direction x foreign futures flow classification, range position
     # vs ladder, and explicit effect on the plan. Rule:
@@ -4532,7 +4603,10 @@ def _plan_archive_entry(plan, t0_iso, ladder=None, mtf=None):
                        # reference; settlement re-prices at the open
                        # when the open-vs-anchor condition holds.
                        **({'condition': s.get('condition')}
-                          if s.get('type') == 'trend' else {})}
+                          if s.get('type') == 'trend' else {}),
+                       **({'measuring': True,
+                           'variant_note': s.get('variant_note')}
+                          if s.get('measuring') else {})}
                       for s in (plan.get('scenarios') or [])],
         'outcome': None,
     }
@@ -4597,9 +4671,9 @@ def _settle_scenario(scenario, ohlc):
             base['status'] = 'close'
             base['points_conservative'] = base['points_optimistic'] = pts(c)
         return base
-    if stype == 'breakdown':
+    if stype in ('breakdown', 'breakdown_ext'):
         triggered = l <= entry
-    elif stype == 'breakout':
+    elif stype in ('breakout', 'breakout_ext'):
         triggered = h >= entry
     elif short:  # main short: rally reaches resistance entry
         triggered = h >= entry
@@ -4690,7 +4764,8 @@ def _settle_plan_entry(entry, session_date, ohlc):
     scenarios = [_settle_scenario(s, ohlc)
                  for s in (entry.get('scenarios') or [])
                  if s.get('type') in ('main', 'trend', 'breakdown',
-                                      'breakout')]
+                                      'breakout', 'band_stop',
+                                      'breakout_ext', 'breakdown_ext')]
     main = next((s for s in scenarios if s['type'] == 'main'), None)
     trend = next((s for s in scenarios if s['type'] == 'trend'), None)
     anchor = _tp_num(entry.get('anchor'))
@@ -4717,6 +4792,22 @@ def _settle_plan_entry(entry, session_date, ohlc):
                                       if trend else None),
         'trend_points_optimistic': (trend['points_optimistic']
                                     if trend else None),
+        **{f'{t}_status': (next((x['status'] for x in scenarios
+                                  if x['type'] == t), None))
+           for t in ('band_stop', 'breakout_ext', 'breakdown_ext')},
+        **{f'{t}_triggered': bool(next((x for x in scenarios
+                                         if x['type'] == t), None)
+                                   and next(x for x in scenarios
+                                            if x['type'] == t)['triggered'])
+           for t in ('band_stop', 'breakout_ext', 'breakdown_ext')},
+        **{f'{t}_points_conservative': (
+               next((x['points_conservative'] for x in scenarios
+                     if x['type'] == t), None))
+           for t in ('band_stop', 'breakout_ext', 'breakdown_ext')},
+        **{f'{t}_points_optimistic': (
+               next((x['points_optimistic'] for x in scenarios
+                     if x['type'] == t), None))
+           for t in ('band_stop', 'breakout_ext', 'breakdown_ext')},
         'points_conservative': main['points_conservative'] if main else None,
         'points_optimistic': main['points_optimistic'] if main else None,
         'direction_hit': direction_hit,
@@ -4797,6 +4888,36 @@ def _plan_trend_stats(entries):
         if outcome.get('trend_points_conservative') is not None:
             cons += outcome['trend_points_conservative']
             opt += outcome['trend_points_optimistic']
+    stats['ev_per_settled_day'] = (
+        [round(cons / stats['n_settled'], 1),
+         round(opt / stats['n_settled'], 1)] if stats['n_settled'] else None)
+    stats['ev_per_triggered_day'] = (
+        [round(cons / stats['n_triggered'], 1),
+         round(opt / stats['n_triggered'], 1)]
+        if stats['n_triggered'] else None)
+    return stats
+
+def _plan_variant_stats(entries, stype):
+    """Forward evidence for a parallel measured variant scenario."""
+    stats = {'n_settled': 0, 'n_triggered': 0, 'target': 0, 'stop': 0,
+             'ambiguous': 0, 'close': 0, 'not_triggered': 0}
+    cons = opt = 0.0
+    for e in entries:
+        outcome = e.get('outcome') or {}
+        if outcome.get('status') != 'settled':
+            continue
+        status = outcome.get(f'{stype}_status')
+        if status is None:
+            continue
+        stats['n_settled'] += 1
+        if status in ('target', 'stop', 'ambiguous', 'close',
+                      'not_triggered'):
+            stats[status] += 1
+        if outcome.get(f'{stype}_triggered'):
+            stats['n_triggered'] += 1
+        if outcome.get(f'{stype}_points_conservative') is not None:
+            cons += outcome[f'{stype}_points_conservative']
+            opt += outcome[f'{stype}_points_optimistic']
     stats['ev_per_settled_day'] = (
         [round(cons / stats['n_settled'], 1),
          round(opt / stats['n_settled'], 1)] if stats['n_settled'] else None)
@@ -5007,6 +5128,14 @@ def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
             'trend_status': o.get('trend_status'),
             'trend_points_conservative': o.get('trend_points_conservative'),
             'trend_points_optimistic': o.get('trend_points_optimistic'),
+            **{f'{t}_status': o.get(f'{t}_status')
+               for t in ('band_stop', 'breakout_ext', 'breakdown_ext')},
+            **{f'{t}_points_conservative':
+               o.get(f'{t}_points_conservative')
+               for t in ('band_stop', 'breakout_ext', 'breakdown_ext')},
+            **{f'{t}_points_optimistic':
+               o.get(f'{t}_points_optimistic')
+               for t in ('band_stop', 'breakout_ext', 'breakdown_ext')},
             'direction_hit': o.get('direction_hit'),
             'key_levels_status': o.get('key_levels_status'),
             'key_levels_summary': (
@@ -5031,6 +5160,9 @@ def update_plan_archive(parsed, plan, archive_path=PLAN_HISTORY_PATH,
         'stats_by_bucket': _plan_review_stats(entries, 'direction'),
         'stats_by_night': _plan_review_stats(entries, 'night_relation'),
         'trend_stats': _plan_trend_stats(entries),
+        'band_stop_stats': _plan_variant_stats(entries, 'band_stop'),
+        'breakout_ext_stats': _plan_variant_stats(entries, 'breakout_ext'),
+        'breakdown_ext_stats': _plan_variant_stats(entries, 'breakdown_ext'),
         'key_level_stats': _key_level_stats(entries),
         'caveat': _PLAN_REVIEW_CAVEAT,
     }

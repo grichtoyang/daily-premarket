@@ -656,6 +656,7 @@ function v9TradePlanCard({data:e}){
     O("div",{className:"flex items-center gap-2 flex-wrap",children:[
       p("span",{className:"text-[13px] font-bold",style:{color:"#d6e2f0"},children:s.title}),
       p("span",{className:"mono text-[11px] px-1.5 py-0.5 rounded-[4px]",style:{background:"rgba(255,255,255,0.06)",color:dirColor},children:s.direction}),
+      s.measuring?p("span",{className:"mono text-[10px] px-1.5 py-0.5 rounded-[4px]",style:{background:"rgba(255,217,61,0.14)",color:"#ffd93d",border:"1px solid rgba(255,217,61,0.35)"},children:"量測中未證實"}):null,
       s.rr!=null?p("span",{className:"mono text-[11px]",style:{color:s.rr_flag?"#ff9f43":"#8ea7c3"},children:"風報比 "+B(s.rr,2)+(s.rr_flag?"（"+s.rr_flag+"）":"")}):null
     ]}),
     (s.entry!=null||s.stop!=null||s.target!=null)?p("div",{className:"mono text-[12px] mt-1",style:{color:"#d6e2f0"},children:(s.type==="trend"?"參考進場（錨點，實際以開盤價） ":"進場 ")+fmt(s.entry)+" · 停損 "+fmt(s.stop)+" · 目標 "+fmt(s.target)}):null,
@@ -800,6 +801,8 @@ function v9PlanReviewCard({data:e}){
   const trendBounds=row=>row.trend_points_conservative==null?"—":(row.trend_points_conservative===row.trend_points_optimistic?pts(row.trend_points_conservative)+"點":pts(row.trend_points_conservative)+"～"+pts(row.trend_points_optimistic)+"點");
   const ts=r.trend_stats;
   const trendLine=ts&&ts.n_settled?("順勢情境（強空/偏多日備案劇本）：已結算 n="+ts.n_settled+"，觸發 "+ts.n_triggered+"（目標 "+ts.target+"／停損 "+ts.stop+"／模糊 "+ts.ambiguous+"／收盤 "+ts.close+"／未觸發 "+ts.not_triggered+"），期望值/觸發日 "+evText(ts.ev_per_triggered_day)+"點、/結算日 "+evText(ts.ev_per_settled_day)+"點；樣本累積中，未證實"):null;
+  const variantLine=(label,st)=>st&&st.n_settled?(label+"（平行量測劇本）：已結算 n="+st.n_settled+"，觸發 "+st.n_triggered+"（目標 "+st.target+"／停損 "+st.stop+"／模糊 "+st.ambiguous+"／收盤 "+st.close+"／未觸發 "+st.not_triggered+"），期望值/觸發日 "+evText(st.ev_per_triggered_day)+"點、/結算日 "+evText(st.ev_per_settled_day)+"點；量測中未證實，與主劇本擇一"):null;
+  const variantLines=[variantLine("帶外停損",r.band_stop_stats),variantLine("突破延伸",r.breakout_ext_stats),variantLine("跌破延伸",r.breakdown_ext_stats)].filter(Boolean);
   const kl=r.key_level_stats;
   const klLine=s=>s.n_touched?("觸及 "+s.n_touched+" 次（反轉 "+s.reversed+"／突破 "+s.broken+"／貫穿 "+s.pierced+"），反轉率 "+s.reversal_rate+"%，平均越過 "+g(s.avg_overshoot_pts)+" 點"):("尚未觸及（共 "+s.n_levels+" 個關鍵位）");
   const klSourceLines=kl?Object.entries(kl.by_source||{}).map(([k,s])=>k+"："+klLine(s)):[];
@@ -828,6 +831,7 @@ function v9PlanReviewCard({data:e}){
       ]},row.date))})
     ]})}):p("div",{className:"text-[12px] leading-[1.6] mt-2",style:{color:"#a9bdd4"},children:"尚無存檔計畫；自本日起每日計畫自動存檔，次一交易日自動結算。"}),
     trendLine?p("div",{className:"text-[11px] leading-[1.7] mt-2",style:{color:"#a9bdd4"},children:trendLine}):null,
+    ...variantLines.map((line,i)=>p("div",{className:"text-[11px] leading-[1.7] mt-1",style:{color:"#a9bdd4"},children:line},"variant"+i)),
     kl?p("div",{className:"text-[11px] leading-[1.7] mt-2",style:{color:"#a9bdd4"},children:"關鍵位驗證（價格碰到壓力/支撐後，以收盤看是反轉還是突破）：已量測 "+kl.n_days+" 日"+(klSourceLines.length?"；依來源："+klSourceLines.join("；"):"；樣本累積中")+(klStrengthLines.length?"；依強度："+klStrengthLines.join("；"):"")+(klStarLines.length?"；依共振星等："+klStarLines.join("；"):"")}):null,
     kl?.caveat?p("div",{className:"text-[10px] leading-[1.6] mt-1",style:{color:"#5a718a"},children:kl.caveat}):null,
     bucketLines.length?p("div",{className:"text-[11px] leading-[1.7] mt-2",style:{color:"#a9bdd4"},children:"依方向分區間："+bucketLines.join("；")}):null,

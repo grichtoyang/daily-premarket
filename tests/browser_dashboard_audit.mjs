@@ -170,6 +170,20 @@ try {
             note: bodyText.includes("邊緣箭頭"),
           };
         });
+        // Parallel measured variants (2026-12-19): if present in
+        // payload, cards must show 量測中未證實 badge/title.
+        const variantCheck = await page.evaluate(() => {
+          const scen = window.DASHBOARD_DATA?.analysis?.trade_plan?.scenarios || [];
+          const measuring = scen.filter(x => x.measuring);
+          const bodyText = document.querySelector("#main-content")?.innerText || "";
+          return { n: measuring.length,
+            titles: measuring.map(x => x.title),
+            shown: measuring.every(x => bodyText.includes(x.title)),
+            badge: !measuring.length || bodyText.includes("量測中未證實") };
+        });
+        if (!variantCheck.shown || !variantCheck.badge) {
+          throw new Error(`${viewport.name} / 總覽: measuring variant cards not labelled: ${JSON.stringify(variantCheck)}`);
+        }
         if (chipCheck && chipCheck.expected.length
             && (chipCheck.labelled.length !== chipCheck.expected.length
                 || !chipCheck.note)) {
