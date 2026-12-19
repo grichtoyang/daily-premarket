@@ -2015,10 +2015,10 @@
           "strength": "強"
         },
         {
-          "label": "前日高＋夜盤VWAP＋30分MA20（前一夜盤）",
+          "label": "前日高＋30分MA20（前一夜盤）",
           "price": 39409.04,
           "side": "support",
-          "strength": "強"
+          "strength": "中"
         },
         {
           "label": "夜盤低＋Max Pain＋P 樞紐＋前日最大量價位POC＋15分MA20（日盤）＋15分轉折LH（日盤）＋15分結構突破位（日盤）＋30分MA20（日盤）＋60分MA20（前一夜盤）＋60分轉折HL（前一夜盤）",
@@ -2185,31 +2185,25 @@
             ]
           },
           {
-            "label": "前日高＋夜盤VWAP＋30分MA20（前一夜盤）",
+            "label": "前日高＋30分MA20（前一夜盤）",
             "price": 39409.04,
             "side": "support",
-            "strength": "強",
-            "stars": 3,
-            "evidence_count": 3,
+            "strength": "中",
+            "stars": 2,
+            "evidence_count": 2,
             "evidence_groups": [
               "前日高/低/收",
-              "多週期MA",
-              "量價（VWAP）"
+              "多週期MA"
             ],
             "band_low": 39409.04,
             "band_high": 39409.04,
-            "band_stars": 3,
+            "band_stars": 2,
             "plan_trigger": true,
             "sources": [
               {
                 "label": "前日高",
                 "kind": "prev_high",
                 "price": 39409.04
-              },
-              {
-                "label": "夜盤VWAP",
-                "kind": "vwap_night",
-                "price": 39271.0
               },
               {
                 "label": "30分MA20（前一夜盤）",
@@ -2219,7 +2213,7 @@
             ]
           },
           {
-            "label": "20MA＋20日量加權均價＋整數關卡＋前日價值區上緣＋前日VWAP＋60分轉折HH（前一夜盤）＋60分結構突破位（前一夜盤）",
+            "label": "20MA＋20日量加權均價＋整數關卡＋前日價值區上緣＋全日VWAP＋60分轉折HH（前一夜盤）＋60分結構突破位（前一夜盤）",
             "price": 38970.0,
             "side": "support",
             "strength": "強",
@@ -2259,9 +2253,9 @@
                 "price": 39070
               },
               {
-                "label": "前日VWAP",
-                "kind": "vwap_day",
-                "price": 38880.4
+                "label": "全日VWAP",
+                "kind": "vwap_full",
+                "price": 39019.8
               },
               {
                 "label": "60分轉折HH（前一夜盤）",
