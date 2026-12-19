@@ -160,17 +160,25 @@ def _combine_source_labels(*sources: str) -> str:
 def count_real_missing_cells(text: str) -> int:
     """Single missing-data definition shared by report, JSON and lamp.
 
-    Real missing = ``unavailable`` cells in the report, excluding the
-    boilerplate explanation lines (``失敗標 unavailable，不推估``) and
-    this count line itself. The 未取得欄位 list is a field inventory
+    Real missing = ``unavailable`` DATA cells only: table cells whose
+    whole content is ``unavailable``, plus bullet data lines whose value
+    is unavailable. Narrative mentions (budget-degradation list, TAIFEX
+    notes, boilerplate) never count -- 2026-12-19 they inflated 5 real
+    cells to 7. The 未取得欄位 list is a field inventory
     (grouped names), NOT the missing count -- the two numbers differed
     (3 fields vs 12 cells on 2026-12-18) and confused口徑.
     """
     total = 0
     for line in text.splitlines():
-        if "失敗標 unavailable" in line or line.startswith("- 真實缺失："):
+        if ("失敗標 unavailable" in line or line.startswith("- 真實缺失：")
+                or "註記" in line or "降級" in line or "未取得欄位" in line):
             continue
-        total += line.count("unavailable")
+        if line.lstrip().startswith("|"):
+            total += sum(1 for c in line.split("|")
+                         if c.strip().strip("`") == "unavailable")
+        elif line.startswith("- ") and ("：`unavailable`" in line
+                                       or "明細 unavailable" in line):
+            total += 1
     return total
 
 
@@ -1990,7 +1998,13 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         ("Put／Call Ratio", _f2(_ot['pc_ratio']), "倍", SRC_FX if _ot['pc_ratio'] is not None else MISSING),
     ]
     _pch_rows = _pch.get("rows") or []
-    _pch_src = "TAIFEX Proxy" if _pch.get("via") == "proxy" else SRC_FX_OFF
+    if len(_pch_rows) == 1 and _pch_rows[0].get("date") == t0 and _sdate:
+        _arch_pc = taifex._prev_report_baseline(_sdate).get("putcall")
+        if _arch_pc and _arch_pc.get("date") == _sdate:
+            _pch_rows = [_arch_pc, _pch_rows[0]]
+            _pch = {**_pch, "via": "archive+endpoint"}
+    _pch_src = ("TAIFEX Proxy" if _pch.get("via") == "proxy" else
+                "TAIFEX PutCallRatio＋前日報告存檔基準" if _pch.get("via") == "archive+endpoint" else SRC_FX_OFF)
     if len(_pch_rows) >= 2:
         _a, _b = _pch_rows[-2], _pch_rows[-1]
         _vol_ratio_change = _diff2(_b["vol_ratio"], _a["vol_ratio"])
@@ -2107,6 +2121,13 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A("### 11．Call Wall")
     A("")
     _wl = (_sg.get("walls") or {})
+    _wl_nc = _wl.get("status") == "rollover_not_comparable"
+    def _wall_val(k):
+        return "換月不可比" if _wl_nc else _f2s(_wl.get(k))
+    def _wall_src(k):
+        if _wl_nc:
+            return "前到期已結算，無同到期前日基準（定義不同，不計缺失）"
+        return SRC_SNAP if _wl.get(k) is not None else _wall_unavailable
     _wdiag = _sg.get("walls_diagnostic") or {}
     _wall_unavailable = {
         "snapshot_date_mismatch": "前日快照日期不符（實際 {}／應為 {}）".format(
@@ -2124,7 +2145,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A(_tbl([("Call Wall 價位", _fi(_w['call'].get('strike')), SRC_FX if _w['call'].get('strike') is not None else MISSING),
             ("對應到期月份", _w['expiry'] or MISSING, SRC_FX if _w['expiry'] is not None else MISSING),
             ("與前一交易日的變化" + (f" ({_sdate}→{t0})" if _wl.get("call") is not None else ""),
-             _f2s(_wl.get("call")), SRC_SNAP if _wl.get("call") is not None else _wall_unavailable)],
+             _wall_val("call"), _wall_src("call"))],
            ("項目", "數值", "資料來源")))
     A("")
     A("### 12．Put Wall")
@@ -2132,7 +2153,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A(_tbl([("Put Wall 價位", _fi(_w['put'].get('strike')), SRC_FX if _w['put'].get('strike') is not None else MISSING),
             ("對應到期月份", _w['expiry'] or MISSING, SRC_FX if _w['expiry'] is not None else MISSING),
             ("與前一交易日的變化" + (f" ({_sdate}→{t0})" if _wl.get("put") is not None else ""),
-             _f2s(_wl.get("put")), SRC_SNAP if _wl.get("put") is not None else _wall_unavailable)],
+             _wall_val("put"), _wall_src("put"))],
            ("項目", "數值", "資料來源")))
     A("")
     A("### 13．Gamma Wall")
@@ -2326,7 +2347,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A(_tbl([("Max Pain 價位", _fi(_w['maxpain'].get('strike')), SRC_FX if _w['maxpain'].get('strike') is not None else MISSING),
             ("對應到期月份", _w['expiry'] or MISSING, SRC_FX if _w['expiry'] is not None else MISSING),
             ("與前一交易日的變化" + (f" ({_sdate}→{t0})" if _wl.get("maxpain") is not None else ""),
-             _f2s(_wl.get("maxpain")), SRC_SNAP if _wl.get("maxpain") is not None else _wall_unavailable)],
+             _wall_val("maxpain"), _wall_src("maxpain"))],
            ("項目", "數值", "資料來源")))
     A("")
     A("### 16．選擇權法人日盤、夜盤交易")
@@ -2564,6 +2585,12 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
           f"Call Wall {_fi(_warch['call']['strike'])}；"
           f"Put Wall {_fi(_warch['put']['strike'])}；"
           f"Max Pain {_fi(_warch['maxpain']['strike'])}")
+    _pc_latest = (_pch.get("rows") or [None])[-1] if _pch.get("rows") else None
+    if (_pc_latest and _pc_latest.get("date") == t0
+            and _pc_latest.get("vol_ratio") is not None
+            and _pc_latest.get("oi_ratio") is not None):
+        A(f"- 比例基準：資料日期 {t0}；成交量比例 {_pc_latest['vol_ratio']}；"
+          f"OI 比例 {_pc_latest['oi_ratio']}")
     if _budget.degraded():
         A(f"- 全域時間預算降級（reason=budget，誠實 unavailable）："
           f"{'、'.join(_budget.degraded())}")

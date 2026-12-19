@@ -1123,6 +1123,12 @@ def _prev_report_baseline(t1: str) -> dict:
         vals = [float(m.group(i).replace(",", "")) for i in range(1, 5)]
         out["pos"] = {"foreign": (vals[0], vals[1]),
                       "dealer": (vals[2], vals[3])}
+    m = _re.search(
+        r"- 比例基準：資料日期\s*" + _re.escape(t1)
+        + r"；成交量比例\s*([\d.]+)；OI 比例\s*([\d.]+)", text)
+    if m:
+        out["putcall"] = {"date": t1, "vol_ratio": float(m.group(1)),
+                          "oi_ratio": float(m.group(2))}
     return out
 
 
@@ -2021,16 +2027,17 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
                 "reason": "current_key_levels_date_mismatch", "expected_date": t0,
                 "actual_date": walls_date}
         else:
-            _cur_levels = _options_chain_key_levels_for_month(chain, prim_month, prim.get("expiry"))
+            _wall_month = walls.get("expiry") or prim_month
+            _cur_levels = _options_chain_key_levels_for_month(chain, _wall_month, prim.get("expiry"))
             if not _cur_levels.get("found"):
                 snapchg["walls"] = None
                 snapchg["walls_diagnostic"] = {
                     "reason": "current_chain_incomplete", "detail": _cur_levels.get("reason")}
             else:
                 _prev_levels = _options_chain_key_levels_for_month(
-                    _previous_chain, prim_month, _cur_levels["expiry_date"])
+                    _previous_chain, _wall_month, _cur_levels["expiry_date"])
                 _current_levels_match = (
-                    walls.get("expiry") == prim_month
+                    walls.get("expiry") == _wall_month
                     and (walls.get("call") or {}).get("strike") == _cur_levels["call_wall"]["strike"]
                     and (walls.get("put") or {}).get("strike") == _cur_levels["put_wall"]["strike"]
                     and (walls.get("maxpain") or {}).get("strike") == _cur_levels["max_pain"]["strike"])
@@ -2048,7 +2055,7 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
                         "maxpain": _diff(_cur_levels["max_pain"]["strike"], _prev_levels["max_pain"]["strike"]),
                         "expiry_date": _cur_levels["expiry_date"]}
                     snapchg["walls_diagnostic"] = {
-                        "reason": "aligned", "contract_month": prim_month,
+                        "reason": "aligned", "contract_month": _wall_month,
                         "expiry_date": _cur_levels["expiry_date"],
                         "current_rows": _cur_levels["chain_stats"]["rows"],
                         "previous_rows": _prev_levels["chain_stats"]["rows"]}
@@ -2057,7 +2064,7 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
             # daily; same-month only, current walls must be T0-dated.
             _bw = _prev_report_baseline(_expected_snapshot_date).get("walls") \
                 if _expected_snapshot_date else None
-            if (_bw and _bw.get("month") == prim_month
+            if (_bw and _bw.get("month") == (walls.get("expiry") or prim_month)
                     and walls.get("date") == t0
                     and (walls.get("call") or {}).get("strike") is not None):
                 snapchg["walls"] = {
@@ -2068,7 +2075,20 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
                     "source": "report_archive"}
                 notes.append(
                     "選擇權牆位前日變化採前日報告牆位存檔基準"
-                    f"（資料日期 {_expected_snapshot_date}，同月份 {prim_month}）")
+                    f"（資料日期 {_expected_snapshot_date}，同月份 {walls.get('expiry') or prim_month}）")
+            elif (walls.get("date") == t0 and walls.get("expiry")
+                    and walls.get("expiry") != prim_month):
+                # Settled primary rolled to a new expiry and no same-expiry
+                # prior baseline exists: differently-defined, labelled
+                # not-comparable, excluded from missing (like Top10
+                # rollover substitute labelling).
+                snapchg["walls"] = {"status": "rollover_not_comparable",
+                                    "expiry": walls.get("expiry"),
+                                    "previous_primary": prim_month}
+                notes.append(
+                    "選擇權牆位前日變化換月不可比：前到期 {} 已結算，"
+                    "牆位改以 {} 重算且無同到期前日基準".format(
+                        prim_month, walls.get("expiry")))
             else:
                 _wd = snapchg["walls_diagnostic"]
                 notes.append("選擇權 Call Wall／Put Wall／Max Pain 前日變化 unavailable：reason={}; detail={}".format(

@@ -352,7 +352,7 @@ def putcall_history() -> dict:
             import requests
             from src.utils import HEADERS
             r = requests.get(f"{base}/put-call-ratio-history",
-                             headers={**HEADERS, "accept": "application/json"}, timeout=_budget.require(30, tier=1, label='taifex_official'))
+                             headers={**HEADERS, "accept": "application/json"}, timeout=_budget.require(30, tier=0, label='putcall_ratio'))
             if r.status_code == 200:
                 j = r.json()
                 if isinstance(j, dict) and j.get("ok") is True and isinstance(j.get("data"), list):
