@@ -936,6 +936,9 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
 
     # Publication lineage is immutable even when --force-rewrite intentionally replaces data values.
     new_text = _freeze_first_output_time(old_text, new_text)
+    # 本次合併註記由本次結果重新產生；新文本若帶著前次合併的註記
+    # （重跑已合併報告），先移除避免過期註記殘留誤導。
+    new_text = _re.sub(r"(?m)^- 註記：同 T0 (?:保護|穩定|覆蓋|年齡門檻)：.*\n", "", new_text)
 
     if protect:  # F11：表格以外的三塊（標頭／新聞／維持率來源）也沿用前版
         if not _is_session_upgrade(old_text, new_session):
@@ -1088,13 +1091,24 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                 if old is not None and len(old) == len(cells):
                     _row_date = _resolve_carried_value_date(
                         hkey, _label, old, cur_header, old_top10, old_table_dates, t0)
-                    if not _age_gate_allows(_row_date, t0, _is_top10_section(hkey),
+                    # Gamma Flip 前一交易日 Proxy 是明示的歷史參考列（狀態列
+                    # 標「前一交易日…僅供歷史參考」），不是冒充當日值；同 T0
+                    # 重跑本次 compact 降級時，沿用已發布的參考列（只補缺值、
+                    # 不凍結新值），日期須恰為前一交易日。
+                    _flip_reference = (
+                        any("Gamma Flip" in (part or "") for part in hkey)
+                        and prev_trading_day and _row_date == prev_trading_day)
+                    if _flip_reference:
+                        _old_may_freeze = False
+                    elif not _age_gate_allows(_row_date, t0, _is_top10_section(hkey),
                                             prev_trading_day):
-                        blocked_cells += _count_would_carry(cells, old)
-                        _section = "／".join(x for x in hkey if x)
-                        _row_label = f"{_section}／{_label}" if _section else _label
-                        if _row_label not in blocked_rows:
-                            blocked_rows.append(_row_label)
+                        _would = _count_would_carry(cells, old)
+                        blocked_cells += _would
+                        if _would:
+                            _section = "／".join(x for x in hkey if x)
+                            _row_label = f"{_section}／{_label}" if _section else _label
+                            if _row_label not in blocked_rows:
+                                blocked_rows.append(_row_label)
                         old = None
                     elif _row_date != t0:
                         _old_may_freeze = False
@@ -1134,8 +1148,12 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                         old = None
                     _gamma_flip_section = any("Gamma Flip" in (part or "") for part in hkey)
                     if _gamma_flip_section:
+                        # 本次正式搜尋無零交叉時 Flip 缺值是權威結果，不沿用；
+                        # 但 compact 預算降級造成的缺值不是權威結果，沿用已
+                        # 發布的前一交易日參考列（年齡門檻另驗日期）。
                         if (_label == "Gamma Flip 價位" and len(cells) > 1
-                                and cells[1] == MISSING):
+                                and cells[1] == MISSING
+                                and "options-market-structure-compact" not in new_text.split("全域時間預算降級")[-1].split("\n")[0]):
                             old = None
                         # GEX 資料日期描述本次輸入資料，不是 Flip 是否找到；每次以本次來源刷新。
                         if _label == "GEX 資料日期":
@@ -1193,7 +1211,11 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                             overwritten += 1
                         elif (not prefer_new and protect and _old_may_freeze
                                 and old[j] not in (MISSING, "") and new_cells[j] not in (MISSING, "")
-                                and new_cells[j] != old[j]):
+                                and new_cells[j] != old[j]
+                                and not (j == len(new_cells) - 1 and any(
+                                    new_cells[k] not in (MISSING, "")
+                                    and old[k] in (MISSING, "")
+                                    for k in range(1, len(new_cells) - 1)))):
                             new_cells[j] = old[j]
                             if _night_quote_row:
                                 _carried_forward = True
@@ -1211,13 +1233,42 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                         # 缺值沿用舊值時，來源不可偽裝成這次成功抓取的來源。
                         new_cells[-1] = (old_last if old_last.startswith("沿用前版")
                                          else f"沿用前版（原來源：{old_last}）")
-                    elif _touched and old_last not in (MISSING, "") and new_cells[-1] != old_last:
+                    elif (_touched and old_last not in (MISSING, "")
+                            and new_cells[-1] != old_last
+                            and not any(new_cells[k] not in (MISSING, "")
+                                        and old[k] in (MISSING, "")
+                                        for k in range(1, len(new_cells) - 1))):
                         new_cells[-1] = old_last  # 同 T0 凍結值的來源格隨值沿用
                     if new_cells != cells:
                         out_lines.append("| " + " | ".join(new_cells) + " |")
                         continue
         out_lines.append(ln)
     merged = "\n".join(out_lines)
+    # 非表格資料行保護：bullet 資料行（如台指期總 OI 前日變化）與區段
+    # 資料來源標頭不在表格合併範圍，本次降級時會把已發布值覆寫成
+    # unavailable（2026-12-21 重跑）。同標籤舊行有值時沿用並標示。
+    if protect:
+        _old_bullets = {}
+        for _ln in old_text.split("\n"):
+            _m = _re.match(r"^- ([^：]+)：(.+)$", _ln.strip())
+            if _m and "unavailable" not in _m.group(2):
+                _old_bullets.setdefault(_m.group(1).strip(), _ln.strip())
+        _lines = merged.split("\n")
+        for _i, _ln in enumerate(_lines):
+            _m = _re.match(r"^- ([^：]+)：unavailable（來源：unavailable）$", _ln.strip())
+            if _m and _m.group(1).strip() in _old_bullets:
+                _old_line = _old_bullets[_m.group(1).strip()]
+                _lines[_i] = _re.sub(r"（來源：(.+)）$",
+                                     r"（來源：沿用前版（原來源：\1））", _old_line)
+                filled += 1
+            elif _ln.startswith("**資料來源：**") and "`unavailable`" in _ln:
+                for _oln in old_text.split("\n"):
+                    if (_oln.startswith("**資料來源：**")
+                            and "`unavailable`" not in _oln
+                            and _oln.split("`")[0] == _ln.split("`")[0]):
+                        _lines[_i] = _oln
+                        break
+        merged = "\n".join(_lines)
     merged = _carry_top10_date_labels(merged, old_text, t0, prev_trading_day)
     if filled:
         merged = merged.replace(
