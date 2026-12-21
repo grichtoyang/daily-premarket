@@ -2028,7 +2028,15 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
                 "actual_date": walls_date}
         else:
             _wall_month = walls.get("expiry") or prim_month
-            _cur_levels = _options_chain_key_levels_for_month(chain, _wall_month, prim.get("expiry"))
+            # prim is the Worker primary BEFORE rollover resolution: on
+            # settlement day its expiry is the settled contract's date
+            # (2026-12-18: 202612F3/2026-12-18) while walls already rolled
+            # to 202701. Passing that date filters the rolled month's rows
+            # out -> requested_expiry_not_found. Only pass prim expiry when
+            # it belongs to the wall month; otherwise derive from chain.
+            _cur_expiry = (prim.get("expiry")
+                           if prim.get("contract_month") == _wall_month else None)
+            _cur_levels = _options_chain_key_levels_for_month(chain, _wall_month, _cur_expiry)
             if not _cur_levels.get("found"):
                 snapchg["walls"] = None
                 snapchg["walls_diagnostic"] = {
@@ -2077,18 +2085,19 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
                     "選擇權牆位前日變化採前日報告牆位存檔基準"
                     f"（資料日期 {_expected_snapshot_date}，同月份 {walls.get('expiry') or prim_month}）")
             elif (walls.get("date") == t0 and walls.get("expiry")
-                    and walls.get("expiry") != prim_month):
+                    and prim.get("contract_month")
+                    and walls.get("expiry") != prim.get("contract_month")):
                 # Settled primary rolled to a new expiry and no same-expiry
                 # prior baseline exists: differently-defined, labelled
                 # not-comparable, excluded from missing (like Top10
                 # rollover substitute labelling).
                 snapchg["walls"] = {"status": "rollover_not_comparable",
                                     "expiry": walls.get("expiry"),
-                                    "previous_primary": prim_month}
+                                    "previous_primary": prim.get("contract_month")}
                 notes.append(
                     "選擇權牆位前日變化換月不可比：前到期 {} 已結算，"
                     "牆位改以 {} 重算且無同到期前日基準".format(
-                        prim_month, walls.get("expiry")))
+                        prim.get("contract_month"), walls.get("expiry")))
             else:
                 _wd = snapchg["walls_diagnostic"]
                 notes.append("選擇權 Call Wall／Put Wall／Max Pain 前日變化 unavailable：reason={}; detail={}".format(
@@ -2132,8 +2141,12 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
             # change fields): primary-month chain OI>0 rows + expiry.
             "chain_archive": (
                 {"date": t0, "month": prim_month,
-                 "expiry": (prim.get("expiry")
-                            or (pc[0].get("contract_expiry_date") if pc else None)),
+                 # Expiry must belong to prim_month (post-rollover), not
+                 # the settled Worker primary in prim.
+                 "expiry": ((pc[0].get("contract_expiry_date") if pc else None)
+                            or (prim.get("expiry")
+                                if prim.get("contract_month") == prim_month
+                                else None)),
                  "rows": [[r.get("strike"), r.get("type"),
                            r.get("open_interest")]
                           for r in pc if (r.get("open_interest") or 0) > 0]}
