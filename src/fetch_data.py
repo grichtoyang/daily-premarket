@@ -121,6 +121,20 @@ def _source_if_available(value, source: str) -> str:
     return source if value is not None else MISSING
 
 
+# 來源格若是「為何拿不到」的理由文字，而同列已有值，就是過期標籤
+# （2026-12-21：wall_change 值已補上，來源仍凍結舊的
+# requested_expiry_not_found；比例變化同類掛「端點未提供」）。
+_UNAVAILABLE_REASON_MARKERS = (
+    "不完整（", "無法可靠重算", "端點未提供", "快照不存在",
+    "日期不符", "交易日曆不可用", "unavailable",
+)
+
+
+def _is_unavailable_reason_source(source: str) -> bool:
+    s = (source or "").strip()
+    return bool(s) and any(m in s for m in _UNAVAILABLE_REASON_MARKERS)
+
+
 
 
 def _gamma_flip_status_label(t0: str, flip, flip_date: str | None, flip_source: str | None) -> str:
@@ -1191,13 +1205,23 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                         any("台指期近月夜盤行情" in (part or "") for part in hkey)
                         and _label in {"開盤價", "最高價", "最低價", "收盤價", "漲跌點數", "漲跌幅", "成交量", "夜盤高點及低點"}
                     )
+                    # 舊列有值但來源格是過期的 unavailable 理由（值後來補上、
+                    # 標籤沒跟著更新）：本次來源正常時不得把舊理由凍結回來。
+                    _old_src_stale = (
+                        _is_unavailable_reason_source(old_last)
+                        and any(old[k] not in (MISSING, "")
+                                for k in range(1, len(old) - 1)))
+                    _new_src_ok = (new_last not in (MISSING, "")
+                                   and not _is_unavailable_reason_source(new_last))
                     for j in range(1, len(new_cells)):
                         if new_cells[j] == MISSING and old[j] not in (MISSING, ""):
                             new_cells[j] = old[j]
                             filled += 1
                             _touched = True
                             _carried_forward = True
-                        elif _fb and old[j] not in (MISSING, "") and new_cells[j] != old[j]:
+                        elif (_fb and old[j] not in (MISSING, "") and new_cells[j] != old[j]
+                                and not (j == len(new_cells) - 1
+                                         and _old_src_stale and _new_src_ok)):
                             new_cells[j] = old[j]
                             filled += 1
                             _touched = True
@@ -1215,7 +1239,9 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                                 and not (j == len(new_cells) - 1 and any(
                                     new_cells[k] not in (MISSING, "")
                                     and old[k] in (MISSING, "")
-                                    for k in range(1, len(new_cells) - 1)))):
+                                    for k in range(1, len(new_cells) - 1)))
+                                and not (j == len(new_cells) - 1
+                                         and _old_src_stale and _new_src_ok)):
                             new_cells[j] = old[j]
                             if _night_quote_row:
                                 _carried_forward = True
@@ -1230,11 +1256,16 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                                 and new_cells[j] != old[j]):
                             overwritten += 1  # 取新值（new_cells 原樣保留），僅計數供註記
                     if _carried_forward and old_last not in (MISSING, ""):
-                        # 缺值沿用舊值時，來源不可偽裝成這次成功抓取的來源。
-                        new_cells[-1] = (old_last if old_last.startswith("沿用前版")
-                                         else f"沿用前版（原來源：{old_last}）")
+                        # 缺值沿用舊值時，來源不可偽裝成這次成功抓取的來源；
+                        # 舊來源若是過期 unavailable 理由，不把理由嵌回標籤。
+                        if _old_src_stale:
+                            new_cells[-1] = "沿用前版（前版來源標籤與值不一致，未沿用標籤）"
+                        else:
+                            new_cells[-1] = (old_last if old_last.startswith("沿用前版")
+                                             else f"沿用前版（原來源：{old_last}）")
                     elif (_touched and old_last not in (MISSING, "")
                             and new_cells[-1] != old_last
+                            and not (_old_src_stale and _new_src_ok)
                             and not any(new_cells[k] not in (MISSING, "")
                                         and old[k] in (MISSING, "")
                                         for k in range(1, len(new_cells) - 1))):
@@ -1258,8 +1289,15 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
             _m = _re.match(r"^- ([^：]+)：unavailable（來源：unavailable）$", _ln.strip())
             if _m and _m.group(1).strip() in _old_bullets:
                 _old_line = _old_bullets[_m.group(1).strip()]
-                _lines[_i] = _re.sub(r"（來源：(.+)）$",
-                                     r"（來源：沿用前版（原來源：\1））", _old_line)
+                _src_m = _re.search(r"（來源：(.+)）$", _old_line)
+                if _src_m and _is_unavailable_reason_source(_src_m.group(1)):
+                    _lines[_i] = _re.sub(
+                        r"（來源：.+）$",
+                        "（來源：沿用前版（前版來源標籤與值不一致，未沿用標籤））",
+                        _old_line)
+                else:
+                    _lines[_i] = _re.sub(r"（來源：(.+)）$",
+                                         r"（來源：沿用前版（原來源：\1））", _old_line)
                 filled += 1
             elif _ln.startswith("**資料來源：**") and "`unavailable`" in _ln:
                 for _oln in old_text.split("\n"):
@@ -1809,7 +1847,10 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     SRC_FX_OFF = "TAIFEX OpenAPI"
     _sg = fx.get("snapchg") or {}
     _sdate = _sg.get("date")
-    SRC_SNAP = f"TAIFEX Proxy snapshots ({_sdate})" if _sdate else "端點未提供"
+    # SRC_SNAP 只在值存在時使用（各引用處皆有值守衛）；無快照日期時
+    # 不得標「端點未提供」，否則有值列掛 unavailable 理由（標籤不一致）。
+    SRC_SNAP = (f"TAIFEX Proxy snapshots ({_sdate})" if _sdate
+                else "TAIFEX Proxy snapshots（快照日期未提供）")
     _ch = (_sg.get("chain") or {})
     SRC_CHAIN_SNAP = _snapshot_chain_source_label(_ch, _sdate, t0)
     A(f"近月契約月份：{d['month'] or MISSING} (日盤成交量最大者)；交易日期：{t0}")
