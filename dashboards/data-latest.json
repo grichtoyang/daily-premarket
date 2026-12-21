@@ -2121,7 +2121,7 @@
           "4.81",
           "0.00",
           "18-DEC-26",
-          "2026-12-19T00:43:42+00:00",
+          "2026-12-21T00:29:11+00:00",
           "U.S. Treasury yield.xml（BC_2YEAR 備援）"
         ]
       },
@@ -2149,7 +2149,7 @@
           "5.41",
           "0.00",
           "18-DEC-26",
-          "2026-12-19T00:43:42+00:00",
+          "2026-12-21T00:29:11+00:00",
           "U.S. Treasury yield.xml（BC_20YEAR 備援）"
         ]
       },
@@ -2319,16 +2319,16 @@
       },
       {
         "l": "Bitcoin",
-        "v": 3.22,
-        "close": 46213.97,
+        "v": -1.7,
+        "close": 46247.77,
         "raw": [
           "Bitcoin",
           "BTC-USD",
-          "46,213.97",
-          "1,441.43",
-          "+3.22",
-          "2026-12-19",
-          "2026-12-19T00:43:40+00:00",
+          "46,247.77",
+          "-799.07",
+          "-1.70",
+          "2026-12-21",
+          "2026-12-21T00:29:09+00:00",
           "UTC",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -2463,18 +2463,18 @@
       },
       {
         "l": "Bitcoin",
-        "v": 3.22
+        "v": -1.7
       }
     ]
   },
   "technical": {
-    "rsi": 45.19,
-    "macd": -1237.48,
-    "macd_signal": -1287.52,
-    "macd_hist": 50.04,
+    "rsi": 45.23,
+    "macd": -1248.6,
+    "macd_signal": -1303.8,
+    "macd_hist": 55.19,
     "k": 45.67,
     "d": 31.08,
-    "source": "finmind",
+    "source": "yahoo",
     "valid": true,
     "latest_date": "2026-12-18",
     "dates": [
@@ -2510,138 +2510,138 @@
       "2026-12-18"
     ],
     "closes": [
-      41661.7,
-      42711.92,
-      44257.15,
-      43091.87,
-      43675.12,
-      41040.08,
-      40092.11,
-      40194.91,
-      38426.89,
-      36033.29,
-      36811.89,
-      40122.35,
-      38195.43,
-      39151.81,
-      39308.08,
-      41119.55,
-      41540.04,
-      41252.01,
-      42043.09,
-      40963.46,
-      38886.28,
-      38976.81,
-      38633.29,
-      38880.12,
-      36814.39,
-      37028.17,
-      36102.06,
-      36866.52,
-      38267.23,
-      38437.38
+      41661.69921875,
+      42711.921875,
+      44257.1484375,
+      43091.87109375,
+      43675.12109375,
+      41040.078125,
+      40092.109375,
+      40194.91015625,
+      38426.890625,
+      36033.2890625,
+      36811.890625,
+      40122.3515625,
+      38195.4296875,
+      39151.80859375,
+      39308.078125,
+      41119.55078125,
+      41540.0390625,
+      41252.01171875,
+      42043.08984375,
+      40963.4609375,
+      38886.28125,
+      38976.80859375,
+      38633.2890625,
+      38880.12109375,
+      36814.390625,
+      37028.171875,
+      36102.05859375,
+      36866.51953125,
+      38267.23046875,
+      38437.37890625
     ],
     "highs": [
-      42349.36,
-      43135.92,
-      44257.15,
-      44525.24,
-      44489.48,
-      43512.42,
-      41533.84,
-      40938.2,
-      40315.53,
-      37646.13,
-      37108.2,
-      40180.38,
-      39983.91,
-      39459.95,
-      39495.41,
-      41208.27,
-      42291.2,
-      42655.36,
-      42212.98,
-      42466.63,
-      40456.67,
-      39253.95,
-      38967.33,
-      39600.83,
-      37758.85,
-      37811.58,
-      36694.53,
-      36947.41,
-      38411.45,
-      39409.04
+      42349.359375,
+      43135.921875,
+      44257.1484375,
+      44525.23828125,
+      44489.48046875,
+      43512.421875,
+      41533.83984375,
+      40938.19921875,
+      40315.53125,
+      37646.12890625,
+      37108.19921875,
+      40180.37890625,
+      39983.91015625,
+      39459.94921875,
+      39495.41015625,
+      41208.26953125,
+      42291.19921875,
+      42655.359375,
+      42212.98046875,
+      42466.62890625,
+      40456.671875,
+      39253.94921875,
+      38967.328125,
+      39600.828125,
+      37758.8515625,
+      37811.578125,
+      36694.53125,
+      36947.41015625,
+      38411.44921875,
+      39409.0390625
     ],
     "lows": [
-      40347.28,
-      41930.03,
-      42708.05,
+      40347.28125,
+      41930.03125,
+      42708.05078125,
       42943.5,
-      43534.12,
-      41040.08,
-      39786.45,
-      39260.99,
-      38259.7,
-      35738.68,
-      35442.41,
-      39148.91,
-      36681.9,
-      38435.99,
-      38890.53,
-      39904.07,
-      41118.57,
-      40884.15,
-      41034.21,
-      40937.9,
-      38886.28,
-      38243.98,
-      38323.2,
-      38738.29,
-      36743.82,
-      36908.37,
-      35980.87,
-      34847.88,
-      37487.85,
-      38131.29
+      43534.12109375,
+      41040.078125,
+      39786.44921875,
+      39260.98828125,
+      38259.69921875,
+      35738.6796875,
+      35442.41015625,
+      39148.91015625,
+      36681.8984375,
+      38435.98828125,
+      38890.53125,
+      39904.0703125,
+      41118.5703125,
+      40884.1484375,
+      41034.2109375,
+      40937.8984375,
+      38886.28125,
+      38243.98046875,
+      38323.19921875,
+      38738.2890625,
+      36743.8203125,
+      36908.37109375,
+      35980.87109375,
+      34847.87890625,
+      37487.8515625,
+      38131.2890625
     ],
     "volumes": [
-      12160730783.0,
-      12827159729.0,
-      11518562054.0,
-      13624025071.0,
-      12361786586.0,
-      14120171417.0,
-      14661802735.0,
-      13560477251.0,
-      15301049840.0,
-      17086212904.0,
-      15947613387.0,
-      13198964496.0,
-      17132020810.0,
-      11760283963.0,
-      8674737476.0,
-      12258192143.0,
-      12604360605.0,
-      12388029881.0,
-      10118164570.0,
-      10774189769.0,
-      11237020272.0,
-      8514500954.0,
-      7971122218.0,
-      8016369908.0,
-      11750564814.0,
-      8860997316.0,
-      9531846684.0,
-      14726584662.0,
-      10547114614.0,
-      12910292120.0
+      3890100.0,
+      4766000.0,
+      4012900.0,
+      5242800.0,
+      4605600.0,
+      4285200.0,
+      4545600.0,
+      4771900.0,
+      4766300.0,
+      4978400.0,
+      5382100.0,
+      3009800.0,
+      4999900.0,
+      3998400.0,
+      3383700.0,
+      5056900.0,
+      4794500.0,
+      4774200.0,
+      3821700.0,
+      3674700.0,
+      3063600.0,
+      2763400.0,
+      2677200.0,
+      2870900.0,
+      3048700.0,
+      3228100.0,
+      3210000.0,
+      4723000.0,
+      3666800.0,
+      5738800.0
     ],
-    "volume_ratio": 1.1077
+    "volume_ratio": 1.4882
   },
   "analysis": {
-    "bias": 51,
-    "bias_score": 51,
+    "bias": 52,
+    "bias_score": 52,
     "factors": [
       [
         "現貨趨勢",
@@ -2673,6 +2673,10 @@
       ],
       [
         "Put Wall",
+        1
+      ],
+      [
+        "量能",
         1
       ],
       [
@@ -2863,20 +2867,20 @@
       {
         "key": "volume",
         "name": "量能",
-        "raw_value": 1.1077,
-        "score": 0.0,
+        "raw_value": 1.4882,
+        "score": 0.5,
         "status": "active",
         "reason": "T0 成交量相對前 20 日均量；≥1.2 倍且與漲跌同向才確認方向，低量不作方向推定",
         "source": "Yahoo/FinMind 加權指數成交量（T0 量／前 20 日均量）",
         "base_weight": 3,
         "adaptive_weight": 3,
         "effective_weight": 3.030303,
-        "contribution": 0.0
+        "contribution": 0.7576
       },
       {
         "key": "ma_bias",
         "name": "均線乖離",
-        "raw_value": -1.366738586950944,
+        "raw_value": -1.3667415122380566,
         "score": -0.5,
         "status": "active",
         "reason": "至少20筆有效收盤價，現價高於／低於SMA20",
@@ -2902,7 +2906,7 @@
       {
         "key": "rsi",
         "name": "RSI",
-        "raw_value": 45.19,
+        "raw_value": 45.23,
         "score": 0.0,
         "status": "active",
         "reason": "RSI14 超買超賣分級；缺值不以中性代替",
@@ -2915,10 +2919,10 @@
       {
         "key": "macd",
         "name": "MACD",
-        "raw_value": 50.04,
+        "raw_value": 55.19,
         "score": -0.5,
         "status": "active",
-        "reason": "MACD 水位 -1237（佔收盤 -3.22%）為主、hist 50 為動能修正；hist 與水位反向時分數減半、不翻轉",
+        "reason": "MACD 水位 -1249（佔收盤 -3.25%）為主、hist 55 為動能修正；hist 與水位反向時分數減半、不翻轉",
         "source": "Yahoo/FinMind/SQLite MACD（水位＋histogram）",
         "base_weight": 3,
         "adaptive_weight": 3,
@@ -2946,12 +2950,12 @@
     "regime": "震盪",
     "factor_str": "現貨趨勢+2 外資現貨+4 外資期貨-4 基差-1 夜盤+2 PCR-3",
     "look": "加權38,437 +0.44% 現貨趨勢+2 外資現貨+4 外資期貨-4 基差-1 夜盤+2 PCR-3",
-    "compass": "51分震盪；Bias 為背景評分，方向判讀以操作計畫卡為準",
+    "compass": "52分震盪；Bias 為背景評分，方向判讀以操作計畫卡為準",
     "target": "方向、觸發與失效以總覽操作計畫卡為準；Put Wall 30600.0 為階梯觀察位",
     "trade_plan": {
       "direction": "long",
       "direction_label": "偏多",
-      "bias": 51,
+      "bias": 52,
       "confidence_text": "歷史校準信心：歷史上 Bias 50以上的日子共14天（n=14），隔天平均 +0.60%（平均漲0.60%）、上漲機率79%（勝率 79%）；歷史樣本有限；夜盤劇本同向支持（夜盤和計畫同一個方向），可以比較放心",
       "basis_text": "分數怎麼來的：最大負貢獻 外資期貨 -4.04；最大正貢獻 外資現貨 +3.64（負貢獻是把分數往下拉、偏空的力量；正貢獻是往上推、偏多的力量）",
       "direction_plain": "偏多：優先找做多機會，等回檔到支撐有撐、或突破壓力站穩再動手，不追高。",
@@ -3019,7 +3023,7 @@
           "plan_trigger": true
         },
         {
-          "label": "前日高＋30分MA20（前一夜盤）",
+          "label": "前日高＋爆量日高 12-18＋30分MA20（前一夜盤）",
           "price": 39409.04,
           "sources": [
             {
@@ -3028,23 +3032,29 @@
               "price": 39409.04
             },
             {
+              "label": "爆量日高 12-18",
+              "kind": "volume_day_high",
+              "price": 39409.04
+            },
+            {
               "label": "30分MA20（前一夜盤）",
               "kind": "mtf_ma",
               "price": 39512.45
             }
           ],
-          "stars": 2,
+          "stars": 3,
           "evidence_groups": [
             "前日高/低/收",
-            "多週期MA"
+            "多週期MA",
+            "量價（爆量日）"
           ],
-          "evidence_count": 2,
-          "strength_points": 2,
+          "evidence_count": 3,
+          "strength_points": 3,
           "dist_pts": -162,
           "dist_pct": -0.41,
           "side": "support",
-          "strength": "中",
-          "strength_note": "2來源重合",
+          "strength": "強",
+          "strength_note": "3來源重合",
           "plan_trigger": true
         },
         {
@@ -3217,12 +3227,12 @@
         },
         {
           "label": "布林上軌",
-          "price": 42392.18,
+          "price": 42392.19,
           "sources": [
             {
               "label": "布林上軌",
               "kind": "bollinger_upper",
-              "price": 42392.18
+              "price": 42392.19
             }
           ],
           "stars": 1,
@@ -3262,7 +3272,7 @@
           "plan_trigger": false
         },
         {
-          "label": "前日低＋前波低 12-08",
+          "label": "前日低＋前波低 12-08＋爆量日低 12-18",
           "price": 38131.29,
           "sources": [
             {
@@ -3274,20 +3284,26 @@
               "label": "前波低 12-08",
               "kind": "swing_low",
               "price": 38243.98
+            },
+            {
+              "label": "爆量日低 12-18",
+              "kind": "volume_day_low",
+              "price": 38131.29
             }
           ],
-          "stars": 2,
+          "stars": 3,
           "evidence_groups": [
             "前日高/低/收",
-            "前波高/低"
+            "前波高/低",
+            "量價（爆量日）"
           ],
-          "evidence_count": 2,
-          "strength_points": 2,
+          "evidence_count": 3,
+          "strength_points": 3,
           "dist_pts": -1440,
           "dist_pct": -3.64,
           "side": "support",
-          "strength": "中",
-          "strength_note": "2來源重合",
+          "strength": "強",
+          "strength_note": "3來源重合",
           "plan_trigger": false
         },
         {
@@ -3355,32 +3371,26 @@
           "plan_trigger": false
         },
         {
-          "label": "前週低＋爆量日低 11-25",
+          "label": "前週低",
           "price": 36743.82,
           "sources": [
             {
               "label": "前週低",
               "kind": "prev_week_low",
               "price": 36743.82
-            },
-            {
-              "label": "爆量日低 11-25",
-              "kind": "volume_day_low",
-              "price": 36681.9
             }
           ],
-          "stars": 2,
+          "stars": 1,
           "evidence_groups": [
-            "前週高/低",
-            "量價（爆量日）"
+            "前週高/低"
           ],
-          "evidence_count": 2,
-          "strength_points": 2,
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": -2827,
           "dist_pct": -7.14,
           "side": "support",
-          "strength": "中",
-          "strength_note": "2來源重合",
+          "strength": "弱",
+          "strength_note": null,
           "plan_trigger": false
         },
         {
@@ -3441,7 +3451,7 @@
           "type": "main",
           "title": "主情境",
           "direction": "做多",
-          "trigger": "回檔至 前日高＋30分MA20（前一夜盤） 39,409 附近有撐（跌不破該價位）（夜盤劇本同向支持）",
+          "trigger": "回檔至 前日高＋爆量日高 12-18＋30分MA20（前一夜盤） 39,409 附近有撐（跌不破該價位）（夜盤劇本同向支持）",
           "entry": 39409.04,
           "stop": 38651.0,
           "target": 39766.0,
@@ -3451,6 +3461,23 @@
           "reward_pts": 357,
           "breakeven_win_rate": 68,
           "plain_text": "白話：在 39,409 做多，錯了在 38,651 停損（風險 758 點），對了到 39,766（報酬 357 點）。冒 758 點賺 357 點，風報比 0.47，這個位置勝率要約 68% 以上才不虧，不划算，等更好的位置。"
+        },
+        {
+          "type": "band_stop",
+          "title": "帶外停損（量測中）",
+          "direction": "做多",
+          "trigger": "同主情境進場，停損改放關鍵帶 38,437–38,651 外側 38,397（帶緣外加緩衝 40 點）",
+          "entry": 39409.04,
+          "stop": 38397.38,
+          "target": 39766.0,
+          "rr": 0.35,
+          "rr_flag": "風報比 <1，不划算",
+          "risk_pts": 1012,
+          "reward_pts": 357,
+          "breakeven_win_rate": 74,
+          "plain_text": "白話：在 39,409 做多，錯了在 38,397 停損（風險 1,012 點），對了到 39,766（報酬 357 點）。冒 1,012 點賺 357 點，風報比 0.35，這個位置勝率要約 74% 以上才不虧，不划算，等更好的位置。白話：主情境停損落在關鍵帶裡面，容易被帶內震盪掃出；這個平行劇本把停損放到帶外，風險變大、風報比變差，換取不被掃。量測中未證實，與主情境擇一，不要同時加碼。",
+          "measuring": true,
+          "variant_note": "band 38437.38-38651.0 buffer 40"
         },
         {
           "type": "trend",
@@ -3465,7 +3492,7 @@
           "risk_pts": 162,
           "reward_pts": 195,
           "breakeven_win_rate": 45,
-          "plain_text": "白話：開盤站上錨點 39,571（夜盤收）就順勢做多，不等回檔；開盤跌破錨點就不執行。以錨點當參考進場估算：錯了在 前日高＋30分MA20（前一夜盤） 39,409 停損（風險 162 點），對了到 夜盤高＋日盤高＋前波高 12-10＋30分轉折HH（日盤）＋15分MA20（前一夜盤）＋15分轉折HL（前一夜盤）＋30分轉折HL（前一夜盤） 39,766（報酬 195 點）。冒 162 點賺 195 點，風報比 1.20，這個位置勝率要約 45% 以上才不虧。實際進場是開盤價：開盤漲得離錨點越遠，風險越大、報酬越小，開盤後要重算；開盤若已突破目標，不要追高。主情境等回檔、順勢情境不等回檔，兩者擇一，不要同時加碼。歷史樣本少，順勢進場方向上較好但未證實，先當備案劇本。",
+          "plain_text": "白話：開盤站上錨點 39,571（夜盤收）就順勢做多，不等回檔；開盤跌破錨點就不執行。以錨點當參考進場估算：錯了在 前日高＋爆量日高 12-18＋30分MA20（前一夜盤） 39,409 停損（風險 162 點），對了到 夜盤高＋日盤高＋前波高 12-10＋30分轉折HH（日盤）＋15分MA20（前一夜盤）＋15分轉折HL（前一夜盤）＋30分轉折HL（前一夜盤） 39,766（報酬 195 點）。冒 162 點賺 195 點，風報比 1.20，這個位置勝率要約 45% 以上才不虧。實際進場是開盤價：開盤漲得離錨點越遠，風險越大、報酬越小，開盤後要重算；開盤若已突破目標，不要追高。主情境等回檔、順勢情境不等回檔，兩者擇一，不要同時加碼。歷史樣本少，順勢進場方向上較好但未證實，先當備案劇本。",
           "condition": "open_gte_anchor",
           "entry_is_reference": true
         },
@@ -3485,10 +3512,27 @@
           "plain_text": "白話：缺目標價位，算不出風險和報酬，不硬做。"
         },
         {
+          "type": "breakout_ext",
+          "title": "突破延伸（量測中）",
+          "direction": "做多",
+          "trigger": "突破 夜盤高＋日盤高＋前波高 12-10＋30分轉折HH（日盤）＋15分MA20（前一夜盤）＋15分轉折HL（前一夜盤）＋30分轉折HL（前一夜盤） 39,766 且站穩；目標取最近證據位 前波高 11-24＋整數關卡＋15分轉折HH（前一夜盤）＋15分結構突破位（前一夜盤）＋30分轉折HH（前一夜盤）＋30分結構突破位（前一夜盤） 40,180",
+          "entry": 39766.0,
+          "stop": 39571.0,
+          "target": 40180.38,
+          "rr": 2.13,
+          "rr_flag": null,
+          "risk_pts": 195,
+          "reward_pts": 414,
+          "breakeven_win_rate": 32,
+          "plain_text": "白話：在 39,766 做多，錯了在 39,571 停損（風險 195 點），對了到 40,180（報酬 414 點）。冒 195 點賺 414 點，風報比 2.13，這個位置勝率要約 32% 以上才不虧。白話：原本劇本缺第二個目標位，這個平行劇本用圖上最近的證據位當目標，來源已標示。量測中未證實，與原劇本擇一，不要同時加碼。",
+          "measuring": true,
+          "variant_note": "target_source 前波高 11-24＋整數關卡＋15分轉折HH（前一夜盤）＋15分結構突破位（前一夜盤）＋30分轉折HH（前一夜盤）＋30分結構突破位（前一夜盤）"
+        },
+        {
           "type": "invalidation",
           "title": "失效",
           "direction": "觀望",
-          "trigger": "跌破 前日高＋30分MA20（前一夜盤） 39,409 且站不回 → 偏多失效，觀望不接刀",
+          "trigger": "跌破 前日高＋爆量日高 12-18＋30分MA20（前一夜盤） 39,409 且站不回 → 偏多失效，觀望不接刀",
           "entry": null,
           "stop": null,
           "target": null,
@@ -3560,8 +3604,8 @@
         "foreign_night": 17.0,
         "range_position_pct": 82.5,
         "nearest_resistance": "夜盤高＋日盤高＋前波高 12-10＋30分轉折HH（日盤）＋15分MA20（前一夜盤）＋15分轉折HL（前一夜盤）＋30分轉折HL（前一夜盤）",
-        "nearest_support": "前日高＋30分MA20（前一夜盤）",
-        "text": "偏多條件對齊（夜盤收漲 +901點、外資夜盤偏多買進 +17口）；夜盤收盤在夜盤高低區間的 82% 位置（0%是最低、100%是最高）；上方最近壓力 夜盤高＋日盤高＋前波高 12-10＋30分轉折HH（日盤）＋15分MA20（前一夜盤）＋15分轉折HL（前一夜盤）＋30分轉折HL（前一夜盤） 39,766（+195點）、下方最近支撐 前日高＋30分MA20（前一夜盤） 39,409（-162點）；夜盤和計畫方向「偏多」同向，互相支持，可以比較放心照主情境等位置。"
+        "nearest_support": "前日高＋爆量日高 12-18＋30分MA20（前一夜盤）",
+        "text": "偏多條件對齊（夜盤收漲 +901點、外資夜盤偏多買進 +17口）；夜盤收盤在夜盤高低區間的 82% 位置（0%是最低、100%是最高）；上方最近壓力 夜盤高＋日盤高＋前波高 12-10＋30分轉折HH（日盤）＋15分MA20（前一夜盤）＋15分轉折HL（前一夜盤）＋30分轉折HL（前一夜盤） 39,766（+195點）、下方最近支撐 前日高＋爆量日高 12-18＋30分MA20（前一夜盤） 39,409（-162點）；夜盤和計畫方向「偏多」同向，互相支持，可以比較放心照主情境等位置。"
       },
       "series_evidence": [
         "外資現貨近5日累計+271.4億元",
@@ -3590,7 +3634,7 @@
     "data_freshness": {
       "level": "yellow",
       "label": "有備援或部分缺失",
-      "summary": "技術歷史：FinMind 備援，最新 2026-12-18；美債殖利率：Treasury yield.xml 備援；報告缺失格：7 格 unavailable（不含說明文字）",
+      "summary": "美債殖利率：Treasury yield.xml 備援；報告缺失格：3 格 unavailable（不含說明文字）",
       "items": [
         {
           "label": "計畫錨點",
@@ -3619,8 +3663,8 @@
         },
         {
           "label": "技術歷史",
-          "status": "backup",
-          "detail": "FinMind 備援，最新 2026-12-18"
+          "status": "ok",
+          "detail": "Yahoo，最新 2026-12-18"
         },
         {
           "label": "美債殖利率",
@@ -3640,10 +3684,10 @@
         {
           "label": "報告缺失格",
           "status": "missing",
-          "detail": "7 格 unavailable（不含說明文字）"
+          "detail": "3 格 unavailable（不含說明文字）"
         }
       ],
-      "real_missing_count": 7
+      "real_missing_count": 3
     },
     "plan_review": {
       "status": "ok",
@@ -3667,6 +3711,15 @@
           "trend_status": null,
           "trend_points_conservative": null,
           "trend_points_optimistic": null,
+          "band_stop_status": null,
+          "breakout_ext_status": null,
+          "breakdown_ext_status": null,
+          "band_stop_points_conservative": null,
+          "breakout_ext_points_conservative": null,
+          "breakdown_ext_points_conservative": null,
+          "band_stop_points_optimistic": null,
+          "breakout_ext_points_optimistic": null,
+          "breakdown_ext_points_optimistic": null,
           "direction_hit": true,
           "key_levels_status": null,
           "key_levels_summary": null
@@ -3685,6 +3738,15 @@
           "trend_status": null,
           "trend_points_conservative": null,
           "trend_points_optimistic": null,
+          "band_stop_status": null,
+          "breakout_ext_status": null,
+          "breakdown_ext_status": null,
+          "band_stop_points_conservative": null,
+          "breakout_ext_points_conservative": null,
+          "breakdown_ext_points_conservative": null,
+          "band_stop_points_optimistic": null,
+          "breakout_ext_points_optimistic": null,
+          "breakdown_ext_points_optimistic": null,
           "direction_hit": null,
           "key_levels_status": null,
           "key_levels_summary": null
@@ -3703,6 +3765,15 @@
           "trend_status": "stop",
           "trend_points_conservative": -330.9,
           "trend_points_optimistic": -330.9,
+          "band_stop_status": null,
+          "breakout_ext_status": null,
+          "breakdown_ext_status": null,
+          "band_stop_points_conservative": null,
+          "breakout_ext_points_conservative": null,
+          "breakdown_ext_points_conservative": null,
+          "band_stop_points_optimistic": null,
+          "breakout_ext_points_optimistic": null,
+          "breakdown_ext_points_optimistic": null,
           "direction_hit": false,
           "key_levels_status": "ok",
           "key_levels_summary": {
@@ -3726,6 +3797,15 @@
           "trend_status": "close",
           "trend_points_conservative": 440.0,
           "trend_points_optimistic": 440.0,
+          "band_stop_status": null,
+          "breakout_ext_status": null,
+          "breakdown_ext_status": null,
+          "band_stop_points_conservative": null,
+          "breakout_ext_points_conservative": null,
+          "breakdown_ext_points_conservative": null,
+          "band_stop_points_optimistic": null,
+          "breakout_ext_points_optimistic": null,
+          "breakdown_ext_points_optimistic": null,
           "direction_hit": true,
           "key_levels_status": "ok",
           "key_levels_summary": {
@@ -3749,6 +3829,15 @@
           "trend_status": "not_triggered",
           "trend_points_conservative": 0,
           "trend_points_optimistic": 0,
+          "band_stop_status": null,
+          "breakout_ext_status": null,
+          "breakdown_ext_status": null,
+          "band_stop_points_conservative": null,
+          "breakout_ext_points_conservative": null,
+          "breakdown_ext_points_conservative": null,
+          "band_stop_points_optimistic": null,
+          "breakout_ext_points_optimistic": null,
+          "breakdown_ext_points_optimistic": null,
           "direction_hit": false,
           "key_levels_status": "ok",
           "key_levels_summary": {
@@ -3761,7 +3850,7 @@
         {
           "date": "2026-12-18",
           "direction_label": "偏多",
-          "bias": 51,
+          "bias": 52,
           "night_relation": "agree",
           "status": "pending",
           "reason": null,
@@ -3772,6 +3861,15 @@
           "trend_status": null,
           "trend_points_conservative": null,
           "trend_points_optimistic": null,
+          "band_stop_status": null,
+          "breakout_ext_status": null,
+          "breakdown_ext_status": null,
+          "band_stop_points_conservative": null,
+          "breakout_ext_points_conservative": null,
+          "breakdown_ext_points_conservative": null,
+          "band_stop_points_optimistic": null,
+          "breakout_ext_points_optimistic": null,
+          "breakdown_ext_points_optimistic": null,
           "direction_hit": null,
           "key_levels_status": null,
           "key_levels_summary": null
@@ -3946,6 +4044,39 @@
           54.6
         ]
       },
+      "band_stop_stats": {
+        "n_settled": 0,
+        "n_triggered": 0,
+        "target": 0,
+        "stop": 0,
+        "ambiguous": 0,
+        "close": 0,
+        "not_triggered": 0,
+        "ev_per_settled_day": null,
+        "ev_per_triggered_day": null
+      },
+      "breakout_ext_stats": {
+        "n_settled": 0,
+        "n_triggered": 0,
+        "target": 0,
+        "stop": 0,
+        "ambiguous": 0,
+        "close": 0,
+        "not_triggered": 0,
+        "ev_per_settled_day": null,
+        "ev_per_triggered_day": null
+      },
+      "breakdown_ext_stats": {
+        "n_settled": 0,
+        "n_triggered": 0,
+        "target": 0,
+        "stop": 0,
+        "ambiguous": 0,
+        "close": 0,
+        "not_triggered": 0,
+        "ev_per_settled_day": null,
+        "ev_per_triggered_day": null
+      },
       "key_level_stats": {
         "n_days": 3,
         "overall": {
@@ -3971,6 +4102,28 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 294.0
           },
+          "多週期結構突破": {
+            "n_levels": 3,
+            "n_touched": 3,
+            "untouched": 0,
+            "reversed": 0,
+            "broken": 3,
+            "pierced": 3,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 624.4
+          },
+          "日盤高/低": {
+            "n_levels": 3,
+            "n_touched": 2,
+            "untouched": 1,
+            "reversed": 0,
+            "broken": 2,
+            "pierced": 2,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 696.5
+          },
           "多週期轉折": {
             "n_levels": 5,
             "n_touched": 4,
@@ -3993,17 +4146,6 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 294.0
           },
-          "日盤高/低": {
-            "n_levels": 3,
-            "n_touched": 2,
-            "untouched": 1,
-            "reversed": 0,
-            "broken": 2,
-            "pierced": 2,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 696.5
-          },
           "多週期MA": {
             "n_levels": 2,
             "n_touched": 2,
@@ -4015,18 +4157,7 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 557.4
           },
-          "多週期結構突破": {
-            "n_levels": 3,
-            "n_touched": 3,
-            "untouched": 0,
-            "reversed": 0,
-            "broken": 3,
-            "pierced": 3,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 624.4
-          },
-          "選擇權牆": {
+          "跳空缺口": {
             "n_levels": 3,
             "n_touched": 2,
             "untouched": 1,
@@ -4035,18 +4166,7 @@
             "pierced": 2,
             "reversal_rate": 0.0,
             "break_rate": 100.0,
-            "avg_overshoot_pts": 540.0
-          },
-          "夜盤高/低": {
-            "n_levels": 5,
-            "n_touched": 3,
-            "untouched": 2,
-            "reversed": 1,
-            "broken": 2,
-            "pierced": 3,
-            "reversal_rate": 33.3,
-            "break_rate": 66.7,
-            "avg_overshoot_pts": 649.9
+            "avg_overshoot_pts": 580.5
           },
           "前日高/低/收": {
             "n_levels": 3,
@@ -4059,7 +4179,18 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 789.5
           },
-          "跳空缺口": {
+          "夜盤高/低": {
+            "n_levels": 5,
+            "n_touched": 3,
+            "untouched": 2,
+            "reversed": 1,
+            "broken": 2,
+            "pierced": 3,
+            "reversal_rate": 33.3,
+            "break_rate": 66.7,
+            "avg_overshoot_pts": 649.9
+          },
+          "選擇權牆": {
             "n_levels": 3,
             "n_touched": 2,
             "untouched": 1,
@@ -4068,7 +4199,18 @@
             "pierced": 2,
             "reversal_rate": 0.0,
             "break_rate": 100.0,
-            "avg_overshoot_pts": 580.5
+            "avg_overshoot_pts": 540.0
+          },
+          "量價（VWAP）": {
+            "n_levels": 3,
+            "n_touched": 2,
+            "untouched": 1,
+            "reversed": 0,
+            "broken": 2,
+            "pierced": 2,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 710.4
           },
           "量價（價值區）": {
             "n_levels": 3,
@@ -4092,16 +4234,16 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 820.8
           },
-          "量價（VWAP）": {
-            "n_levels": 3,
-            "n_touched": 2,
-            "untouched": 1,
-            "reversed": 0,
+          "整數關卡": {
+            "n_levels": 6,
+            "n_touched": 3,
+            "untouched": 3,
+            "reversed": 1,
             "broken": 2,
             "pierced": 2,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 710.4
+            "reversal_rate": 33.3,
+            "break_rate": 66.7,
+            "avg_overshoot_pts": 599.4
           },
           "量價（POC）": {
             "n_levels": 2,
@@ -4114,17 +4256,6 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 1099.1
           },
-          "整數關卡": {
-            "n_levels": 6,
-            "n_touched": 3,
-            "untouched": 3,
-            "reversed": 1,
-            "broken": 2,
-            "pierced": 2,
-            "reversal_rate": 33.3,
-            "break_rate": 66.7,
-            "avg_overshoot_pts": 599.4
-          },
           "Gamma Flip": {
             "n_levels": 1,
             "n_touched": 1,
@@ -4135,28 +4266,6 @@
             "reversal_rate": 100.0,
             "break_rate": 0.0,
             "avg_overshoot_pts": 788.8
-          },
-          "量價（爆量日）": {
-            "n_levels": 2,
-            "n_touched": 1,
-            "untouched": 1,
-            "reversed": 1,
-            "broken": 0,
-            "pierced": 1,
-            "reversal_rate": 100.0,
-            "break_rate": 0.0,
-            "avg_overshoot_pts": 460.4
-          },
-          "布林通道": {
-            "n_levels": 1,
-            "n_touched": 1,
-            "untouched": 0,
-            "reversed": 1,
-            "broken": 0,
-            "pierced": 1,
-            "reversal_rate": 100.0,
-            "break_rate": 0.0,
-            "avg_overshoot_pts": 460.4
           },
           "前波高/低": {
             "n_levels": 3,
@@ -4169,7 +4278,29 @@
             "break_rate": 50.0,
             "avg_overshoot_pts": 570.7
           },
+          "量價（爆量日）": {
+            "n_levels": 2,
+            "n_touched": 1,
+            "untouched": 1,
+            "reversed": 1,
+            "broken": 0,
+            "pierced": 1,
+            "reversal_rate": 100.0,
+            "break_rate": 0.0,
+            "avg_overshoot_pts": 460.4
+          },
           "前月高/低": {
+            "n_levels": 1,
+            "n_touched": 1,
+            "untouched": 0,
+            "reversed": 1,
+            "broken": 0,
+            "pierced": 1,
+            "reversal_rate": 100.0,
+            "break_rate": 0.0,
+            "avg_overshoot_pts": 460.4
+          },
+          "布林通道": {
             "n_levels": 1,
             "n_touched": 1,
             "untouched": 0,
@@ -4320,18 +4451,13 @@
           "plan_trigger": false
         },
         {
-          "label": "前波高 11-24＋爆量日高 11-25＋整數關卡＋15分轉折HH（前一夜盤）＋15分結構突破位（前一夜盤）＋30分轉折HH（前一夜盤）＋30分結構突破位（前一夜盤）",
+          "label": "前波高 11-24＋整數關卡＋15分轉折HH（前一夜盤）＋15分結構突破位（前一夜盤）＋30分轉折HH（前一夜盤）＋30分結構突破位（前一夜盤）",
           "price": 40180.38,
           "sources": [
             {
               "label": "前波高 11-24",
               "kind": "swing_high",
               "price": 40180.38
-            },
-            {
-              "label": "爆量日高 11-25",
-              "kind": "volume_day_high",
-              "price": 39983.91
             },
             {
               "label": "整數關卡",
@@ -4359,21 +4485,20 @@
               "price": 39995.0
             }
           ],
-          "stars": 4,
+          "stars": 3,
           "evidence_groups": [
             "前波高/低",
             "多週期結構突破",
             "多週期轉折",
-            "整數關卡",
-            "量價（爆量日）"
+            "整數關卡"
           ],
-          "evidence_count": 5,
+          "evidence_count": 4,
           "strength_points": 3,
           "dist_pts": 609,
           "dist_pct": 1.54,
           "side": "resistance",
           "strength": "強",
-          "strength_note": "7來源重合",
+          "strength_note": "6來源重合",
           "plan_trigger": false
         },
         {
@@ -4434,7 +4559,7 @@
           "plan_trigger": true
         },
         {
-          "label": "前日高＋30分MA20（前一夜盤）",
+          "label": "前日高＋爆量日高 12-18＋30分MA20（前一夜盤）",
           "price": 39409.04,
           "sources": [
             {
@@ -4443,23 +4568,29 @@
               "price": 39409.04
             },
             {
+              "label": "爆量日高 12-18",
+              "kind": "volume_day_high",
+              "price": 39409.04
+            },
+            {
               "label": "30分MA20（前一夜盤）",
               "kind": "mtf_ma",
               "price": 39512.45
             }
           ],
-          "stars": 2,
+          "stars": 3,
           "evidence_groups": [
             "前日高/低/收",
-            "多週期MA"
+            "多週期MA",
+            "量價（爆量日）"
           ],
-          "evidence_count": 2,
-          "strength_points": 2,
+          "evidence_count": 3,
+          "strength_points": 3,
           "dist_pts": -162,
           "dist_pct": -0.41,
           "side": "support",
-          "strength": "中",
-          "strength_note": "2來源重合",
+          "strength": "強",
+          "strength_note": "3來源重合",
           "plan_trigger": true
         },
         {
@@ -4474,7 +4605,7 @@
             {
               "label": "20日量加權均價",
               "kind": "vwap20",
-              "price": 38926.58
+              "price": 39010.27
             },
             {
               "label": "整數關卡",
@@ -4690,12 +4821,12 @@
         },
         {
           "label": "布林上軌",
-          "price": 42392.18,
+          "price": 42392.19,
           "sources": [
             {
               "label": "布林上軌",
               "kind": "bollinger_upper",
-              "price": 42392.18
+              "price": 42392.19
             }
           ],
           "stars": 1,
@@ -4735,7 +4866,7 @@
           "plan_trigger": false
         },
         {
-          "label": "前日低＋前波低 12-08",
+          "label": "前日低＋前波低 12-08＋爆量日低 12-18",
           "price": 38131.29,
           "sources": [
             {
@@ -4747,20 +4878,26 @@
               "label": "前波低 12-08",
               "kind": "swing_low",
               "price": 38243.98
+            },
+            {
+              "label": "爆量日低 12-18",
+              "kind": "volume_day_low",
+              "price": 38131.29
             }
           ],
-          "stars": 2,
+          "stars": 3,
           "evidence_groups": [
             "前日高/低/收",
-            "前波高/低"
+            "前波高/低",
+            "量價（爆量日）"
           ],
-          "evidence_count": 2,
-          "strength_points": 2,
+          "evidence_count": 3,
+          "strength_points": 3,
           "dist_pts": -1440,
           "dist_pct": -3.64,
           "side": "support",
-          "strength": "中",
-          "strength_note": "2來源重合",
+          "strength": "強",
+          "strength_note": "3來源重合",
           "plan_trigger": false
         },
         {
@@ -4828,32 +4965,26 @@
           "plan_trigger": false
         },
         {
-          "label": "前週低＋爆量日低 11-25",
+          "label": "前週低",
           "price": 36743.82,
           "sources": [
             {
               "label": "前週低",
               "kind": "prev_week_low",
               "price": 36743.82
-            },
-            {
-              "label": "爆量日低 11-25",
-              "kind": "volume_day_low",
-              "price": 36681.9
             }
           ],
-          "stars": 2,
+          "stars": 1,
           "evidence_groups": [
-            "前週高/低",
-            "量價（爆量日）"
+            "前週高/低"
           ],
-          "evidence_count": 2,
-          "strength_points": 2,
+          "evidence_count": 1,
+          "strength_points": 1,
           "dist_pts": -2827,
           "dist_pct": -7.14,
           "side": "support",
-          "strength": "中",
-          "strength_note": "2來源重合",
+          "strength": "弱",
+          "strength_note": null,
           "plan_trigger": false
         },
         {
@@ -4952,32 +5083,26 @@
           "low": 40180.38,
           "high": 40180.38,
           "is_band": false,
-          "stars": 4,
+          "stars": 3,
           "evidence_groups": [
             "前波高/低",
             "多週期結構突破",
             "多週期轉折",
-            "整數關卡",
-            "量價（爆量日）"
+            "整數關卡"
           ],
-          "evidence_count": 5,
+          "evidence_count": 4,
           "plan_trigger": false,
           "level_prices": [
             40180.38
           ],
           "labels": [
-            "前波高 11-24＋爆量日高 11-25＋整數關卡＋15分轉折HH（前一夜盤）＋15分結構突破位（前一夜盤）＋30分轉折HH（前一夜盤）＋30分結構突破位（前一夜盤）"
+            "前波高 11-24＋整數關卡＋15分轉折HH（前一夜盤）＋15分結構突破位（前一夜盤）＋30分轉折HH（前一夜盤）＋30分結構突破位（前一夜盤）"
           ],
           "sources": [
             {
               "label": "前波高 11-24",
               "kind": "swing_high",
               "price": 40180.38
-            },
-            {
-              "label": "爆量日高 11-25",
-              "kind": "volume_day_high",
-              "price": 39983.91
             },
             {
               "label": "整數關卡",
@@ -5070,23 +5195,29 @@
           "low": 39409.04,
           "high": 39409.04,
           "is_band": false,
-          "stars": 2,
+          "stars": 3,
           "evidence_groups": [
             "前日高/低/收",
-            "多週期MA"
+            "多週期MA",
+            "量價（爆量日）"
           ],
-          "evidence_count": 2,
+          "evidence_count": 3,
           "plan_trigger": true,
           "level_prices": [
             39409.04
           ],
           "labels": [
-            "前日高＋30分MA20（前一夜盤）"
+            "前日高＋爆量日高 12-18＋30分MA20（前一夜盤）"
           ],
           "sources": [
             {
               "label": "前日高",
               "kind": "prev_high",
+              "price": 39409.04
+            },
+            {
+              "label": "爆量日高 12-18",
+              "kind": "volume_day_high",
               "price": 39409.04
             },
             {
@@ -5127,7 +5258,7 @@
             {
               "label": "20日量加權均價",
               "kind": "vwap20",
-              "price": 38926.58
+              "price": 39010.27
             },
             {
               "label": "整數關卡",
@@ -9455,7 +9586,7 @@
         }
       ],
       "alignment": "日盤可用週期（[5, 15]分K）同為空頭結構，[60]分K樣本不足未判讀；[5, 15]分K布林帶寬收縮至近段低檔（波動壓縮，方向未定，不預測突破方向）",
-      "elapsed_s": 0.008,
+      "elapsed_s": 0.009,
       "caveat": "盤後證據：台指期近月5分K快取計算，日盤與前一夜盤（T0前晚15:00→T0 05:00）分開、換月分段；當晚夜盤逐筆檔於建置時尚未公布，不以舊夜盤冒充當晚；不進Bias、不改劇本，預測力前瞻驗證中"
     },
     "institutional_series": {
@@ -9893,7 +10024,7 @@
         "target": "警告只標示資料衝突，不自動修改原始數據；請回查 DATA_REPORT 來源"
       },
       "Bias 盤前偏向": {
-        "bias": 51,
+        "bias": 52,
         "regime": "震盪",
         "factors": [
           [
@@ -9929,6 +10060,10 @@
             1
           ],
           [
+            "量能",
+            1
+          ],
+          [
             "均線乖離",
             -1
           ],
@@ -9939,17 +10074,17 @@
         ],
         "factor_str": "現貨趨勢+2 外資現貨+4 外資期貨-4 基差-1 夜盤+2 PCR-3",
         "look": "加權38,437 +0.44% 現貨趨勢+2 外資現貨+4 外資期貨-4 基差-1 夜盤+2 PCR-3",
-        "compass": "51分震盪；Bias 為背景評分，方向判讀以操作計畫卡為準",
+        "compass": "52分震盪；Bias 為背景評分，方向判讀以操作計畫卡為準",
         "target": "方向、觸發與失效以總覽操作計畫卡為準；Put Wall 30600.0 為階梯觀察位"
       },
       "KPI 8宮格": {
-        "look": "KPI 8宮格：加權38,437.38點；漲跌幅0.44%；外資207.70億元；Bias51分；盤整／訊號混合；歷史相似30天，隔日平均1.6%；隔日上漲比例67%、下跌比例33%",
-        "compass": "51分盤整／訊號混合；17F有效17/17；正向5、負向5、中性7、缺值0、有值停用0；有效權重100.0%；資料完整度high；費半有效權重12.12%；歷史相似30天，隔日平均1.6%；隔日上漲比例67%、下跌比例33%",
-        "target": "操作計畫見總覽操作計畫卡（Bias 51分）；Put Wall 30600.0 為階梯觀察位；歷史相似30天，隔日平均1.6%；隔日上漲比例67%、下跌比例33%"
+        "look": "KPI 8宮格：加權38,437.38點；漲跌幅0.44%；外資207.70億元；Bias52分；盤整／訊號混合；歷史相似30天，隔日平均1.3%；隔日上漲比例67%、下跌比例33%",
+        "compass": "52分盤整／訊號混合；17F有效17/17；正向6、負向5、中性6、缺值0、有值停用0；有效權重100.0%；資料完整度high；費半有效權重12.12%；歷史相似30天，隔日平均1.3%；隔日上漲比例67%、下跌比例33%",
+        "target": "操作計畫見總覽操作計畫卡（Bias 52分）；Put Wall 30600.0 為階梯觀察位；歷史相似30天，隔日平均1.3%；隔日上漲比例67%、下跌比例33%"
       },
       "大盤全景": {
-        "look": "加權38437.38點 +0.44% 漲跌600上411下，RSI 45.19 MACD +50.0400",
-        "compass": "Bias51分，600上411下分歧",
+        "look": "加權38437.38點 +0.44% 漲跌600上411下，RSI 45.23 MACD +55.1900",
+        "compass": "Bias52分，600上411下分歧",
         "target": "觀察 Put Wall 30600.00 支撐"
       },
       "台指期 日夜": {
@@ -9973,9 +10108,9 @@
         "target": "Put Wall 30600.0 與 Flip unavailable 為階梯觀察位；觸發與失效以操作計畫卡為準，缺值時不設定價位觀察"
       },
       "資料完整度檢查": {
-        "look": "17F有效17/17；正向5項、負向5項、缺失0項；資料覆蓋100.0%",
+        "look": "17F有效17/17；正向6項、負向5項、缺失0項；資料覆蓋100.0%",
         "compass": "有效因子權重已正規化；資料完整度 high（因子覆蓋意義，非預測信心）；不以缺失因子推定方向",
-        "target": "Bias 51；歷史校準信心見操作計畫卡；資料完整度不足時降低判讀權重"
+        "target": "Bias 52；歷史校準信心見操作計畫卡；資料完整度不足時降低判讀權重"
       },
       "行事曆": {
         "look": "重大新聞12則，首則台股爆兆元量守紅盤 營建機器人輪番攻漲停",
@@ -10063,7 +10198,7 @@
         "target": "資料缺值時不推定夜盤方向"
       },
       "美債殖利率": {
-        "look": "美債市場資料：[{'l': '美國 2 年期殖利率', 'v': 0.0, 'close': 4.81, 'raw': ['美國 2 年期殖利率', '2 Yr', '4.81', '0.00', '18-DEC-26', '2026-12-19T00:43:42+00:00', 'U.S. Treasury yield.xml（BC_2YEAR 備援）']}, {'l': '美國 10 年期殖利率', 'v': 0.01, 'close': 4.98, 'raw': ['美國 10 年期殖利率', '10 Yr', '4.98', '0.01', '2026-12-18', '2026-12-19T00:43:42+00:00', 'Yahoo Finance (備援)']}, {'l': '美國 20 年期殖利率', 'v': 0.0, 'close': 5.41, 'raw': ['美國 20 年期殖利率', '20 Yr', '5.41', '0.00', '18-DEC-26', '2026-12-19T00:43:42+00:00', 'U.S. Treasury yield.xml（BC_20YEAR 備援）']}, {'l': '美國 30 年期殖利率', 'v': 0.01, 'close': 5.37, 'raw': ['美國 30 年期殖利率', '30 Yr', '5.37', '0.01', '2026-12-18', '2026-12-19T00:43:42+00:00', 'Yahoo Finance (備援)']}]",
+        "look": "美債市場資料：[{'l': '美國 2 年期殖利率', 'v': 0.0, 'close': 4.81, 'raw': ['美國 2 年期殖利率', '2 Yr', '4.81', '0.00', '18-DEC-26', '2026-12-21T00:29:11+00:00', 'U.S. Treasury yield.xml（BC_2YEAR 備援）']}, {'l': '美國 10 年期殖利率', 'v': 0.01, 'close': 4.98, 'raw': ['美國 10 年期殖利率', '10 Yr', '4.98', '0.01', '2026-12-18', '2026-12-19T00:43:42+00:00', 'Yahoo Finance (備援)']}, {'l': '美國 20 年期殖利率', 'v': 0.0, 'close': 5.41, 'raw': ['美國 20 年期殖利率', '20 Yr', '5.41', '0.00', '18-DEC-26', '2026-12-21T00:29:11+00:00', 'U.S. Treasury yield.xml（BC_20YEAR 備援）']}, {'l': '美國 30 年期殖利率', 'v': 0.01, 'close': 5.37, 'raw': ['美國 30 年期殖利率', '30 Yr', '5.37', '0.01', '2026-12-18', '2026-12-19T00:43:42+00:00', 'Yahoo Finance (備援)']}]",
         "compass": "顯示 DATA_REPORT 原始列值；不以固定門檻推定殖利率曲線",
         "target": "依當日實際殖利率與期限利差另行判讀"
       },
@@ -10073,7 +10208,7 @@
         "target": "搭配外資現貨與期貨部位交叉觀察"
       },
       "商品": {
-        "look": "商品市場資料：[{'l': 'WTI原油期貨', 'v': -0.56, 'close': 81.05, 'raw': ['WTI原油期貨', 'CL=F', '81.05', '-0.46', '-0.56', '2026-12-18', '2026-12-19T00:43:40+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': '黃金期貨', 'v': -1.59, 'close': 3675.1, 'raw': ['黃金期貨', 'GC=F', '3,675.10', '-59.50', '-1.59', '2026-12-18', '2026-12-19T00:43:40+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'Bitcoin', 'v': 3.22, 'close': 46213.97, 'raw': ['Bitcoin', 'BTC-USD', '46,213.97', '1,441.43', '+3.22', '2026-12-19', '2026-12-19T00:43:40+00:00', 'UTC', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}]",
+        "look": "商品市場資料：[{'l': 'WTI原油期貨', 'v': -0.56, 'close': 81.05, 'raw': ['WTI原油期貨', 'CL=F', '81.05', '-0.46', '-0.56', '2026-12-18', '2026-12-19T00:43:40+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': '黃金期貨', 'v': -1.59, 'close': 3675.1, 'raw': ['黃金期貨', 'GC=F', '3,675.10', '-59.50', '-1.59', '2026-12-18', '2026-12-19T00:43:40+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'Bitcoin', 'v': -1.7, 'close': 46247.77, 'raw': ['Bitcoin', 'BTC-USD', '46,247.77', '-799.07', '-1.70', '2026-12-21', '2026-12-21T00:29:09+00:00', 'UTC', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}]",
         "compass": "商品價格與通膨關係需搭配時間序列判讀",
         "target": "不以缺值或單日變動推定通膨方向"
       }
@@ -10099,7 +10234,7 @@
           0.0666,
           0.2779,
           -0.2247,
-          0.3732,
+          0.3733,
           0.1856,
           0.069
         ],
@@ -10109,7 +10244,7 @@
           0.3176,
           0.4923,
           -0.0726,
-          0.3571,
+          0.3572,
           0.2852,
           0.1554
         ],
@@ -10144,13 +10279,13 @@
           -0.4397
         ],
         [
-          0.3732,
-          0.3571,
+          0.3733,
+          0.3572,
           0.7278,
           0.7128,
           -0.7302,
           1.0,
-          0.8199,
+          0.82,
           0.8107
         ],
         [
@@ -10159,7 +10294,7 @@
           0.4891,
           0.5597,
           -0.469,
-          0.8199,
+          0.82,
           1.0,
           0.9257
         ],
@@ -10283,27 +10418,27 @@
       }
     ],
     "historical": {
-      "avg_next_pct": 1.6137198587618151,
+      "avg_next_pct": 1.3440593194212163,
       "positive_rate": 0.6666666666666666,
       "negative_rate": 0.3333333333333333,
       "top_days": [
         [
-          97.1957,
+          96.6957,
           "2026-10-27",
           50,
           2.037802223739335
         ],
         [
-          95.3641,
+          95.8641,
           "2026-10-21",
           53,
           -1.8050335940480782
         ],
         [
-          95.008,
-          "2026-11-27",
-          45,
-          4.608390946594189
+          95.3187,
+          "2026-12-16",
+          52,
+          3.7994093285723918
         ]
       ],
       "count": 30
@@ -10415,5 +10550,5 @@
     }
   ],
   "news_status": "ok",
-  "data_source": "DATA_REPORT 2026-12-18 + technical_history=finmind (T0 filtered) + historical_learning=SQLite db"
+  "data_source": "DATA_REPORT 2026-12-18 + technical_history=yahoo (T0 filtered) + historical_learning=SQLite db"
 }

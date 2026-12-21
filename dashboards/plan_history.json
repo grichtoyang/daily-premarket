@@ -2002,7 +2002,7 @@
       "source": "forward",
       "direction": "long",
       "direction_label": "偏多",
-      "bias": 51,
+      "bias": 52,
       "anchor": 39571.0,
       "anchor_label": "夜盤收",
       "night_relation": "agree",
@@ -2015,10 +2015,10 @@
           "strength": "強"
         },
         {
-          "label": "前日高＋30分MA20（前一夜盤）",
+          "label": "前日高＋爆量日高 12-18＋30分MA20（前一夜盤）",
           "price": 39409.04,
           "side": "support",
-          "strength": "中"
+          "strength": "強"
         },
         {
           "label": "夜盤低＋Max Pain＋P 樞紐＋前日最大量價位POC＋15分MA20（日盤）＋15分轉折LH（日盤）＋15分結構突破位（日盤）＋30分MA20（日盤）＋60分MA20（前一夜盤）＋60分轉折HL（前一夜盤）",
@@ -2073,33 +2073,27 @@
             ]
           },
           {
-            "label": "前波高 11-24＋爆量日高 11-25＋整數關卡＋15分轉折HH（前一夜盤）＋15分結構突破位（前一夜盤）＋30分轉折HH（前一夜盤）＋30分結構突破位（前一夜盤）",
+            "label": "前波高 11-24＋整數關卡＋15分轉折HH（前一夜盤）＋15分結構突破位（前一夜盤）＋30分轉折HH（前一夜盤）＋30分結構突破位（前一夜盤）",
             "price": 40180.38,
             "side": "resistance",
             "strength": "強",
-            "stars": 4,
-            "evidence_count": 5,
+            "stars": 3,
+            "evidence_count": 4,
             "evidence_groups": [
               "前波高/低",
               "多週期結構突破",
               "多週期轉折",
-              "整數關卡",
-              "量價（爆量日）"
+              "整數關卡"
             ],
             "band_low": 40180.38,
             "band_high": 40180.38,
-            "band_stars": 4,
+            "band_stars": 3,
             "plan_trigger": false,
             "sources": [
               {
                 "label": "前波高 11-24",
                 "kind": "swing_high",
                 "price": 40180.38
-              },
-              {
-                "label": "爆量日高 11-25",
-                "kind": "volume_day_high",
-                "price": 39983.91
               },
               {
                 "label": "整數關卡",
@@ -2185,24 +2179,30 @@
             ]
           },
           {
-            "label": "前日高＋30分MA20（前一夜盤）",
+            "label": "前日高＋爆量日高 12-18＋30分MA20（前一夜盤）",
             "price": 39409.04,
             "side": "support",
-            "strength": "中",
-            "stars": 2,
-            "evidence_count": 2,
+            "strength": "強",
+            "stars": 3,
+            "evidence_count": 3,
             "evidence_groups": [
               "前日高/低/收",
-              "多週期MA"
+              "多週期MA",
+              "量價（爆量日）"
             ],
             "band_low": 39409.04,
             "band_high": 39409.04,
-            "band_stars": 2,
+            "band_stars": 3,
             "plan_trigger": true,
             "sources": [
               {
                 "label": "前日高",
                 "kind": "prev_high",
+                "price": 39409.04
+              },
+              {
+                "label": "爆量日高 12-18",
+                "kind": "volume_day_high",
                 "price": 39409.04
               },
               {
@@ -2240,7 +2240,7 @@
               {
                 "label": "20日量加權均價",
                 "kind": "vwap20",
-                "price": 38926.58
+                "price": 39010.27
               },
               {
                 "label": "整數關卡",
@@ -2456,6 +2456,17 @@
           "rr": 0.47
         },
         {
+          "type": "band_stop",
+          "title": "帶外停損（量測中）",
+          "direction": "做多",
+          "entry": 39409.04,
+          "stop": 38397.38,
+          "target": 39766.0,
+          "rr": 0.35,
+          "measuring": true,
+          "variant_note": "band 38437.38-38651.0 buffer 40"
+        },
+        {
           "type": "trend",
           "title": "順勢情境",
           "direction": "做多",
@@ -2473,6 +2484,17 @@
           "stop": 39571.0,
           "target": null,
           "rr": null
+        },
+        {
+          "type": "breakout_ext",
+          "title": "突破延伸（量測中）",
+          "direction": "做多",
+          "entry": 39766.0,
+          "stop": 39571.0,
+          "target": 40180.38,
+          "rr": 2.13,
+          "measuring": true,
+          "variant_note": "target_source 前波高 11-24＋整數關卡＋15分轉折HH（前一夜盤）＋15分結構突破位（前一夜盤）＋30分轉折HH（前一夜盤）＋30分結構突破位（前一夜盤）"
         },
         {
           "type": "invalidation",
