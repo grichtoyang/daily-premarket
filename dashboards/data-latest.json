@@ -128,10 +128,10 @@
     "flip": null,
     "flipDate": null,
     "flipSource": null,
-    "flipStatus": "missing",
-    "referenceFlip": null,
-    "referenceFlipDate": null,
-    "referenceFlipSource": null,
+    "flipStatus": "stale_proxy",
+    "referenceFlip": 37039.39,
+    "referenceFlipDate": "2026-12-17",
+    "referenceFlipSource": "options-market-structure-compact (proxy)",
     "extendedFlip": 33911.006341575805,
     "maxPain": 38800.0,
     "netGex1pct": 2533716936.6442947,
@@ -2121,7 +2121,7 @@
           "4.81",
           "0.00",
           "18-DEC-26",
-          "2026-12-21T00:46:07+00:00",
+          "2026-12-21T00:56:15+00:00",
           "U.S. Treasury yield.xml（BC_2YEAR 備援）"
         ]
       },
@@ -2149,7 +2149,7 @@
           "5.41",
           "0.00",
           "18-DEC-26",
-          "2026-12-21T00:46:07+00:00",
+          "2026-12-21T00:56:15+00:00",
           "U.S. Treasury yield.xml（BC_20YEAR 備援）"
         ]
       },
@@ -2319,16 +2319,16 @@
       },
       {
         "l": "Bitcoin",
-        "v": -2.06,
-        "close": 46078.41,
+        "v": -2.49,
+        "close": 45876.6,
         "raw": [
           "Bitcoin",
           "BTC-USD",
-          "46,078.41",
-          "-968.43",
-          "-2.06",
+          "45,876.60",
+          "-1,170.24",
+          "-2.49",
           "2026-12-21",
-          "2026-12-21T00:46:06+00:00",
+          "2026-12-21T00:56:13+00:00",
           "UTC",
           "Yahoo Finance Chart API（meta.regularMarketPrice）"
         ]
@@ -2463,7 +2463,7 @@
       },
       {
         "l": "Bitcoin",
-        "v": -2.06
+        "v": -2.49
       }
     ]
   },
@@ -3634,7 +3634,7 @@
     "data_freshness": {
       "level": "yellow",
       "label": "有備援或部分缺失",
-      "summary": "美債殖利率：Treasury yield.xml 備援；報告缺失格：10 格 unavailable（不含說明文字）",
+      "summary": "美債殖利率：Treasury yield.xml 備援",
       "items": [
         {
           "label": "計畫錨點",
@@ -3680,14 +3680,9 @@
           "label": "多週期結構",
           "status": "ok",
           "detail": "2026-12-18 5分K快取"
-        },
-        {
-          "label": "報告缺失格",
-          "status": "missing",
-          "detail": "10 格 unavailable（不含說明文字）"
         }
       ],
-      "real_missing_count": 10
+      "real_missing_count": 0
     },
     "plan_review": {
       "status": "ok",
@@ -4102,17 +4097,6 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 624.4
           },
-          "前週高/低": {
-            "n_levels": 3,
-            "n_touched": 1,
-            "untouched": 2,
-            "reversed": 0,
-            "broken": 1,
-            "pierced": 1,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 294.0
-          },
           "日盤高/低": {
             "n_levels": 3,
             "n_touched": 2,
@@ -4124,16 +4108,16 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 696.5
           },
-          "多週期MA": {
-            "n_levels": 2,
-            "n_touched": 2,
-            "untouched": 0,
+          "前週高/低": {
+            "n_levels": 3,
+            "n_touched": 1,
+            "untouched": 2,
             "reversed": 0,
-            "broken": 2,
-            "pierced": 2,
+            "broken": 1,
+            "pierced": 1,
             "reversal_rate": 0.0,
             "break_rate": 100.0,
-            "avg_overshoot_pts": 557.4
+            "avg_overshoot_pts": 294.0
           },
           "多週期轉折": {
             "n_levels": 5,
@@ -4157,6 +4141,17 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 294.0
           },
+          "多週期MA": {
+            "n_levels": 2,
+            "n_touched": 2,
+            "untouched": 0,
+            "reversed": 0,
+            "broken": 2,
+            "pierced": 2,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 557.4
+          },
           "夜盤高/低": {
             "n_levels": 5,
             "n_touched": 3,
@@ -4167,17 +4162,6 @@
             "reversal_rate": 33.3,
             "break_rate": 66.7,
             "avg_overshoot_pts": 649.9
-          },
-          "選擇權牆": {
-            "n_levels": 3,
-            "n_touched": 2,
-            "untouched": 1,
-            "reversed": 0,
-            "broken": 2,
-            "pierced": 2,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 540.0
           },
           "跳空缺口": {
             "n_levels": 3,
@@ -4190,6 +4174,17 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 580.5
           },
+          "選擇權牆": {
+            "n_levels": 3,
+            "n_touched": 2,
+            "untouched": 1,
+            "reversed": 0,
+            "broken": 2,
+            "pierced": 2,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 540.0
+          },
           "前日高/低/收": {
             "n_levels": 3,
             "n_touched": 2,
@@ -4200,28 +4195,6 @@
             "reversal_rate": 0.0,
             "break_rate": 100.0,
             "avg_overshoot_pts": 789.5
-          },
-          "P樞紐": {
-            "n_levels": 1,
-            "n_touched": 1,
-            "untouched": 0,
-            "reversed": 0,
-            "broken": 1,
-            "pierced": 1,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 820.8
-          },
-          "量價（價值區）": {
-            "n_levels": 3,
-            "n_touched": 2,
-            "untouched": 1,
-            "reversed": 0,
-            "broken": 2,
-            "pierced": 2,
-            "reversal_rate": 0.0,
-            "break_rate": 100.0,
-            "avg_overshoot_pts": 959.9
           },
           "量價（VWAP）": {
             "n_levels": 3,
@@ -4234,16 +4207,27 @@
             "break_rate": 100.0,
             "avg_overshoot_pts": 710.4
           },
-          "量價（POC）": {
-            "n_levels": 2,
-            "n_touched": 1,
+          "量價（價值區）": {
+            "n_levels": 3,
+            "n_touched": 2,
             "untouched": 1,
+            "reversed": 0,
+            "broken": 2,
+            "pierced": 2,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 959.9
+          },
+          "P樞紐": {
+            "n_levels": 1,
+            "n_touched": 1,
+            "untouched": 0,
             "reversed": 0,
             "broken": 1,
             "pierced": 1,
             "reversal_rate": 0.0,
             "break_rate": 100.0,
-            "avg_overshoot_pts": 1099.1
+            "avg_overshoot_pts": 820.8
           },
           "整數關卡": {
             "n_levels": 6,
@@ -4256,6 +4240,17 @@
             "break_rate": 66.7,
             "avg_overshoot_pts": 599.4
           },
+          "量價（POC）": {
+            "n_levels": 2,
+            "n_touched": 1,
+            "untouched": 1,
+            "reversed": 0,
+            "broken": 1,
+            "pierced": 1,
+            "reversal_rate": 0.0,
+            "break_rate": 100.0,
+            "avg_overshoot_pts": 1099.1
+          },
           "Gamma Flip": {
             "n_levels": 1,
             "n_touched": 1,
@@ -4267,10 +4262,10 @@
             "break_rate": 0.0,
             "avg_overshoot_pts": 788.8
           },
-          "量價（爆量日）": {
-            "n_levels": 2,
+          "布林通道": {
+            "n_levels": 1,
             "n_touched": 1,
-            "untouched": 1,
+            "untouched": 0,
             "reversed": 1,
             "broken": 0,
             "pierced": 1,
@@ -4278,10 +4273,21 @@
             "break_rate": 0.0,
             "avg_overshoot_pts": 460.4
           },
-          "布林通道": {
+          "前月高/低": {
             "n_levels": 1,
             "n_touched": 1,
             "untouched": 0,
+            "reversed": 1,
+            "broken": 0,
+            "pierced": 1,
+            "reversal_rate": 100.0,
+            "break_rate": 0.0,
+            "avg_overshoot_pts": 460.4
+          },
+          "量價（爆量日）": {
+            "n_levels": 2,
+            "n_touched": 1,
+            "untouched": 1,
             "reversed": 1,
             "broken": 0,
             "pierced": 1,
@@ -4299,17 +4305,6 @@
             "reversal_rate": 50.0,
             "break_rate": 50.0,
             "avg_overshoot_pts": 570.7
-          },
-          "前月高/低": {
-            "n_levels": 1,
-            "n_touched": 1,
-            "untouched": 0,
-            "reversed": 1,
-            "broken": 0,
-            "pierced": 1,
-            "reversal_rate": 100.0,
-            "break_rate": 0.0,
-            "avg_overshoot_pts": 460.4
           },
           "均線": {
             "n_levels": 4,
@@ -9586,7 +9581,7 @@
         }
       ],
       "alignment": "日盤可用週期（[5, 15]分K）同為空頭結構，[60]分K樣本不足未判讀；[5, 15]分K布林帶寬收縮至近段低檔（波動壓縮，方向未定，不預測突破方向）",
-      "elapsed_s": 0.012,
+      "elapsed_s": 0.011,
       "caveat": "盤後證據：台指期近月5分K快取計算，日盤與前一夜盤（T0前晚15:00→T0 05:00）分開、換月分段；當晚夜盤逐筆檔於建置時尚未公布，不以舊夜盤冒充當晚；不進Bias、不改劇本，預測力前瞻驗證中"
     },
     "institutional_series": {
@@ -10198,7 +10193,7 @@
         "target": "資料缺值時不推定夜盤方向"
       },
       "美債殖利率": {
-        "look": "美債市場資料：[{'l': '美國 2 年期殖利率', 'v': 0.0, 'close': 4.81, 'raw': ['美國 2 年期殖利率', '2 Yr', '4.81', '0.00', '18-DEC-26', '2026-12-21T00:46:07+00:00', 'U.S. Treasury yield.xml（BC_2YEAR 備援）']}, {'l': '美國 10 年期殖利率', 'v': 0.01, 'close': 4.98, 'raw': ['美國 10 年期殖利率', '10 Yr', '4.98', '0.01', '2026-12-18', '2026-12-19T00:43:42+00:00', 'Yahoo Finance (備援)']}, {'l': '美國 20 年期殖利率', 'v': 0.0, 'close': 5.41, 'raw': ['美國 20 年期殖利率', '20 Yr', '5.41', '0.00', '18-DEC-26', '2026-12-21T00:46:07+00:00', 'U.S. Treasury yield.xml（BC_20YEAR 備援）']}, {'l': '美國 30 年期殖利率', 'v': 0.01, 'close': 5.37, 'raw': ['美國 30 年期殖利率', '30 Yr', '5.37', '0.01', '2026-12-18', '2026-12-19T00:43:42+00:00', 'Yahoo Finance (備援)']}]",
+        "look": "美債市場資料：[{'l': '美國 2 年期殖利率', 'v': 0.0, 'close': 4.81, 'raw': ['美國 2 年期殖利率', '2 Yr', '4.81', '0.00', '18-DEC-26', '2026-12-21T00:56:15+00:00', 'U.S. Treasury yield.xml（BC_2YEAR 備援）']}, {'l': '美國 10 年期殖利率', 'v': 0.01, 'close': 4.98, 'raw': ['美國 10 年期殖利率', '10 Yr', '4.98', '0.01', '2026-12-18', '2026-12-19T00:43:42+00:00', 'Yahoo Finance (備援)']}, {'l': '美國 20 年期殖利率', 'v': 0.0, 'close': 5.41, 'raw': ['美國 20 年期殖利率', '20 Yr', '5.41', '0.00', '18-DEC-26', '2026-12-21T00:56:15+00:00', 'U.S. Treasury yield.xml（BC_20YEAR 備援）']}, {'l': '美國 30 年期殖利率', 'v': 0.01, 'close': 5.37, 'raw': ['美國 30 年期殖利率', '30 Yr', '5.37', '0.01', '2026-12-18', '2026-12-19T00:43:42+00:00', 'Yahoo Finance (備援)']}]",
         "compass": "顯示 DATA_REPORT 原始列值；不以固定門檻推定殖利率曲線",
         "target": "依當日實際殖利率與期限利差另行判讀"
       },
@@ -10208,7 +10203,7 @@
         "target": "搭配外資現貨與期貨部位交叉觀察"
       },
       "商品": {
-        "look": "商品市場資料：[{'l': 'WTI原油期貨', 'v': -0.56, 'close': 81.05, 'raw': ['WTI原油期貨', 'CL=F', '81.05', '-0.46', '-0.56', '2026-12-18', '2026-12-19T00:43:40+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': '黃金期貨', 'v': -1.59, 'close': 3675.1, 'raw': ['黃金期貨', 'GC=F', '3,675.10', '-59.50', '-1.59', '2026-12-18', '2026-12-19T00:43:40+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'Bitcoin', 'v': -2.06, 'close': 46078.41, 'raw': ['Bitcoin', 'BTC-USD', '46,078.41', '-968.43', '-2.06', '2026-12-21', '2026-12-21T00:46:06+00:00', 'UTC', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}]",
+        "look": "商品市場資料：[{'l': 'WTI原油期貨', 'v': -0.56, 'close': 81.05, 'raw': ['WTI原油期貨', 'CL=F', '81.05', '-0.46', '-0.56', '2026-12-18', '2026-12-19T00:43:40+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': '黃金期貨', 'v': -1.59, 'close': 3675.1, 'raw': ['黃金期貨', 'GC=F', '3,675.10', '-59.50', '-1.59', '2026-12-18', '2026-12-19T00:43:40+00:00', 'America/New_York', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}, {'l': 'Bitcoin', 'v': -2.49, 'close': 45876.6, 'raw': ['Bitcoin', 'BTC-USD', '45,876.60', '-1,170.24', '-2.49', '2026-12-21', '2026-12-21T00:56:13+00:00', 'UTC', 'Yahoo Finance Chart API（meta.regularMarketPrice）']}]",
         "compass": "商品價格與通膨關係需搭配時間序列判讀",
         "target": "不以缺值或單日變動推定通膨方向"
       }
