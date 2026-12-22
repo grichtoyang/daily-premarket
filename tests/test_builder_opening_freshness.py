@@ -108,6 +108,9 @@ class FreshnessTests(unittest.TestCase):
     def test_yellow_when_backups_fired(self):
         f = self._fresh()
         self.assertEqual(f["level"], "yellow")
+        # Zero real missing + backup must not read as partial missing.
+        self.assertEqual(f["label"], "零缺失（部分資料使用備援來源）")
+        self.assertNotIn("部分缺失", f["label"])
         self.assertIn("StockQ", f["summary"])
         self.assertIn("前日報告", f["summary"])
 
@@ -139,8 +142,33 @@ class FreshnessTests(unittest.TestCase):
                         vp={"status": "unavailable"},
                         mtf={"status": "unavailable"})
         self.assertEqual(f["level"], "yellow")
+        self.assertEqual(f["label"],
+                         "缺失 3 格（部分資料使用備援來源）")
         self.assertIn("FinMind", f["summary"])
         self.assertIn("3 格", f["summary"])
+
+    def test_missing_cells_label_without_backup(self):
+        parsed = _parsed_20261215_like()
+        parsed["source_flags"] = {"real_missing_count": 3}
+        f = self._fresh(parsed=parsed)
+        self.assertEqual(f["level"], "yellow")
+        self.assertEqual(f["label"], "缺失 3 格")
+
+    def test_evidence_missing_zero_report_label(self):
+        parsed = _parsed_20261215_like()
+        parsed["source_flags"] = {"real_missing_count": 0}
+        f = self._fresh(parsed=parsed, vp={"status": "unavailable"})
+        self.assertEqual(f["level"], "yellow")
+        self.assertEqual(f["label"], "部分證據缺席（報告零缺失）")
+
+    def test_red_missing_cells_label_names_important_and_backup(self):
+        parsed = _parsed_20261215_like()
+        parsed["source_flags"]["real_missing_count"] = 2
+        f = self._fresh(parsed=parsed,
+                        plan={"anchor": None, "anchor_label": None})
+        self.assertEqual(f["level"], "red")
+        self.assertEqual(
+            f["label"], "缺失 2 格（含重要缺失，部分資料使用備援來源）")
 
     def test_report_source_flags_real_20261215(self):
         parsed = parse_data_report("data_reports/DATA_REPORT_20261215.md")

@@ -4422,12 +4422,15 @@ def build_data_freshness(parsed, tech, analyzer, volume_profile=None,
       red    有重要缺失 — plan anchor / spot close / institutional /
              options walls+PCR missing, factor coverage <15/17, or
              DATA_REPORT consistency warnings (conflicting data).
-      yellow 有備援或部分缺失 — a backup path actually fired
-             (StockQ / TPEx OpenAPI / FinMind-or-DB technicals /
-             Top10 previous-report baseline / Treasury yield.xml),
-             non-important missing cells, or volume-profile / MTF
-             evidence unavailable. Backup data is still correct-date
-             data; yellow means "know which source it came from".
+      yellow — label states which case it is, never conflating them:
+             backup-only with zero real missing reads
+             零缺失（部分資料使用備援來源）; real missing cells read
+             缺失 N 格 (plus a backup note when a backup also fired);
+             evidence-only absence with a zero-missing report reads
+             部分證據缺席（報告零缺失）. Backup paths: StockQ / TPEx
+             OpenAPI / FinMind-or-DB technicals / Top10 previous-report
+             baseline / Treasury yield.xml. Backup data is still
+             correct-date data; yellow means "know which source".
       green  全部最新 — primary sources, zero real missing.
     """
     flags = parsed.get('source_flags') or {}
@@ -4500,10 +4503,32 @@ def build_data_freshness(parsed, tech, analyzer, volume_profile=None,
     if warnings:
         add('一致性檢查', 'important_missing',
             f"{len(warnings)} 項警告：{warnings[0]}")
-    if any(i['status'] == 'important_missing' for i in items):
-        level, label = 'red', '有重要缺失'
-    elif any(i['status'] in ('backup', 'missing') for i in items):
-        level, label = 'yellow', '有備援或部分缺失'
+    has_important = any(i['status'] == 'important_missing' for i in items)
+    has_backup = any(i['status'] == 'backup' for i in items)
+    # 'missing' items other than the report-cell count itself (evidence
+    # absence: volume profile / MTF / technicals / non-T0 margin).
+    has_evidence_missing = any(
+        i['status'] == 'missing' and i['label'] != '報告缺失格'
+        for i in items)
+    backup_note = '部分資料使用備援來源' if has_backup else ''
+    if isinstance(real_missing, int) and real_missing > 0:
+        level = 'red' if has_important else 'yellow'
+        notes = [n for n in ('含重要缺失' if has_important else '',
+                             backup_note) if n]
+        label = f'缺失 {real_missing} 格' + (
+            f"（{'，'.join(notes)}）" if notes else '')
+    elif has_important:
+        level = 'red'
+        label = '有重要缺失' + (f'（{backup_note}）' if backup_note else '')
+    elif has_evidence_missing:
+        level = 'yellow'
+        notes = [n for n in ('報告零缺失' if real_missing == 0 else '',
+                             backup_note) if n]
+        label = '部分證據缺席' + (f"（{'，'.join(notes)}）" if notes else '')
+    elif has_backup:
+        level = 'yellow'
+        label = ('零缺失（部分資料使用備援來源）' if real_missing == 0
+                 else '部分資料使用備援來源')
     else:
         level, label = 'green', '全部最新'
     notable = [f"{i['label']}：{i['detail']}" for i in items
