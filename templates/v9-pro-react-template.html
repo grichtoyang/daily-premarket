@@ -564,7 +564,26 @@ function v9LadderChart({data:e}){
       "階梯圖：壓力紅/支撐綠，線越粗位階越強，色帶=相鄰位階聚成的關鍵帶，★=共振星等（獨立證據越多星越多，準不準驗證累積中），黃點=劇本位，左側圓點=家族（籌碼紫/技術藍/量價橘/結構灰），主進/主停/主目=主情境、順=順勢情境；籌碼面位階（Call/Put/Gamma Wall、Gamma Flip、Max Pain）圖內以虛線＋標籤標示，超出圖面的牆位以邊緣箭頭標示價位與距錨點%；其餘遠端位階未入圖（見下方展開）。"
       +(buckets.length?("橘色橫條=前日量價分布（"+step+"點桶；深橘=價值區VA涵蓋70%量，VAH/VAL為其上下緣，亮橘與虛線=POC最大量價位）"
         +(vwapValue!=null?"；青虛線="+vwapLabel+" "+g(Math.round(vwapValue))+(vwapLabel==="全日VWAP"?"（日+夜盤量加權）":"（夜盤逐筆缺失，僅日盤）")+(vwapValue<lo||vwapValue>hi?"（超出圖面範圍未入圖）":""):"")
-        +(nightRaw.length?(showNight?"；淡藍橫條=前一夜盤量價分布（前晚15:00→當日05:00，同量尺，藍虛線=夜盤POC）":"；前一夜盤量價分布目前關閉（上方開關開啟後顯示）"):"；前一夜盤量價 unavailable")+"。"):"前日量價分布 unavailable，僅顯示階梯。")})
+        +(nightRaw.length?(showNight?"；淡藍橫條=前一夜盤量價分布（前晚15:00→當日05:00，同量尺，藍虛線=夜盤POC）":"；前一夜盤量價分布目前關閉（上方開關開啟後顯示）"):"；前一夜盤量價 unavailable")+"。"):"前日量價分布 unavailable，僅顯示階梯。")}),
+    O("details",{className:"mt-2 rounded-[9px] border px-3 py-2",style:{borderColor:"#1e2e47",background:"rgba(12,21,36,0.55)"},children:[
+      p("summary",{className:"text-[12px] font-bold cursor-pointer",style:{color:"#a9bdd4"},children:"名詞說明（點開看）"}),
+      O("div",{className:"mt-1 text-[11px] leading-[1.7]",style:{color:"#8ea7c3"},children:[
+        ["錨點","夜盤收盤價，計畫的參考基準；劇本進出場都相對它判斷。"],
+        ["Bias（偏向分數）","17 個因子合成的 0–100 分，越高越偏多、越低越偏空；方向有歷史依據，強度校準中。"],
+        ["ATR","平均真實波幅，近 14 日平均每日波動點數，用來感受今天大概會走多遠。"],
+        ["★ 共振星等","越多獨立證據（籌碼/技術/量價/結構）指向同一價位星越多；星多是否更準，量測累積中。"],
+        ["P 樞紐","（前日高＋低＋收）÷3 的基準價；在其上偏多看待、之下偏空。量測中。"],
+        ["S / R","樞紐延伸的支撐（S1/S2）與壓力（R1/R2）位。量測中。"],
+        ["Gamma Wall","造市商避險力道最集中的履約價，價格接近時常被吸住或反彈。量測中。"],
+        ["Gamma Flip","Gamma 正負分界：上方造市商避險壓抑波動，下方放大波動。量測中。"],
+        ["Call / Put Wall","買權/賣權未平倉最集中的履約價，常被當壓力/支撐參考，不是保證。量測中。"],
+        ["Max Pain","結算時讓選擇權買方總賠付最小的價位，近結算常有引力說法。量測中。"],
+        ["Fib 回撤","用前波高低點的 38.2%/50%/61.8% 比例推的回檔參考位。量測中。"],
+        ["POC","前日成交量最大的價位，量價重心。"],
+        ["VAH / VAL","價值區（涵蓋前日 70% 成交量）上下緣，區外常被視為價格被接受/拒絕的分界。量測中。"],
+        ["VWAP","成交量加權平均價，機構成本參考；在其上偏強、之下偏弱。"]
+      ].map((r,i)=>p("div",{key:"gl"+i,children:[p("span",{className:"font-bold",style:{color:"#d6e2f0"},children:r[0]+"："}),r[1]]},"glr"+i))})
+    ]})
   ]});
 }
 function v9MtfMini({title,frame}){

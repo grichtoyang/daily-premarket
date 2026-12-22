@@ -118,6 +118,21 @@ try {
             || !vaCheck.vaNote || !vaCheck.nightNote)) {
           throw new Error(`${viewport.name} / 總覽: volume profile VA labels missing: ${JSON.stringify(vaCheck)}`);
         }
+        // Glossary (2026-12-22): collapsed 名詞說明 under key-band
+        // chart must exist, start closed, define P樞紐/Max Pain etc.
+        const glossCheck = await page.evaluate(() => {
+          const det = [...document.querySelectorAll("#main-content details")]
+            .find(d => (d.querySelector("summary")?.textContent || "").includes("名詞說明"));
+          if (!det) return { exists: false };
+          const t = det.textContent || "";
+          return { exists: true, closed: !det.open,
+            terms: ["P 樞紐","Max Pain","Gamma Flip","VWAP","Bias"].filter(x => t.includes(x)),
+            overflow: det.scrollWidth > det.clientWidth + 1 };
+        });
+        if (!glossCheck.exists || !glossCheck.closed
+            || glossCheck.terms.length !== 5 || glossCheck.overflow) {
+          throw new Error(`${viewport.name} / 總覽: glossary check failed: ${JSON.stringify(glossCheck)}`);
+        }
         // Night overlay toggle (default OFF) + VWAP labels (2026-12-19:
         // chart looked messy with night always on; VWAP was text-only).
         const vwapCheck = await page.evaluate(() => {

@@ -131,6 +131,22 @@ class TestTemplateCharts(unittest.TestCase):
         self.assertIn('l.side==="resistance"?"#ff6b6b":"#3dd68c"',
                       self.tpl)
 
+    def test_glossary_collapsed_under_key_band_chart(self):
+        for token in ('名詞說明（點開看）', 'P 樞紐', '（前日高＋低＋收）÷3',
+                      'Gamma Wall', 'Gamma Flip', 'Max Pain', 'Fib 回撤',
+                      'POC', 'VAH / VAL', 'VWAP', '共振星等', '錨點', 'ATR',
+                      'Bias（偏向分數）', '量測中'):
+            self.assertIn(token, self.tpl)
+        # Glossary sits after the ladder caption, inside a details
+        # (collapsed by default: no open attribute).
+        self.assertLess(self.tpl.index('階梯圖：壓力紅'),
+                        self.tpl.index('名詞說明（點開看）'))
+        seg = self.tpl[self.tpl.index('名詞說明（點開看）') - 320:
+                       self.tpl.index('名詞說明（點開看）')]
+        self.assertIn('"details"', seg)
+        self.assertNotIn('open:', seg)
+
+
 
 if __name__ == '__main__':
     unittest.main()
