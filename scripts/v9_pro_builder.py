@@ -5975,7 +5975,9 @@ def main():
     if args.seed_correlation_history:
         if not args.date:
             raise ValueError('--seed-correlation-history requires --date YYYYMMDD')
+        _seed_t0=time.time()
         corr=seed_correlation_history_for_dashboard(args.date)
+        print(f"[V9-TIMING] correlation_seed={time.time()-_seed_t0:.1f}s")
         return 0
     date_str=args.date.strip() if args.date else ""
     if date_str and (len(date_str)!=8 or not date_str.isdigit()):
@@ -6012,7 +6014,13 @@ def main():
                 report_path=p; print(f"[V9-17F] Using fallback {p}"); break
         if not report_path or not report_path.exists(): return 1
 
+    # Segment timing (2026-12-23): V9 runtime crept 1m35s->2m17s;
+    # name the slow segment in the log instead of eyeballing steps.
+    _timing=[('start',time.time())]
+    def _mark(name):
+        _timing.append((name,time.time()))
     parsed=parse_data_report(report_path)
+    _mark('parse_report')
     report_t0=str(parsed.get('meta',{}).get('t0_date') or '').replace('-','')
     if not report_t0 or len(report_t0)!=8 or not report_t0.isdigit():
         raise ValueError(f"DATA_REPORT has invalid or missing T0 date: {parsed.get('meta',{}).get('t0_date')!r}")
@@ -6026,6 +6034,7 @@ def main():
         print(f"[V9-17F] DATA_REPORT WARNING: {warning}")
 
     tech=fetch_technical_indicators_with_fallback(parsed['meta']['t0_date'])
+    _mark('tech_fetch')
     required_tech_date=_t0_iso_date(parsed['meta']['t0_date'])
     if tech.get('latest_date') != required_tech_date:
         warning=f"技術指標序列未達 T0：latest={tech.get('latest_date') or 'unavailable'}，required={required_tech_date}；RSI/MACD/KD 停用"
@@ -6047,6 +6056,7 @@ def main():
     except Exception as e:
         print(f"[V9-17F] SQLite optimizer unavailable; use base/dynamic weights: {e}")
     bias,factors,weights=analyzer.calculate_bias(real_win_rates)
+    _mark('analyzer_bias')
     print(f"[V9-17F] 17F active={analyzer.factor_quality['active_count']}/17 count_coverage={analyzer.factor_quality['count_coverage_pct']}% base_weight_coverage={analyzer.factor_quality['base_weight_coverage_pct']}% effective_weight_total={sum(weights.values()):.6f}")
 
     historical=None
@@ -6060,7 +6070,9 @@ def main():
         print(f"[V9-17F] DB history non-critical; continue dashboard build: {e}")
         historical=None
 
+    _mark('db_history')
     final=build_final_json(parsed, tech, analyzer, historical, db_status, date_str)
+    _mark('build_final_json')
 
     corr_check=final.get('analysis',{}).get('correlation',{})
     print(f"[CORRELATION DASHBOARD OUTPUT] {corr_check.get('desc')} labels={len(corr_check.get('labels',[]))} matrix_rows={len(corr_check.get('matrix',[]))}")
@@ -6068,6 +6080,10 @@ def main():
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(final, ensure_ascii=False, indent=2), encoding='utf-8')
     print(f"[V9-17F] Wrote {out_path} size {out_path.stat().st_size} bias {final['analysis']['bias']} analysis_cards {final['analysis']['analysis_card_count']} visible_blocks {final['analysis']['visible_block_count']} db_mode {db_status.get('mode')}")
+    _mark('write_json')
+    _segs=' '.join(f"{_timing[i+1][0]}={_timing[i+1][1]-_timing[i][1]:.1f}s"
+                   for i in range(len(_timing)-1))
+    print(f"[V9-TIMING] {_segs} total={_timing[-1][1]-_timing[0][1]:.1f}s")
     print(f"[V9-17F] CHECK OK: 17-Factor + VIX Dynamic + RSI/MACD + SQLite真DB + 42個可見區塊全動態 + data.json only + pure React template")
     return 0
 

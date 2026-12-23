@@ -1,6 +1,15 @@
 import { chromium } from "playwright";
 import fs from "node:fs";
 import path from "node:path";
+import { makeWarner, auditStatus, applyVisualWarningsToLamp, reinjectDashboardData } from "./audit_tiers.mjs";
+
+// Severity tiers (2026-12-23 user-approved A): data/content defects
+// throw and block publish; pure visual defects (label overlap,
+// overflow, layout) warn() and publish proceeds with the warning
+// recorded in report.json, the Actions log and the lamp note.
+const auditStartedAt = Date.now();
+const warnings = [];
+const warn = makeWarner(warnings);
 
 const htmlPath = process.env.DASHBOARD_HTML || "dashboards/v9-pro-20261030.html";
 const outDir = process.env.AUDIT_OUT || "artifacts/dashboard-browser-audit";
@@ -129,9 +138,11 @@ try {
             terms: ["P 樞紐","Max Pain","Gamma Flip","VWAP","Bias"].filter(x => t.includes(x)),
             overflow: det.scrollWidth > det.clientWidth + 1 };
         });
-        if (!glossCheck.exists || !glossCheck.closed
-            || glossCheck.terms.length !== 5 || glossCheck.overflow) {
-          throw new Error(`${viewport.name} / 總覽: glossary check failed: ${JSON.stringify(glossCheck)}`);
+        if (!glossCheck.exists || glossCheck.terms.length !== 5) {
+          throw new Error(`${viewport.name} / 總覽: glossary missing/incomplete: ${JSON.stringify(glossCheck)}`);
+        }
+        if (!glossCheck.closed || glossCheck.overflow) {
+          warn(`${viewport.name} / 總覽: glossary layout (closed=${glossCheck.closed}, overflow=${glossCheck.overflow})`);
         }
         // Night overlay toggle (default OFF) + VWAP labels (2026-12-19:
         // chart looked messy with night always on; VWAP was text-only).
@@ -254,7 +265,7 @@ try {
             gridColumn: getComputedStyle(el).gridColumn
           }));
           if (dimensions.width < dimensions.parentWidth * 0.9) {
-            throw new Error(`${viewport.name} / 重要市場: card is not full width: ${selector} ${JSON.stringify(dimensions)}`);
+            warn(`${viewport.name} / 重要市場: card is not full width: ${selector} ${JSON.stringify(dimensions)}`);
           }
         }
         const reportNews = await page.evaluate(() => window.DASHBOARD_DATA?.news || []);
@@ -319,7 +330,7 @@ try {
         const futuresColumns = await futuresGrid.evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(" ").length);
         const expectedColumns = viewport.width >= 768 ? 2 : 1;
         if (futuresColumns !== expectedColumns) {
-          throw new Error(`${viewport.name} / 期貨: expected ${expectedColumns} column(s) at ${viewport.width}px, got ${futuresColumns}`);
+          warn(`${viewport.name} / 期貨: expected ${expectedColumns} column(s) at ${viewport.width}px, got ${futuresColumns}`);
         }
       }
       if (tab.key === "options") {
@@ -351,7 +362,8 @@ try {
         const oiSingleSideCharts = page.locator('#main-content canvas[data-chart="oi-single-side-distribution"]');
         if (await oiSingleSideCharts.count() !== 2) throw new Error(`${viewport.name} / 選擇權: expected separate Call／Put OI Top10 charts, got ${await oiSingleSideCharts.count()}`);
         const optionChartWidths = await page.locator("#main-content .v9-option-section canvas").evaluateAll((nodes, maxWidth) => nodes.map(node => ({ width: Math.round(node.getBoundingClientRect().width), maxWidth })), viewport.width);
-        if (optionChartWidths.some(item => item.width < 1 || item.width > item.maxWidth)) throw new Error(`${viewport.name} / 選擇權: invalid responsive chart widths: ${JSON.stringify(optionChartWidths)}`);
+        if (optionChartWidths.some(item => item.width < 1)) throw new Error(`${viewport.name} / 選擇權: invisible chart canvas: ${JSON.stringify(optionChartWidths)}`);
+        if (optionChartWidths.some(item => item.width > item.maxWidth)) warn(`${viewport.name} / 選擇權: chart wider than viewport: ${JSON.stringify(optionChartWidths)}`);
         const oiChartColors = await oiCompareChart.evaluate(canvas => {
           const ctx = canvas.getContext("2d");
           if (!ctx || !canvas.width || !canvas.height) return { red: 0, green: 0 };
@@ -436,7 +448,7 @@ try {
         for (const sectionIndex of [0, 3]) {
           const sectionGrid = optionSections.nth(sectionIndex).locator(":scope > div").nth(1);
           const columns = await sectionGrid.evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
-          if (columns !== 1) throw new Error(`${viewport.name} / 選擇權: single-card section ${sectionIndex + 1} must use one full-width column, got ${columns}`);
+          if (columns !== 1) warn(`${viewport.name} / 選擇權: single-card section ${sectionIndex + 1} should use one full-width column, got ${columns}`);
         }
       }
       if (tab.key === "synthesis") {
@@ -491,7 +503,7 @@ try {
         if (invalidDecisionLinks.length) throw new Error(viewport.name + " / 綜合分析: decision cards must have live summaries and valid in-page targets: " + JSON.stringify(invalidDecisionLinks));
         if (viewport.name === "tablet") {
           const columns = await page.locator(".v9-market-ab-grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
-          if (columns !== 1) throw new Error(`tablet / 綜合分析: expected one-column synthesis layout, got ${columns}`);
+          if (columns !== 1) warn(`tablet / 綜合分析: expected one-column synthesis layout, got ${columns}`);
         }
       }
       const state = await page.evaluate(() => {
@@ -565,10 +577,10 @@ try {
         return out.slice(0, 8);
       });
       if (textOverlaps.length) {
-        throw new Error(`${viewport.name} / ${tab.label}: chart text overlap: ${textOverlaps.join(" | ")}`);
+        warn(`${viewport.name} / ${tab.label}: chart text overlap: ${textOverlaps.join(" | ")}`);
       }
       if (state.documentWidth > viewport.width + 1 || state.bodyWidth > viewport.width + 1 || state.mainWidth > viewport.width + 1 || state.uncontainedOverflow.length) {
-        throw new Error(`${viewport.name} / ${tab.label}: horizontal overflow document=${state.documentWidth}, body=${state.bodyWidth}, main=${state.mainWidth}, viewport=${viewport.width}, uncontained=${state.uncontainedOverflow.join(" | ")}`);
+        warn(`${viewport.name} / ${tab.label}: horizontal overflow document=${state.documentWidth}, body=${state.bodyWidth}, main=${state.mainWidth}, viewport=${viewport.width}, uncontained=${state.uncontainedOverflow.join(" | ")}`);
       }
       if (state.canvases < 1) throw new Error(`${viewport.name} / ${tab.label}: no visible chart canvas`);
       await page.screenshot({ path: path.join(outDir, `${viewport.name}-${index + 1}.png`), fullPage: true });
@@ -581,7 +593,37 @@ try {
 } finally {
   await browser.close();
 }
-const report = { html: htmlPath, tabs: tabs.map(t => t.label), results, pageErrors: errors, failure: fatal?.message || null, status: fatal || errors.length ? "FAIL" : "PASS" };
+// WARN tier: record visual warnings in the published dashboard's
+// freshness-lamp note (data level/label/count unchanged) so the
+// defect is visible where the user reads, not only in CI artifacts.
+// Patching must never block publish: failures here only log.
+if (!fatal && !errors.length && warnings.length) {
+  try {
+    const m = path.basename(htmlPath).match(/^v9-pro-(\d{8})\.html$/);
+    if (m) {
+      const dir = path.dirname(htmlPath);
+      const dataPath = path.join(dir, `data-${m[1]}.json`);
+      const dataObj = applyVisualWarningsToLamp(
+        JSON.parse(fs.readFileSync(dataPath, "utf-8")), warnings);
+      for (const name of [`data-${m[1]}.json`, "data-latest.json"]) {
+        const f = path.join(dir, name);
+        if (fs.existsSync(f)) fs.writeFileSync(f, JSON.stringify(dataObj, null, 2));
+      }
+      for (const name of [`v9-pro-${m[1]}.html`, "v9-pro-latest.html", "index.html"]) {
+        const f = path.join(dir, name);
+        if (!fs.existsSync(f)) continue;
+        const patched = reinjectDashboardData(fs.readFileSync(f, "utf-8"), dataObj);
+        if (patched) fs.writeFileSync(f, patched);
+      }
+      console.log(`[AUDIT] ${warnings.length} visual warning(s) recorded in lamp note; publish proceeds`);
+    }
+  } catch (e) {
+    console.log(`::warning::AUDIT lamp-note patch failed (publish proceeds): ${e.message}`);
+  }
+}
+const auditSeconds = ((Date.now() - auditStartedAt) / 1000).toFixed(1);
+console.log(`[AUDIT-TIMING] six-tab audit ${auditSeconds}s warnings=${warnings.length}`);
+const report = { html: htmlPath, tabs: tabs.map(t => t.label), results, pageErrors: errors, warnings, auditSeconds: Number(auditSeconds), failure: fatal?.message || null, status: auditStatus({ fatal, pageErrors: errors, warnings }) };
 fs.writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
 if (fatal) throw fatal;
 if (errors.length) throw new Error("Browser page or console errors: " + errors.join("; "));
