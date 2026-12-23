@@ -253,7 +253,12 @@ def _quote_chart_meta(sym: str, expected_date: str) -> dict | None:
 # the HTML and must be decoded with the site's own routine (see
 # _stockq_decode_value). The newest row is intraday: always select the row
 # whose date equals the expected date, never the latest row.
-_STOCKQ_SYMBOLS = {"^N225": "NKY", "^KS11": "KOSPI", "^HSI": "HSI", "000001.SS": "SHCOMP", "399001.SZ": "SICOM"}
+_STOCKQ_SYMBOLS = {"^N225": "NKY", "^KS11": "KOSPI", "^HSI": "HSI", "000001.SS": "SHCOMP", "399001.SZ": "SICOM",
+                   # US indices (2026-12-23: Yahoo ^DJI meta stuck on prior session
+                   # while ^GSPC recovered via chart-meta; StockQ detail pages carry
+                   # all six with exact-date history rows, live-verified vs 12/22 closes)
+                   "^GSPC": "SPX", "^IXIC": "CCMP", "^NDX": "NDX", "^DJI": "INDU",
+                   "^SOX": "SOX", "^VIX": "VIX"}
 _STOCKQ_SOURCE_LABEL = "StockQ 備援（指數明細頁）"
 # Desktop-browser User-Agent, as for the other non-Yahoo requests; the
 # shared HEADERS carry a custom "daily-premarket/1.0" User-Agent.
@@ -442,25 +447,32 @@ def _quote_stockq(symbol: str, expected_date: str) -> dict | None:
         return None
 
 
-def _refresh_stockq_fallback(market_data: dict, expected_asia: dict[str, str | None]) -> None:
-    """Try StockQ detail pages for Asia quotes Yahoo could not make fresh.
+def _refresh_stockq_fallback(market_data: dict, expected_asia: dict[str, str | None],
+                             expected_us_session: str | None = None) -> None:
+    """Try StockQ detail pages for Asia/US index quotes Yahoo could not make fresh.
 
     Runs after the Yahoo chart-meta fallback and before _apply_asia_freshness,
     so a StockQ expected-date close is used as fresh data; when neither source
     has the expected-date close the quote stays unavailable (no lagged
-    retention). All five Asia indices are covered.
+    retention). All five Asia and six US indices are covered.
     """
     pending: dict[str, str] = {}
-    for _, q in market_data.get("亞洲主要指數", []):
-        symbol = q.get("symbol")
-        expected = expected_asia.get(symbol) if symbol in _STOCKQ_SYMBOLS else None
-        if expected and (
-            q.get("price") is None
-            or q.get("date") != expected
-            or q.get("change") is None
-            or q.get("pct") is None
-        ):
-            pending[symbol] = expected
+    for group in ("亞洲主要指數", "美股指數"):
+        for _, q in market_data.get(group, []):
+            symbol = q.get("symbol")
+            if symbol not in _STOCKQ_SYMBOLS:
+                expected = None
+            elif group == "美股指數":
+                expected = expected_us_session
+            else:
+                expected = expected_asia.get(symbol)
+            if expected and (
+                q.get("price") is None
+                or q.get("date") != expected
+                or q.get("change") is None
+                or q.get("pct") is None
+            ):
+                pending[symbol] = expected
     if not pending:
         return
 
@@ -473,30 +485,31 @@ def _refresh_stockq_fallback(market_data: dict, expected_asia: dict[str, str | N
         ))
     fallback = dict(zip(pending.keys(), fetched))
     accepted = 0
-    for _, q in market_data.get("亞洲主要指數", []):
-        symbol = q.get("symbol")
-        expected = pending.get(symbol)
-        if not expected:
-            continue
-        candidate = fallback.get(symbol)
-        if (
-            candidate
-            and candidate.get("price") is not None
-            and candidate.get("date") == expected
-            and candidate.get("change") is not None
-            and candidate.get("pct") is not None
-        ):
-            q.update(candidate)
-            q["fallback_used"] = True
-            q["stockq_fallback"] = True
-            accepted += 1
-            print(f"[INFO] stockq fallback accepted {symbol} date={expected}")
-        else:
-            actual = candidate.get("date") if candidate else "no_quote"
-            print(
-                f"[WARN] stockq fallback not accepted {symbol} "
-                f"expected={expected} actual={actual}"
-            )
+    for group in ("亞洲主要指數", "美股指數"):
+        for _, q in market_data.get(group, []):
+            symbol = q.get("symbol")
+            expected = pending.get(symbol)
+            if not expected:
+                continue
+            candidate = fallback.get(symbol)
+            if (
+                candidate
+                and candidate.get("price") is not None
+                and candidate.get("date") == expected
+                and candidate.get("change") is not None
+                and candidate.get("pct") is not None
+            ):
+                q.update(candidate)
+                q["fallback_used"] = True
+                q["stockq_fallback"] = True
+                accepted += 1
+                print(f"[INFO] stockq fallback accepted {symbol} date={expected}")
+            else:
+                actual = candidate.get("date") if candidate else "no_quote"
+                print(
+                    f"[WARN] stockq fallback not accepted {symbol} "
+                    f"expected={expected} actual={actual}"
+                )
     elapsed = (datetime.now(timezone.utc) - started).total_seconds()
     print(
         f"[TIMING] source=us_market.stockq_fallback elapsed={elapsed:.2f}s "
@@ -847,7 +860,7 @@ def get_all(expected_date: str | None = None) -> dict:
             out[group] = list(ex.map(_fetch_item, items))
 
     _refresh_stale_market_quotes(out, expected_asia, expected_us_session)
-    _refresh_stockq_fallback(out, expected_asia)
+    _refresh_stockq_fallback(out, expected_asia, expected_us_session)
     if "亞洲主要指數" in out:
         out["亞洲主要指數"] = _apply_asia_freshness(out["亞洲主要指數"], expected_asia, previous_asia)
     for group in SESSION_GROUPS:

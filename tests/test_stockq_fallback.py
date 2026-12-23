@@ -1,4 +1,4 @@
-"""StockQ fallback for Asia market-index quotes (Yahoo backup).
+"""StockQ fallback for Asia and US market-index quotes (Yahoo backup).
 
 Replaces the dead Stooq fallback (removed: Stooq answers GitHub Actions
 with a JavaScript bot-verification page, run #230). Fixtures are built from
@@ -395,6 +395,30 @@ class StockqFallbackTests(unittest.TestCase):
                 self.assertIn("StockQ", asia[symbol]["source"])
                 self.assertTrue(asia[symbol]["ok"])
                 self.assertTrue(asia[symbol]["stockq_fallback"])
+
+    def test_us_index_stockq_codes_and_refresh(self):
+        # 2026-12-23: Yahoo ^DJI meta stuck on 12/21 while ^GSPC recovered
+        # via chart-meta. StockQ carries all six US indices; codes verified
+        # live against 12/22 closes (INDU 49,781.23 etc.).
+        from src.sources.us_market import _STOCKQ_SYMBOLS
+        self.assertEqual(
+            {k: _STOCKQ_SYMBOLS[k] for k in
+             ("^GSPC", "^IXIC", "^NDX", "^DJI", "^SOX", "^VIX")},
+            {"^GSPC": "SPX", "^IXIC": "CCMP", "^NDX": "NDX",
+             "^DJI": "INDU", "^SOX": "SOX", "^VIX": "VIX"})
+        stale = _yahoo_quote("^DJI", 49799.80, "2026-12-21")
+        fresh = _yahoo_quote("^GSPC", 7318.07, "2026-12-22")
+        data = {"美股指數": [("S&P 500", fresh), ("Dow Jones", stale)]}
+        candidate = {"symbol": "^DJI", "price": 49781.23, "change": -18.60,
+                     "pct": -0.037, "date": "2026-12-22",
+                     "source": "StockQ 備援（指數明細頁）", "ok": True}
+        with patch("src.sources.us_market._quote_stockq",
+                   return_value=candidate) as fetch:
+            _refresh_stockq_fallback(data, {}, "2026-12-22")
+        fetch.assert_called_once_with("^DJI", "2026-12-22")
+        self.assertEqual(stale["price"], 49781.23)
+        self.assertTrue(stale["stockq_fallback"])
+        self.assertNotIn("fallback_used", fresh)
 
 
 if __name__ == "__main__":

@@ -590,6 +590,8 @@ class USIndexAndContinuousFreshnessTests(unittest.TestCase):
 
         with patch("src.sources.us_market.quote", side_effect=_fake_quote), \
                 patch("src.sources.us_market._quote_chart_meta",
+                      return_value=None), \
+                patch("src.sources.us_market._quote_stockq",
                       return_value=None):
             result = get_all(expected_date="2026-12-22")
         us = dict(result["美股指數"])
