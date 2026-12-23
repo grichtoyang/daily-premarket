@@ -511,3 +511,95 @@ class ADRMarketFreshnessTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class USIndexAndContinuousFreshnessTests(unittest.TestCase):
+    """2026-12-23: S&P/Dow stale closes counted as zero missing."""
+
+    def _rows(self, dates):
+        return [
+            (name, {"symbol": symbol, "price": price, "change": 1.0,
+                    "pct": 0.1, "date": day,
+                    "source": "Yahoo Finance Chart API", "ok": True})
+            for name, symbol, price, day in dates
+        ]
+
+    def test_us_index_previous_session_close_is_unavailable(self):
+        from src.sources.us_market import _apply_session_freshness
+        rows = self._rows([
+            ("S&P 500", "^GSPC", 7349.16, "2026-12-21"),
+            ("Nasdaq Composite", "^IXIC", 24745.98, "2026-12-22"),
+            ("Dow Jones", "^DJI", 49799.80, "2026-12-21"),
+        ])
+        result = _apply_session_freshness(rows, "2026-12-22", "美國")
+        self.assertTrue(result[0][1]["stale"])
+        self.assertIsNone(result[0][1]["price"])
+        self.assertFalse(result[1][1].get("stale", False))
+        self.assertEqual(result[1][1]["price"], 24745.98)
+        self.assertTrue(result[2][1]["stale"])
+        self.assertIsNone(result[2][1]["price"])
+
+    def test_continuous_quote_before_t0_is_stale_at_or_after_t0_passes(self):
+        from src.sources.us_market import _apply_continuous_freshness
+        rows = self._rows([
+            ("S&P500期貨", "ES=F", 7387.75, "2026-12-21"),
+            ("USD/TWD", "TWD=X", 33.08, "2026-12-22"),
+            ("Bitcoin", "BTC-USD", 47480.43, "2026-12-23"),
+            ("黃金期貨", "GC=F", None, None),
+        ])
+        result = _apply_continuous_freshness(rows, "2026-12-22")
+        self.assertTrue(result[0][1]["stale"])
+        self.assertIsNone(result[0][1]["price"])
+        self.assertFalse(result[1][1].get("stale", False))
+        self.assertFalse(result[2][1].get("stale", False))
+        # Missing price stays fillable by same-T0 protect merge.
+        self.assertFalse(result[3][1].get("stale", False))
+
+    def test_get_all_rejects_stale_us_index_and_recovers_via_chart_meta(self):
+        def _fake_quote(symbol, expected_date=None):
+            if symbol == "^GSPC":
+                return {"symbol": symbol, "price": 7349.16, "change": 47.83,
+                        "pct": 0.66, "date": "2026-12-21", "source": "mock",
+                        "ok": False}
+            return {"symbol": symbol, "price": 100.0, "change": 1.0,
+                    "pct": 1.0, "date": expected_date or "2026-12-22",
+                    "source": "mock", "ok": True}
+
+        fresh = {"symbol": "^GSPC", "price": 7400.0, "change": 50.84,
+                 "pct": 0.69, "date": "2026-12-22",
+                 "source": "Yahoo Finance Chart API daily-bar fallback",
+                 "ok": True}
+        with patch("src.sources.us_market.quote", side_effect=_fake_quote), \
+                patch("src.sources.us_market._quote_chart_meta",
+                      return_value=fresh):
+            result = get_all(expected_date="2026-12-22")
+        sp = dict(result["美股指數"])["S&P 500"]
+        self.assertEqual(sp["price"], 7400.0)
+        self.assertEqual(sp["date"], "2026-12-22")
+        self.assertTrue(sp["fallback_used"])
+
+    def test_get_all_stale_us_index_without_fallback_counts_missing(self):
+        def _fake_quote(symbol, expected_date=None):
+            if symbol in ("^GSPC", "^DJI"):
+                return {"symbol": symbol, "price": 100.0, "change": 1.0,
+                        "pct": 1.0, "date": "2026-12-21", "source": "mock",
+                        "ok": False}
+            return {"symbol": symbol, "price": 100.0, "change": 1.0,
+                    "pct": 1.0, "date": expected_date or "2026-12-22",
+                    "source": "mock", "ok": True}
+
+        with patch("src.sources.us_market.quote", side_effect=_fake_quote), \
+                patch("src.sources.us_market._quote_chart_meta",
+                      return_value=None):
+            result = get_all(expected_date="2026-12-22")
+        us = dict(result["美股指數"])
+        for name in ("S&P 500", "Dow Jones"):
+            self.assertTrue(us[name]["stale"])
+            self.assertIsNone(us[name]["price"])
+        from src.fetch_data import _market_coverage, _quote_stale_note
+        _, unavailable = _market_coverage(result)
+        self.assertTrue(any("^GSPC" in item for item in unavailable))
+        self.assertTrue(any("^DJI" in item for item in unavailable))
+        note = _quote_stale_note(result)
+        self.assertIn("QUOTE_STALE_SYMBOLS:^GSPC", note)
+        self.assertIn("QUOTE_STALE_SYMBOLS:^DJI", note)

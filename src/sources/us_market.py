@@ -164,7 +164,10 @@ def _quote_attempt(sym: str, expected_date: str | None, host: str, attempt: int)
             prev_c = pts[-2][1]
             out["change"] = last_c - prev_c
             out["pct"] = (last_c - prev_c) / prev_c * 100 if prev_c else None
-        out["ok"] = out["change"] is not None and out["pct"] is not None
+        out["ok"] = (
+            out["change"] is not None and out["pct"] is not None
+            and (expected_date is None or out["date"] == expected_date)
+        )
     except Exception as e:  # noqa: BLE001
         print(f"[WARN] yahoo {sym} failed (attempt {attempt}/{len(QUOTE_HOSTS)} {host}): {e}")
     return out
@@ -665,23 +668,30 @@ def _expected_us_session_date(now: datetime | None = None) -> str:
     return _expected_exchange_session_date("NYSE", "America/New_York", now)
 
 
-def _apply_adr_freshness(rows: list[tuple], expected_session: str | None) -> list[tuple]:
-    """Reject ADR quotes not dated on the latest fully closed US equity session."""
+def _apply_session_freshness(rows: list[tuple], expected_session: str | None,
+                             market_label: str = "美國") -> list[tuple]:
+    """Reject quotes not dated on the expected fully closed US equity session.
+
+    Applies to every NYSE-session group （美股指數 and 台灣相關ADR alike).
+    2026-12-23: S&P 500 / Dow Jones carried 2026-12-21 closes in the
+    T0=2026-12-22 report and counted as zero missing because only Asia
+    and ADR rows had a freshness gate; the US index group had none.
+    """
     for name, q in rows:
         actual_date = q.get("date")
         if q.get("price") is None:
             # A missing quote is also authoritative unavailable. Mark it stale so
             # same-T0 merge cannot silently refill an older ADR value.
             if expected_session is None:
-                reason = f"{name}本次未取得報價，且無法驗證美國交易日（交易日曆不可用）"
+                reason = f"{name}本次未取得報價，且無法驗證{market_label}交易日（交易日曆不可用）"
             else:
-                reason = f"{name}本次未取得可驗證報價（美國最近已收盤交易日 {expected_session}）"
+                reason = f"{name}本次未取得可驗證報價（{market_label}最近已收盤交易日 {expected_session}）"
         elif expected_session and actual_date == expected_session:
             continue
         elif expected_session is None:
-            reason = f"{name}無法驗證美國交易日（交易日曆不可用）"
+            reason = f"{name}無法驗證{market_label}交易日（交易日曆不可用）"
         else:
-            reason = f"{name}資料日期 {actual_date or '缺失'} 與美國最近已收盤交易日 {expected_session} 不一致"
+            reason = f"{name}資料日期 {actual_date or '缺失'} 與{market_label}最近已收盤交易日 {expected_session} 不一致（寧可缺失，不沿用過時數據，已排除）"
         q["stale"] = True
         q["stale_reason"] = reason
         q["price"] = None
@@ -691,6 +701,44 @@ def _apply_adr_freshness(rows: list[tuple], expected_session: str | None) -> lis
         q["source"] = f"Yahoo Finance Chart API（{reason}，已排除）"
     return rows
 
+
+def _apply_adr_freshness(rows: list[tuple], expected_session: str | None) -> list[tuple]:
+    """Reject ADR quotes not dated on the latest fully closed US equity session."""
+    return _apply_session_freshness(rows, expected_session, "美國")
+
+
+# Groups quoted around the clock （期貨/FX/商品/BTC): their exchange-local
+# date legitimately runs at or after T0 at report time, so the gate is a
+# floor, not an exact session. A date before T0 is a stale vendor payload.
+CONTINUOUS_GROUPS = ("美股指數期貨", "主要匯率", "原油黃金Bitcoin")
+SESSION_GROUPS = ("美股指數", "台灣相關ADR")
+
+
+def _apply_continuous_freshness(rows: list[tuple], floor_date: str | None) -> list[tuple]:
+    """Reject continuous-market quotes dated before T0 (stale payload).
+
+    A missing price is left alone: same-T0 protect merge may still fill it
+    from the published report. A present price with an old (or missing)
+    date is authoritative stale and must not be carried or counted fresh.
+    """
+    if floor_date is None:
+        return rows
+    for name, q in rows:
+        if q.get("price") is None:
+            continue
+        actual_date = q.get("date")
+        if actual_date and actual_date >= floor_date:
+            continue
+        reason = (f"{name}資料日期 {actual_date or '缺失'} 早於 T0 {floor_date}"
+                  "（寧可缺失，不沿用過時數據，已排除）")
+        q["stale"] = True
+        q["stale_reason"] = reason
+        q["price"] = None
+        q["change"] = None
+        q["pct"] = None
+        q["ok"] = False
+        q["source"] = f"Yahoo Finance Chart API（{reason}，已排除）"
+    return rows
 
 
 def _refresh_stale_market_quotes(
@@ -705,7 +753,7 @@ def _refresh_stale_market_quotes(
             symbol = q.get("symbol")
             if group == "亞洲主要指數":
                 expected = expected_asia.get(symbol)
-            elif group == "台灣相關ADR":
+            elif group in SESSION_GROUPS:
                 expected = expected_us_session
             else:
                 continue
@@ -772,9 +820,16 @@ def get_all(expected_date: str | None = None) -> dict:
     previous_asia = _previous_asia_session_dates(expected_asia)
     print(f"[INFO] asia expected sessions t0={expected_date} expected={expected_asia} previous={previous_asia}")
     try:
-        expected_us_session = _expected_us_session_date(now_utc)
+        # Anchor to T0 like Asia: the US session dated T0 closes before the
+        # next Taiwan morning report, and a delayed/historical rerun must
+        # not demand a session newer than T0. Without T0, wall clock.
+        if expected_date is not None:
+            expected_us_session = _expected_exchange_session_on_or_before(
+                "NYSE", expected_date)
+        else:
+            expected_us_session = _expected_us_session_date(now_utc)
     except Exception as e:  # noqa: BLE001
-        print(f"[WARN] NYSE calendar unavailable; ADR freshness fails closed: {e}")
+        print(f"[WARN] NYSE calendar unavailable; US session freshness fails closed: {e}")
         expected_us_session = None
 
     out: dict = {}
@@ -784,7 +839,7 @@ def get_all(expected_date: str | None = None) -> dict:
                 name, symbol = item
                 if group == "亞洲主要指數":
                     expected = expected_asia.get(symbol)
-                elif group == "台灣相關ADR":
+                elif group in SESSION_GROUPS:
                     expected = expected_us_session
                 else:
                     expected = None
@@ -795,8 +850,13 @@ def get_all(expected_date: str | None = None) -> dict:
     _refresh_stockq_fallback(out, expected_asia)
     if "亞洲主要指數" in out:
         out["亞洲主要指數"] = _apply_asia_freshness(out["亞洲主要指數"], expected_asia, previous_asia)
-    if "台灣相關ADR" in out:
-        out["台灣相關ADR"] = _apply_adr_freshness(out["台灣相關ADR"], expected_us_session)
+    for group in SESSION_GROUPS:
+        if group in out:
+            out[group] = _apply_session_freshness(
+                out[group], expected_us_session, "美國")
+    for group in CONTINUOUS_GROUPS:
+        if group in out:
+            out[group] = _apply_continuous_freshness(out[group], expected_date)
     return out
 
 # ---- 相容舊介面 (分析層/舊報表用) ----

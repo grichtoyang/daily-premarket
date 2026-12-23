@@ -37,6 +37,19 @@ class TestOiConcentrationConsistency(unittest.TestCase):
         self.assertIn('farNotes', chart)
         self.assertIn('"現價"', chart)
 
+    def test_oi_chart_labels_use_collision_avoidance(self):
+        # 2026-12-23 V9 #875: mobile 現價 marker label overprinted the
+        # Put OI legend (14x7px) and the audit blocked publishing. Both
+        # OI charts must route legend/marker/value/far-note labels through
+        # the shared collision-avoidance placer, not fixed rows.
+        self.assertIn('function v9PlaceLabels(', TEMPLATE)
+        compare = TEMPLATE[TEMPLATE.index('function OiCompareChart'):]
+        compare = compare[:compare.index('function Ct(')]
+        self.assertIn('v9PlaceLabels(ctx,chartLabels)', compare)
+        single = TEMPLATE[TEMPLATE.index('function Ct('):]
+        single = single[:single.index('function Nt(')]
+        self.assertIn('v9PlaceLabels(t,chartLabels)', single)
+
     def test_chart_note_explains_top4_and_far_strikes(self):
         self.assertIn('各前四大 OI 集中履約價（與下方標籤相同）', TEMPLATE)
         self.assertIn('距現價逾 25% 的遠履約價畫在圖緣並標示', TEMPLATE)

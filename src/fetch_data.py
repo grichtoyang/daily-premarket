@@ -1068,6 +1068,20 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                 )
                 if _adr_stale_row:
                     old = None
+                # Same rule for every other quote group （美股指數/期貨/匯率/
+                # 原油黃金Bitcoin): a row this run rejected as stale is
+                # authoritative unavailable; never refill it from the
+                # published same-T0 report (2026-12-23 S&P/Dow stale close
+                # counted as zero missing). Section match is exact because
+                # 美股指數期貨 contains 美股指數 as a substring.
+                _quote_stale_row = (
+                    any(part in {"美股指數", "美股指數期貨", "主要匯率",
+                                 "原油黃金Bitcoin"} for part in hkey if part)
+                    and len(cells) > 1
+                    and f"<!-- QUOTE_STALE_SYMBOLS:{cells[1]} -->" in new_text
+                )
+                if _quote_stale_row:
+                    old = None
                 # Settled-expiry walls are stale for the next session even
                 # though they were published under the same T0 earlier that
                 # day. When this run declares walls unavailable because the
@@ -1387,6 +1401,29 @@ def _adr_stale_note(mk: dict) -> str | None:
     )
     marker = "\n".join(f"<!-- ADR_STALE_SYMBOLS:{symbol} -->" for symbol in symbols)
     return (f"台灣相關 ADR 新鮮度異常，已排除舊行情：{details}\n{marker}")
+
+
+def _quote_stale_note(mk: dict) -> str | None:
+    """Describe non-Asia/ADR quotes rejected by the freshness gates.
+
+    The QUOTE_STALE_SYMBOLS markers let merge_same_t0 keep those rows
+    unavailable instead of refilling the published stale values.
+    """
+    stale = []
+    for group in ("美股指數", "美股指數期貨", "主要匯率", "原油黃金Bitcoin"):
+        for name, q in mk.get(group) or []:
+            if q.get("stale"):
+                stale.append((group, name, q.get("symbol"), q.get("date"),
+                              q.get("stale_reason")))
+    if not stale:
+        return None
+    symbols = [symbol for _, _, symbol, _, _ in stale if symbol]
+    details = "；".join(
+        f"{group} {name}（{symbol}，資料日期 {date or MISSING}；{reason or '新鮮度驗證失敗'}）"
+        for group, name, symbol, date, reason in stale
+    )
+    marker = "\n".join(f"<!-- QUOTE_STALE_SYMBOLS:{symbol} -->" for symbol in symbols)
+    return (f"重要市場新鮮度異常，已排除舊行情：{details}\n{marker}")
 
 
 def _top10_all_baseline_line(label: str, data: dict,
@@ -1769,6 +1806,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         A("")
     _asia_note = _asia_stale_note(mk, t0)
     _adr_note = _adr_stale_note(mk)
+    _quote_note = _quote_stale_note(mk)
     titles = {"美股指數": ("美股指數", "收盤／最新值"), "亞洲主要指數": ("亞洲主要指數", "收盤／最新值"),
               "美股指數期貨": ("美股指數期貨", "最新值"), "主要匯率": ("主要匯率", "最新值"),
               "台灣相關ADR": ("台灣相關ADR", "收盤／最新值"), "原油黃金Bitcoin": ("原油黃金Bitcoin", "收盤／最新值")}
@@ -2699,6 +2737,8 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         A(f"- 註記：{_asia_note}")
     if _adr_note:
         A(f"- 註記：{_adr_note}")
+    if _quote_note:
+        A(f"- 註記：{_quote_note}")
     for n in s["notes"]:
         A(f"- 註記：{n}")
     for n in fx.get("notes", []):
