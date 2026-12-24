@@ -3719,7 +3719,7 @@
     "data_freshness": {
       "level": "yellow",
       "label": "零缺失（部分資料使用備援來源）",
-      "summary": "技術歷史：FinMind 備援，最新 2026-12-23；亞洲指數：部分收盤由 StockQ 備援（預期日期已核對）；上櫃資料：TPEx OpenAPI 備援補齊（日期已核對）；美債殖利率：Treasury yield.xml 備援；版面警告 3 項（視覺瑕疵，不影響資料，待修）：desktop / 總覽: chart text overlap: svg \"VAL 37,310\" x \"↓ Put Wall 30,600 (-19.82%)\" (64x22px) | svg \"↓ Put Wall 30,600 (-19.82%)\" x \"主目\" (25x22px) | svg \"L\" x \"12-23 13:40\" (7x2px)；另 2 項見 audit report",
+      "summary": "技術歷史：FinMind 備援，最新 2026-12-23；亞洲指數：部分收盤由 StockQ 備援（預期日期已核對）；上櫃資料：TPEx OpenAPI 備援補齊（日期已核對）；美債殖利率：Treasury yield.xml 備援；版面警告 1 項（視覺瑕疵，不影響資料，待修）：desktop / 總覽: chart text overlap: svg \"L\" x \"12-23 13:40\" (7x2px)",
       "items": [
         {
           "label": "計畫錨點",
@@ -3779,14 +3779,12 @@
         {
           "label": "版面警告",
           "status": "visual_warning",
-          "detail": "desktop / 總覽: chart text overlap: svg \"VAL 37,310\" x \"↓ Put Wall 30,600 (-19.82%)\" (64x22px) | svg \"↓ Put Wall 30,600 (-19.82%)\" x \"主目\" (25x22px) | svg \"L\" x \"12-23 13:40\" (7x2px) | tablet / 總覽: chart text overlap: svg \"VAL 37,310\" x \"↓ Put Wall 30,600 (-19.82%)\" (64x22px) | svg \"↓ Put Wall 30,600 (-19.82%)\" x \"主目\" (25x22px) | mobile / 總覽: chart text overlap: svg \"VAL 37,310\" x \"↓ Put Wall 30,600 (-19.82%)\" (28x10px) | svg \"↓ Put Wall 30,600 (-19.82%)\" x \"主目\" (11x10px)"
+          "detail": "desktop / 總覽: chart text overlap: svg \"L\" x \"12-23 13:40\" (7x2px)"
         }
       ],
       "real_missing_count": 0,
       "visual_warnings": [
-        "desktop / 總覽: chart text overlap: svg \"VAL 37,310\" x \"↓ Put Wall 30,600 (-19.82%)\" (64x22px) | svg \"↓ Put Wall 30,600 (-19.82%)\" x \"主目\" (25x22px) | svg \"L\" x \"12-23 13:40\" (7x2px)",
-        "tablet / 總覽: chart text overlap: svg \"VAL 37,310\" x \"↓ Put Wall 30,600 (-19.82%)\" (64x22px) | svg \"↓ Put Wall 30,600 (-19.82%)\" x \"主目\" (25x22px)",
-        "mobile / 總覽: chart text overlap: svg \"VAL 37,310\" x \"↓ Put Wall 30,600 (-19.82%)\" (28x10px) | svg \"↓ Put Wall 30,600 (-19.82%)\" x \"主目\" (11x10px)"
+        "desktop / 總覽: chart text overlap: svg \"L\" x \"12-23 13:40\" (7x2px)"
       ]
     },
     "plan_review": {
@@ -4299,17 +4297,6 @@
           "avg_overshoot_pts": 532.2
         },
         "by_source": {
-          "多週期轉折": {
-            "n_levels": 17,
-            "n_touched": 9,
-            "untouched": 8,
-            "reversed": 2,
-            "broken": 7,
-            "pierced": 8,
-            "reversal_rate": 22.2,
-            "break_rate": 77.8,
-            "avg_overshoot_pts": 539.6
-          },
           "日盤高/低": {
             "n_levels": 8,
             "n_touched": 5,
@@ -4321,16 +4308,16 @@
             "break_rate": 80,
             "avg_overshoot_pts": 420.6
           },
-          "前週高/低": {
-            "n_levels": 6,
-            "n_touched": 2,
-            "untouched": 4,
-            "reversed": 0,
-            "broken": 2,
-            "pierced": 2,
-            "reversal_rate": 0,
-            "break_rate": 100,
-            "avg_overshoot_pts": 532.5
+          "多週期轉折": {
+            "n_levels": 17,
+            "n_touched": 9,
+            "untouched": 8,
+            "reversed": 2,
+            "broken": 7,
+            "pierced": 8,
+            "reversal_rate": 22.2,
+            "break_rate": 77.8,
+            "avg_overshoot_pts": 539.6
           },
           "多週期MA": {
             "n_levels": 11,
@@ -4343,17 +4330,6 @@
             "break_rate": 75,
             "avg_overshoot_pts": 521.4
           },
-          "Max Pain": {
-            "n_levels": 4,
-            "n_touched": 2,
-            "untouched": 2,
-            "reversed": 0,
-            "broken": 2,
-            "pierced": 2,
-            "reversal_rate": 0,
-            "break_rate": 100,
-            "avg_overshoot_pts": 494.5
-          },
           "多週期結構突破": {
             "n_levels": 8,
             "n_touched": 4,
@@ -4365,16 +4341,27 @@
             "break_rate": 100,
             "avg_overshoot_pts": 661
           },
-          "選擇權牆": {
-            "n_levels": 5,
-            "n_touched": 3,
+          "Max Pain": {
+            "n_levels": 4,
+            "n_touched": 2,
             "untouched": 2,
             "reversed": 0,
-            "broken": 3,
-            "pierced": 3,
+            "broken": 2,
+            "pierced": 2,
             "reversal_rate": 0,
             "break_rate": 100,
-            "avg_overshoot_pts": 591.7
+            "avg_overshoot_pts": 494.5
+          },
+          "前週高/低": {
+            "n_levels": 6,
+            "n_touched": 2,
+            "untouched": 4,
+            "reversed": 0,
+            "broken": 2,
+            "pierced": 2,
+            "reversal_rate": 0,
+            "break_rate": 100,
+            "avg_overshoot_pts": 532.5
           },
           "跳空缺口": {
             "n_levels": 6,
@@ -4387,16 +4374,16 @@
             "break_rate": 100,
             "avg_overshoot_pts": 447.9
           },
-          "夜盤高/低": {
-            "n_levels": 11,
-            "n_touched": 7,
-            "untouched": 4,
-            "reversed": 2,
-            "broken": 5,
-            "pierced": 7,
-            "reversal_rate": 28.6,
-            "break_rate": 71.4,
-            "avg_overshoot_pts": 544.7
+          "選擇權牆": {
+            "n_levels": 5,
+            "n_touched": 3,
+            "untouched": 2,
+            "reversed": 0,
+            "broken": 3,
+            "pierced": 3,
+            "reversal_rate": 0,
+            "break_rate": 100,
+            "avg_overshoot_pts": 591.7
           },
           "前日高/低/收": {
             "n_levels": 9,
@@ -4408,6 +4395,28 @@
             "reversal_rate": 33.3,
             "break_rate": 66.7,
             "avg_overshoot_pts": 654.7
+          },
+          "夜盤高/低": {
+            "n_levels": 11,
+            "n_touched": 7,
+            "untouched": 4,
+            "reversed": 2,
+            "broken": 5,
+            "pierced": 7,
+            "reversal_rate": 28.6,
+            "break_rate": 71.4,
+            "avg_overshoot_pts": 544.7
+          },
+          "量價（VWAP）": {
+            "n_levels": 8,
+            "n_touched": 5,
+            "untouched": 3,
+            "reversed": 1,
+            "broken": 4,
+            "pierced": 5,
+            "reversal_rate": 20,
+            "break_rate": 80,
+            "avg_overshoot_pts": 540.6
           },
           "量價（價值區）": {
             "n_levels": 9,
@@ -4431,16 +4440,16 @@
             "break_rate": 66.7,
             "avg_overshoot_pts": 525.4
           },
-          "量價（VWAP）": {
-            "n_levels": 8,
-            "n_touched": 5,
+          "量價（POC）": {
+            "n_levels": 5,
+            "n_touched": 2,
             "untouched": 3,
             "reversed": 1,
-            "broken": 4,
-            "pierced": 5,
-            "reversal_rate": 20,
-            "break_rate": 80,
-            "avg_overshoot_pts": 540.6
+            "broken": 1,
+            "pierced": 2,
+            "reversal_rate": 50,
+            "break_rate": 50,
+            "avg_overshoot_pts": 648.5
           },
           "整數關卡": {
             "n_levels": 12,
@@ -4452,17 +4461,6 @@
             "reversal_rate": 33.3,
             "break_rate": 66.7,
             "avg_overshoot_pts": 500.7
-          },
-          "量價（POC）": {
-            "n_levels": 5,
-            "n_touched": 2,
-            "untouched": 3,
-            "reversed": 1,
-            "broken": 1,
-            "pierced": 2,
-            "reversal_rate": 50,
-            "break_rate": 50,
-            "avg_overshoot_pts": 648.5
           },
           "Gamma Flip": {
             "n_levels": 2,
@@ -4497,17 +4495,6 @@
             "break_rate": 80,
             "avg_overshoot_pts": 594.9
           },
-          "前月高/低": {
-            "n_levels": 1,
-            "n_touched": 1,
-            "untouched": 0,
-            "reversed": 1,
-            "broken": 0,
-            "pierced": 1,
-            "reversal_rate": 100,
-            "break_rate": 0,
-            "avg_overshoot_pts": 460.4
-          },
           "量價（爆量日）": {
             "n_levels": 4,
             "n_touched": 2,
@@ -4518,6 +4505,17 @@
             "reversal_rate": 100,
             "break_rate": 0,
             "avg_overshoot_pts": 406.7
+          },
+          "前月高/低": {
+            "n_levels": 1,
+            "n_touched": 1,
+            "untouched": 0,
+            "reversed": 1,
+            "broken": 0,
+            "pierced": 1,
+            "reversal_rate": 100,
+            "break_rate": 0,
+            "avg_overshoot_pts": 460.4
           },
           "均線": {
             "n_levels": 9,
@@ -6204,7 +6202,7 @@
       "date": "2026-12-23",
       "contract_month": "202701",
       "cache_days": 35,
-      "elapsed_s": 3
+      "elapsed_s": 0
     },
     "mtf_structure": {
       "status": "ok",
@@ -10642,7 +10640,7 @@
         }
       ],
       "alignment": "日盤週期背離：[60]分K多頭、[15]分K空頭，大小週期方向不一致",
-      "elapsed_s": 0.024,
+      "elapsed_s": 0.018,
       "caveat": "盤後證據：台指期近月5分K快取計算，日盤與前一夜盤（T0前晚15:00→T0 05:00）分開、換月分段；當晚夜盤逐筆檔於建置時尚未公布，不以舊夜盤冒充當晚；不進Bias、不改劇本，預測力前瞻驗證中"
     },
     "institutional_series": {
@@ -11294,9 +11292,9 @@
           0.062,
           0.2708,
           -0.2016,
-          0.3772,
-          0.1634,
-          0.0533
+          0.3781,
+          0.1601,
+          0.0425
         ],
         [
           0.4462,
@@ -11304,9 +11302,9 @@
           0.2428,
           0.4541,
           -0.0967,
-          0.4542,
-          0.31,
-          0.1712
+          0.3813,
+          0.2997,
+          0.1359
         ],
         [
           0.062,
@@ -11314,9 +11312,9 @@
           1,
           0.71,
           -0.6654,
-          0.6758,
-          0.3992,
-          0.4923
+          0.6813,
+          0.3968,
+          0.4807
         ],
         [
           0.2708,
@@ -11324,9 +11322,9 @@
           0.71,
           1,
           -0.5729,
-          0.7163,
-          0.5192,
-          0.4755
+          0.7199,
+          0.516,
+          0.463
         ],
         [
           -0.2016,
@@ -11334,38 +11332,38 @@
           -0.6654,
           -0.5729,
           1,
-          -0.6827,
-          -0.4807,
-          -0.4332
+          -0.6856,
+          -0.4809,
+          -0.4317
         ],
         [
-          0.3772,
-          0.4542,
-          0.6758,
-          0.7163,
-          -0.6827,
+          0.3781,
+          0.3813,
+          0.6813,
+          0.7199,
+          -0.6856,
           1,
-          0.8432,
-          0.8274
+          0.8395,
+          0.8167
         ],
         [
-          0.1634,
-          0.31,
-          0.3992,
-          0.5192,
-          -0.4807,
-          0.8432,
+          0.1601,
+          0.2997,
+          0.3968,
+          0.516,
+          -0.4809,
+          0.8395,
           1,
-          0.9182
+          0.916
         ],
         [
-          0.0533,
-          0.1712,
-          0.4923,
-          0.4755,
-          -0.4332,
-          0.8274,
-          0.9182,
+          0.0425,
+          0.1359,
+          0.4807,
+          0.463,
+          -0.4317,
+          0.8167,
+          0.916,
           1
         ]
       ],
