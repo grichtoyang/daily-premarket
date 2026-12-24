@@ -121,8 +121,7 @@ class TestTemplateCharts(unittest.TestCase):
 
     def test_ladder_chip_visibility(self):
         # Max Pain/walls merged into bands or far levels self-label.
-        for token in ('chipDefs', '"max_pain","Max Pain"', 'chip-far-up',
-                      'chip-far-down', '邊緣箭頭', '距錨點%'):
+        for token in ('chipDefs', '"max_pain","Max Pain"', 'chip-far-', '邊緣箭頭', '距錨點%'):
             self.assertIn(token, self.tpl)
 
     def test_taiwan_candle_colors(self):

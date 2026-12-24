@@ -210,6 +210,39 @@ try {
         if (!variantCheck.shown || !variantCheck.badge) {
           throw new Error(`${viewport.name} / 總覽: measuring variant cards not labelled: ${JSON.stringify(variantCheck)}`);
         }
+        // Ladder label guardrails (2026-12-24): capped displacement,
+        // leader line when displaced, label-line association intact.
+        // A label detached from its price line misleads trading, so
+        // violations BLOCK (content), unlike pure overlap warnings.
+        const ladderLabelCheck = await page.evaluate(() => {
+          const labels = [...document.querySelectorAll(
+            "#main-content svg text[data-label-id]")];
+          const leaders = new Set([...document.querySelectorAll(
+            "#main-content svg line[data-leader-for]")]
+            .map(e => e.getAttribute("data-leader-for")));
+          const violations = [];
+          for (const e of labels) {
+            const id = e.getAttribute("data-label-id");
+            const disp = Number(e.getAttribute("data-displacement"));
+            const cap = Number(e.getAttribute("data-label-cap"));
+            const anchorY = Number(e.getAttribute("data-anchor-y"));
+            const labelY = Number(e.getAttribute("data-label-y"));
+            if (!Number.isFinite(disp) || disp > cap + 0.01)
+              violations.push(`${id}: displacement ${disp} > cap ${cap}`);
+            if (Math.abs(Math.abs(labelY - anchorY) - disp) > 4.5
+                && !id.startsWith("chip-far"))
+              violations.push(`${id}: label/anchor mismatch`);
+            const fs = Number(e.getAttribute("data-font-size"));
+            if (!Number.isFinite(fs) || fs < 8.5)
+              violations.push(`${id}: font ${fs}px below readability floor 8.5px`);
+            if (disp > 6 && !leaders.has(id))
+              violations.push(`${id}: displaced ${disp}px without leader line`);
+          }
+          return { n: labels.length, violations };
+        });
+        if (ladderLabelCheck.violations.length) {
+          throw new Error(`${viewport.name} / 總覽: ladder label guardrail violations: ${ladderLabelCheck.violations.join(" | ")}`);
+        }
         if (chipCheck && chipCheck.expected.length
             && (chipCheck.labelled.length !== chipCheck.expected.length
                 || !chipCheck.note)) {
