@@ -135,10 +135,10 @@ try {
           if (!det) return { exists: false };
           const t = det.textContent || "";
           return { exists: true, closed: !det.open,
-            terms: ["P 樞紐","Max Pain","Gamma Flip","VWAP","Bias"].filter(x => t.includes(x)),
+            terms: ["P 樞紐","Max Pain","Gamma Flip","VWAP","Bias","主進 / 主停 / 主目"].filter(x => t.includes(x)),
             overflow: det.scrollWidth > det.clientWidth + 1 };
         });
-        if (!glossCheck.exists || glossCheck.terms.length !== 5) {
+        if (!glossCheck.exists || glossCheck.terms.length !== 6) {
           throw new Error(`${viewport.name} / 總覽: glossary missing/incomplete: ${JSON.stringify(glossCheck)}`);
         }
         if (!glossCheck.closed || glossCheck.overflow) {
@@ -230,7 +230,7 @@ try {
             if (!Number.isFinite(disp) || disp > cap + 0.01)
               violations.push(`${id}: displacement ${disp} > cap ${cap}`);
             if (Math.abs(Math.abs(labelY - anchorY) - disp) > 4.5
-                && !id.startsWith("chip-far"))
+                && !id.startsWith("chip-far") && !id.startsWith("mtf-"))
               violations.push(`${id}: label/anchor mismatch`);
             const fs = Number(e.getAttribute("data-font-size"));
             if (!Number.isFinite(fs) || fs < 8.5)

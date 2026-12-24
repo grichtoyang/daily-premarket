@@ -367,7 +367,7 @@ function v9PlaceSvgLabels(specs,opts){
     w+(ch.charCodeAt(0)>0x2e7f?fs:fs*0.58),0);
   const box=(sp,y,fs,text)=>{
     const w=widthOf(text,fs);
-    const x0=sp.align==="end"?sp.x-w:sp.x;
+    const x0=sp.align==="end"?sp.x-w:sp.align==="center"?sp.x-w/2:sp.x;
     return {x0,x1:x0+w,y0:y-fs,y1:y+2};
   };
   const overlaps=(a,b)=>Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>2
@@ -660,7 +660,7 @@ function v9LadderChart({data:e}){
     p("svg",{viewBox:"0 0 "+W+" "+H,style:{width:"100%",maxWidth:780,height:"auto",display:"block",margin:"0 auto"},
       role:"img","aria-label":"關鍵位階梯圖",children:els}),
     p("div",{className:"text-[10px] leading-[1.6]",style:{color:"#5a718a"},children:
-      "階梯圖：壓力紅/支撐綠，線越粗位階越強，色帶=相鄰位階聚成的關鍵帶，★=共振星等（獨立證據越多星越多，準不準驗證累積中），黃點=劇本位，左側圓點=家族（籌碼紫/技術藍/量價橘/結構灰），主進/主停/主目=主情境、順=順勢情境；籌碼面位階（Call/Put/Gamma Wall、Gamma Flip、Max Pain）圖內以虛線＋標籤標示，超出圖面的牆位以邊緣箭頭標示價位與距錨點%；其餘遠端位階未入圖（見下方展開）。"
+      "階梯圖：壓力紅/支撐綠，線越粗位階越強，色帶=相鄰位階聚成的關鍵帶，★=共振星等（獨立證據越多星越多，準不準驗證累積中），黃點=劇本位，左側圓點=家族（籌碼紫/技術藍/量價橘/結構灰），主進=主情境進場價、主停=主情境停損價、主目=主情境目標價；順進/順停/順目=順勢情境的進場/停損/目標；籌碼面位階（Call/Put/Gamma Wall、Gamma Flip、Max Pain）圖內以虛線＋標籤標示，超出圖面的牆位以邊緣箭頭標示價位與距錨點%；其餘遠端位階未入圖（見下方展開）。"
       +(buckets.length?("橘色橫條=前日量價分布（"+step+"點桶；深橘=價值區VA涵蓋70%量，VAH/VAL為其上下緣，亮橘與虛線=POC最大量價位）"
         +(vwapValue!=null?"；青虛線="+vwapLabel+" "+g(Math.round(vwapValue))+(vwapLabel==="全日VWAP"?"（日+夜盤量加權）":"（夜盤逐筆缺失，僅日盤）")+(vwapValue<lo||vwapValue>hi?"（超出圖面範圍未入圖）":""):"")
         +(nightRaw.length?(showNight?"；淡藍橫條=前一夜盤量價分布（前晚15:00→當日05:00，同量尺，藍虛線=夜盤POC）":"；前一夜盤量價分布目前關閉（上方開關開啟後顯示）"):"；前一夜盤量價 unavailable")+"。"):"前日量價分布 unavailable，僅顯示階梯。")}),
@@ -680,7 +680,8 @@ function v9LadderChart({data:e}){
         ["Fib 回撤","用前波高低點的 38.2%/50%/61.8% 比例推的回檔參考位。量測中。"],
         ["POC","前日成交量最大的價位，量價重心。"],
         ["VAH / VAL","價值區（涵蓋前日 70% 成交量）上下緣，區外常被視為價格被接受/拒絕的分界。量測中。"],
-        ["VWAP","成交量加權平均價，機構成本參考；在其上偏強、之下偏弱。"]
+        ["VWAP","成交量加權平均價，機構成本參考；在其上偏強、之下偏弱。"],
+        ["主進 / 主停 / 主目","階梯圖黃點標記：主情境的進場價 / 停損價 / 目標價；順進 / 順停 / 順目則是順勢情境的進場 / 停損 / 目標。"]
       ].map((r,i)=>p("div",{key:"gl"+i,children:[p("span",{className:"font-bold",style:{color:"#d6e2f0"},children:r[0]+"："}),r[1]]},"glr"+i))})
     ]})
   ]});
@@ -701,9 +702,12 @@ function v9MtfMini({title,frame}){
   const stepX=(right-left)/bars.length,cw=Math.max(1.6,stepX*0.62);
   const x=i=>left+stepX*(i+0.5);
   const els=[];
+  const mtfLabels=[];
   [hi-pad,lo+pad].forEach((v,i)=>{
     els.push(p("line",{x1:left,x2:right,y1:y(v),y2:y(v),stroke:"#1a2a42",strokeWidth:1},"gl"+i));
-    els.push(p("text",{x:right+4,y:y(v)+3.5,fontSize:10,fill:"#5a718a",children:g(Math.round(v))},"gt"+i));
+    mtfLabels.push({id:"mtf-"+title+"-grid"+i,text:g(Math.round(v)),x:right+4,
+      align:"start",desiredY:y(v)+3.5,anchorY:y(v),anchorX:right,
+      color:"#5a718a",fontSize:10,fw:400,priority:2});
   });
   const bbLine=(idx,color,dash)=>{
     const pts=(chart.bb||[]).map((b,i)=>b?x(i).toFixed(1)+","+y(b[idx]).toFixed(1):null).filter(Boolean).join(" ");
@@ -720,15 +724,36 @@ function v9MtfMini({title,frame}){
     if(i<0||i>=bars.length)return;
     const above=kind==="H";
     els.push(p("circle",{cx:x(i),cy:y(price),r:3.2,fill:above?"#ff9f9f":"#7fe3b1",stroke:"#0c1524",strokeWidth:1},"sw"+j));
-    els.push(p("text",{x:x(i),y:y(price)+(above?-7:13),textAnchor:"middle",fontSize:9.5,fontWeight:700,
-      fill:above?"#ff9f9f":"#7fe3b1",children:kind},"st"+j));
+    mtfLabels.push({id:"mtf-"+title+"-swing"+j,text:kind,x:x(i),align:"center",
+      desiredY:y(price)+(above?-7:13),anchorY:y(price),anchorX:x(i),
+      color:above?"#ff9f9f":"#7fe3b1",fontSize:9.5,fw:700,priority:3});
   });
   const first=bars[0],last=bars[bars.length-1];
   const d0=(chart.date_first||"").slice(5),d1=(chart.date_last||"").slice(5);
-  els.push(p("text",{x:left,y:H-6,fontSize:9.5,fill:"#5a718a",
-    children:d0+" "+String(first[0]).slice(0,2)+":"+String(first[0]).slice(2)},"x0"));
-  els.push(p("text",{x:right,y:H-6,textAnchor:"end",fontSize:9.5,fill:"#5a718a",
-    children:d1+" "+String(last[0]).slice(0,2)+":"+String(last[0]).slice(2)},"x1"));
+  mtfLabels.push({id:"mtf-"+title+"-axis0",x:left,align:"start",desiredY:H-6,
+    anchorY:H-6,anchorX:left,color:"#5a718a",fontSize:9.5,fw:400,priority:1,
+    text:d0+" "+String(first[0]).slice(0,2)+":"+String(first[0]).slice(2)});
+  mtfLabels.push({id:"mtf-"+title+"-axis1",x:right,align:"end",desiredY:H-6,
+    anchorY:H-6,anchorX:right,color:"#5a718a",fontSize:9.5,fw:400,priority:1,
+    text:d1+" "+String(last[0]).slice(0,2)+":"+String(last[0]).slice(2)});
+  // All MTF mini labels through the shrink-first placer (2026-12-24:
+  // swing "L" overprinted the end time-axis label "12-23 13:40").
+  // Axis labels win priority; swing labels shrink then displace
+  // (cap 22.5) with a leader back to the swing point.
+  v9PlaceSvgLabels(mtfLabels,{top:0,bottom:H,cap:22.5}).forEach((lb,i)=>{
+    if(lb.displacement>6)
+      els.push(p("line",{x1:lb.anchorX,x2:lb.x,y1:lb.anchorY,y2:lb.labelY-3,
+        stroke:lb.color,strokeWidth:0.8,strokeDasharray:"2 2",opacity:0.7,
+        "data-leader-for":lb.id},"mtf-leader"+i));
+    els.push(p("text",{x:lb.x,y:lb.labelY,
+      textAnchor:lb.align==="end"?"end":lb.align==="center"?"middle":"start",
+      fontSize:lb.fontSize,fontWeight:lb.fw||400,fill:lb.color,
+      "data-label-id":lb.id,"data-anchor-y":lb.anchorY.toFixed(1),
+      "data-label-y":lb.labelY.toFixed(1),
+      "data-displacement":lb.displacement.toFixed(1),
+      "data-label-cap":"22.5","data-font-size":lb.fontSize,
+      children:lb.text},"mtf-lb"+i));
+  });
   return O("div",{className:"rounded-[9px] border p-2",style:{borderColor:"#1e2e47",background:"rgba(12,21,36,0.55)"},children:[
     O("div",{className:"flex items-center justify-between gap-2",children:[
       p("span",{className:"text-[11px] font-bold",style:{color:"#d6e2f0"},children:title}),

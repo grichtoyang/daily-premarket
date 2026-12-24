@@ -105,5 +105,34 @@ console.log("shrink-first PASS disp="+b.displacement+" fs="+b.fontSize+" text="+
         self.assertIn('readability floor 8.5px', AUDIT)
 
 
+
+    def test_mtf_mini_labels_routed_and_axis_overlap_fixed(self):
+        chart = TEMPLATE[TEMPLATE.index('function v9MtfMini'):]
+        chart = chart[:chart.index('function v9FreshnessLight')]
+        self.assertIn('v9PlaceSvgLabels(mtfLabels,{top:0,bottom:H,cap:22.5})', chart)
+        self.assertIn('"mtf-"', chart)
+        self.assertIn('主進 / 主停 / 主目', TEMPLATE)  # glossary definition
+        # 2026-12-24 geometry: swing L desired y~163 over axis label
+        # "12-23 13:40" at y=170 (7x2px overlap warning).
+        result = run_node(r"""
+const specs=[
+ {id:"mtf-axis1",text:"12-23 13:40",x:348,align:"end",desiredY:170,anchorY:170,color:"#5a718a",fontSize:9.5,priority:1},
+ {id:"mtf-swing0",text:"L",x:340,align:"center",desiredY:163,anchorY:150,color:"#7fe3b1",fontSize:9.5,priority:3},
+ {id:"mtf-grid0",text:"38,900",x:352,align:"start",desiredY:23.5,anchorY:20,color:"#5a718a",fontSize:10,priority:2},
+];
+const out=v9PlaceSvgLabels(specs,{top:0,bottom:176,cap:22.5});
+const ov=(a,b)=>Math.min(a.box.x1,b.box.x1)-Math.max(a.box.x0,b.box.x0)>2
+  &&Math.min(a.box.y1,b.box.y1)-Math.max(a.box.y0,b.box.y0)>1;
+for(let i=0;i<out.length;i++)for(let j=i+1;j<out.length;j++)
+  if(ov(out[i],out[j]))throw Error("overlap "+out[i].id+" x "+out[j].id);
+if(out.length!==3)throw Error("labels dropped");
+for(const o of out){if(o.displacement>22.5)throw Error("cap "+o.id);
+  if(o.fontSize<8.5)throw Error("floor "+o.id);}
+console.log("mtf PASS",out.map(o=>o.id+"@"+o.labelY+"fs"+o.fontSize).join(" "));
+""")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('mtf PASS', result.stdout)
+
+
 if __name__ == '__main__':
     unittest.main()
