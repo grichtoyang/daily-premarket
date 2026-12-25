@@ -125,7 +125,10 @@ class SnapshotSeedOptionalTests(unittest.TestCase):
                      "net_oi": -1}
                     for k in ("foreign", "investment_trust", "dealer")],
                 "opt_split_day": {
-                    side: [{"institution": k, "net_volume": 1}
+                    side: [{"institution": k, "long_volume": 2,
+                            "long_amount": 3, "short_volume": 1,
+                            "short_amount": 1, "net_volume": 1,
+                            "net_amount": 2}
                            for k in ("foreign", "investment_trust", "dealer")]
                     for side in ("call", "put")},
             },

@@ -1098,13 +1098,20 @@ def _snapshot_seed(t0: str) -> tuple[dict, list[str]]:
             "ok": True, "date": t0, "data": rows,
             "source": "snapshot_bundle"}
     # Worker V2.3 optional datasets (not in 8/8 coverage): institutional
-    # OI + options day Call/Put split. Same evening page as fut_trade_day;
-    # without them a holiday-morning upstream 502 blanks OI/split even
-    # with bundle 8/8 (2026-12-25). trust_pos + strict shape required.
+    # OI + options day Call/Put split + TX day OHLC (coverage audit
+    # 2026-12-25). Each carries its own evening date validation in the
+    # Worker (diagnostics.source_date), so seed them on that evidence
+    # instead of trust_pos: a missing core position set must not block
+    # an independently dated optional dataset.
+    _diag = bundle.get("diagnostics") or {}
+    def _optional_dated(key):
+        return bundle.get("trust_pos") is True or \
+            (_diag.get(key) or {}).get("source_date") == t0
     rows = data.get("fut_oi_day")
-    if bundle.get("trust_pos") is True and isinstance(rows, list) and len(rows) == 3 \
-            and all(isinstance(r, dict) and r.get("institution")
-                    and isinstance(r.get("net_oi"), (int, float))
+    if _optional_dated("fut_oi_day") and isinstance(rows, list) and len(rows) == 3 \
+            and {r.get("institution") for r in rows if isinstance(r, dict)} == \
+                {"foreign", "investment_trust", "dealer"} \
+            and all(isinstance(r.get("net_oi"), (int, float))
                     and isinstance(r.get("long_oi"), (int, float))
                     and isinstance(r.get("short_oi"), (int, float))
                     for r in rows):
@@ -1112,15 +1119,34 @@ def _snapshot_seed(t0: str) -> tuple[dict, list[str]]:
             "ok": True, "date": t0, "data": rows,
             "source": "snapshot_bundle"}
     split = data.get("opt_split_day")
-    if bundle.get("trust_pos") is True and isinstance(split, dict) \
-            and all(isinstance(split.get(side), list)
-                    and len(split[side]) == 3
-                    and all(isinstance(r, dict) and r.get("institution")
-                            and isinstance(r.get("net_volume"), (int, float))
-                            for r in split[side])
+    def _split_side_ok(side_rows):
+        return isinstance(side_rows, list) and len(side_rows) == 3 and \
+            {r.get("institution") for r in side_rows if isinstance(r, dict)} == \
+                {"foreign", "investment_trust", "dealer"} and \
+            all(all(isinstance(r.get(f), (int, float)) for f in
+                    ("long_volume", "long_amount", "short_volume",
+                     "short_amount", "net_volume", "net_amount"))
+                for r in side_rows)
+    if _optional_dated("opt_split_day") and isinstance(split, dict) \
+            and all(_split_side_ok(split.get(side))
                     for side in ("call", "put")):
         seed["options-day-call-put"] = {
             "ok": True, "date": t0, "data": split,
+            "source": "snapshot_bundle"}
+    tx_day = data.get("tx_day_ohlc")
+    if isinstance(tx_day, dict) and tx_day.get("date") == t0 \
+            and isinstance(tx_day.get("rows"), list) and tx_day["rows"] \
+            and all(isinstance(r, dict) and r.get("contract_month")
+                    and all(isinstance(r.get(f), (int, float)) for f in
+                            ("open", "high", "low", "close",
+                             "regular_volume"))
+                    for r in tx_day["rows"]):
+        # Day total excludes partial night volume stored evening-side.
+        seed_rows = [{**r, "total_volume": r.get("regular_volume"),
+                      "after_hours_volume": None}
+                     for r in tx_day["rows"]]
+        seed["futures-price"] = {
+            "ok": True, "date": t0, "data": seed_rows,
             "source": "snapshot_bundle"}
     walls = data.get("walls")
     if isinstance(walls, dict):
@@ -1497,14 +1523,15 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
                 "不採用缺日期、跨日或不完整資料")
     # 夜盤附屬端點（量/結算/法人夜交易）同口徑把關：payload 日期必須等於今天，
     # 否則視為無新節次，不採用（回退舊值曾靜默混入，2026-10-08 全日版教訓）。
-    # options-after-hours 不在此列（它供日盤買賣權拆分，非純夜盤歸屬）。
+    # options-after-hours 供夜盤 Call/Put 拆分，同樣把關（2026-12-25
+    # 覆蓋審計：此前排除在外，假日晨間可能拿前一夜拆分冒充）。
     _today = _night_query_date(t0, session)
     if _today is None:
         import src.t0 as _cal0
         notes.append(f"交易日曆不可用（{_cal0._LAST_CAL_ERROR or 'load_closed 失敗'}），"
                      "夜盤查詢日無法判定，夜盤附屬端點一律不採用（B3 fail-loud）")
     for _ep in ("futures-price-after-hours", "futures-institutional-after-hours",
-                "options-institutional-after-hours"):
+                "options-institutional-after-hours", "options-after-hours"):
         _p = P.get(_ep)
         _d = (_p or {}).get("date")
         if _p is None:
@@ -1677,6 +1704,14 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
         _t1_oi = _previous_trading_day_iso(t0)
         _base_oi = (_prev_report_baseline(_t1_oi).get("fut_oi_net")
                     if _t1_oi else None)
+        if not _base_oi and _t1_oi:
+            _t1_bundle = snapshot_bundle(_t1_oi)
+            _t1_rows = ((_t1_bundle or {}).get("data") or {}).get("fut_oi_day")
+            if (_t1_bundle or {}).get("date") == _t1_oi \
+                    and isinstance(_t1_rows, list):
+                _base_oi = {r["institution"]: r["net_oi"] for r in _t1_rows
+                            if isinstance(r, dict) and r.get("institution")
+                            and isinstance(r.get("net_oi"), (int, float))} or None
         if _base_oi:
             prev = {k: {"net_oi": v} for k, v in _base_oi.items()}
             notes.append("期貨三大法人 OI 變化基準：前日 DATA_REPORT 存檔"

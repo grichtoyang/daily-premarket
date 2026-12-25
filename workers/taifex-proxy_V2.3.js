@@ -1,7 +1,7 @@
 
 /*
  * ============================================================
- * TAIFEX Proxy V2.3 — bundle optional fut_oi_day/opt_split_day
+ * TAIFEX Proxy V2.3 — bundle optional fut_oi_day/opt_split_day/tx_day_ohlc
  * (V2.2 expiry pairing by contract code retained)
  * ============================================================
  *
@@ -115,6 +115,10 @@
  * 8/8, old bundles stay valid, Python seeds from them when present.
  * Rationale: 2026-12-25 holiday morning, institutional endpoints 502
  * while bundle was 8/8, blanking OI + day Call/Put split (~86 cells).
+ * Coverage audit same day added tx_day_ohlc (TX day-session OHLC/
+ * regular volume; evening page date must equal bundle date, night
+ * partial volume never stored as day total). Optional datasets are
+ * preserved across recollection like expected ones.
  *
  * V2.2 ADDITIVE (2026-12-19): holiday-shifted expiry pairing.
  *   + Chain/Delta common-expiry pairing keys on the contract code
@@ -3992,6 +3996,7 @@ const SNAPSHOT_EXPECTED_DATASETS = [
 // on a later calendar day would silently store next-day content under the
 // pending date, so cross-day catch-up must never touch them.
 const SNAPSHOT_DATELESS_DATASETS = ["fut_trade_night", "opt_pos_day"];
+const SNAPSHOT_OPTIONAL_DATASETS = ["fut_oi_day", "opt_split_day", "tx_day_ohlc"];
 const SNAPSHOT_MAX_RETRIES = 4;
 
 function snapshotDatasetAvailable(key, value) {
@@ -4074,9 +4079,13 @@ function preserveSnapshotDatasetsFromLatest(bundle, latestRaw) {
   const latestComplete = latest.coverage.complete === true;
   bundle.data = bundle.data || {};
   const preserved = [];
-  for (const key of SNAPSHOT_EXPECTED_DATASETS) {
-    if (!snapshotDatasetAvailable(key, bundle.data[key]) &&
-        snapshotDatasetAvailable(key, latest.data[key])) {
+  for (const key of [...SNAPSHOT_EXPECTED_DATASETS,
+                     ...SNAPSHOT_OPTIONAL_DATASETS]) {
+    const have = SNAPSHOT_OPTIONAL_DATASETS.includes(key)
+      ? Boolean(bundle.data[key]) : snapshotDatasetAvailable(key, bundle.data[key]);
+    const had = SNAPSHOT_OPTIONAL_DATASETS.includes(key)
+      ? Boolean(latest.data[key]) : snapshotDatasetAvailable(key, latest.data[key]);
+    if (!have && had) {
       bundle.data[key] = latest.data[key];
       preserved.push(key);
     }
@@ -4467,6 +4476,36 @@ function deriveSnapshotWalls(bundle, taipeiISO) {
   } catch (_) { /* keep partial bundle */ }
 }
 
+
+// V2.3 coverage audit: TX day-session OHLC. Evening collection runs
+// during the night session; the futDailyMarketExcel page then carries
+// the attributed next-day date in some fields, so require the page
+// data date to equal the bundle date and store regular_volume only
+// (total_volume would include partial night volume). Python seeds
+// futures-price from this only when live endpoint fails/is absent
+// via snapshot-first seed; strict shape validated Python-side.
+async function collectSnapshotTxDay(bundle, taipeiISO) {
+  if (bundle.data.tx_day_ohlc) return;
+  try {
+    const r = await fetchTAIFEX("/cht/3/futDailyMarketExcel?commodity_id=TX");
+    const srcDate = pageDataDate(r.html);
+    const rows = (r.response.ok && srcDate === taipeiISO)
+      ? parseTXMarket(r.rows).filter(x =>
+          x.contract_month && [x.open, x.high, x.low, x.close,
+            x.regular_volume].every(v => Number.isFinite(v)))
+      : [];
+    if (rows.length) {
+      bundle.data.tx_day_ohlc = { date: taipeiISO, rows };
+    }
+    bundle.diagnostics.tx_day_ohlc = { found: rows.length > 0,
+      optional: true, http_status: r.response?.status ?? null,
+      source_date: srcDate || null };
+  } catch (error) {
+    bundle.diagnostics.tx_day_ohlc = { found: false, optional: true,
+      error: error?.message || String(error) };
+  }
+}
+
 // Collect only the listed datasets into bundle.data (diagnostics updated).
 // walls are derived from the chain already in the bundle when present.
 async function collectSnapshotDatasets(bundle, taipeiISO, keys) {
@@ -4483,6 +4522,7 @@ async function collectSnapshotDatasets(bundle, taipeiISO, keys) {
     deriveSnapshotWalls(bundle, taipeiISO);
   }
   if (keys.includes("gex")) await collectSnapshotGex(bundle, taipeiISO);
+  await collectSnapshotTxDay(bundle, taipeiISO);
 }
 
 async function createSnapshotPending(env, date, missing, reason) {
@@ -4894,7 +4934,7 @@ export default {
         ok: true,
         service: "taifex-proxy",
         taifex: true,
-        version: "V2.3 — bundle optional fut_oi_day/opt_split_day"
+        version: "V2.3 — bundle optional fut_oi_day/opt_split_day/tx_day_ohlc"
       });
     }
 
