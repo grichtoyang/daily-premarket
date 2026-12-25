@@ -227,7 +227,7 @@ class BorrowedSecuritiesSourceContractTests(unittest.TestCase):
 
     def test_futures_night_proxy_fields_only_show_source_when_available(self):
         source = (ROOT / "src/fetch_data.py").read_text(encoding="utf-8")
-        self.assertIn('("成交量", _fi(n["vol"]), "口", _source_if_available(n["vol"], SRC_FX))', source)
+        self.assertIn('("成交量", _nn(_fi(n["vol"])), "口", _nn(_source_if_available(n["vol"], SRC_FX)))', source)
         night_section = source[source.index('A("### 2．台指期近月夜盤行情")'):source.index('A("### 3．法人台指期多空未平倉部位")')]
         self.assertNotIn('("結算價",', night_section)
         self.assertNotIn('("未平倉量",', night_section)
@@ -292,7 +292,7 @@ class BorrowedSecuritiesSourceContractTests(unittest.TestCase):
         self.assertIn('("日盤淨總量", _f2s(_op[k][\'net\']), _op[k][\'net\'])', block)
         self.assertIn('("Call日夜淨增減 (日－夜)", _f2s(c_diff), c_diff)', block)
         self.assertIn('("Put日夜淨增減 (日－夜)", _f2s(p_diff), p_diff)', block)
-        self.assertIn("SRC_FX if raw is not None else MISSING", block)
+        self.assertIn('SRC_FX if raw is not None else (_NN if "夜" in n else MISSING)', block)
         self.assertNotIn("return [(f\"{zh} {n}\", v, SRC_FX) for n, v in _rows]", block)
 
 
@@ -315,8 +315,8 @@ class BorrowedSecuritiesSourceContractTests(unittest.TestCase):
 
     def test_options_institutional_trade_source_is_row_complete(self):
         source = (ROOT / "src/fetch_data.py").read_text(encoding="utf-8")
-        self.assertIn('row_src = SRC_FX if all(v is not None for v in (*day_vals, *night_vals, diff)) else "端點未提供"', source)
-        self.assertIn('_tot_src = SRC_FX if all(v is not None for v in (*_tot_day, *_tot_night, _tot_diff)) else "端點未提供"', source)
+        self.assertIn('row_src = SRC_FX if all(v is not None for v in day_vals) and (_no_night or all(v is not None for v in (*night_vals, diff))) else "端點未提供"', source)
+        self.assertIn('_tot_src = SRC_FX if all(v is not None for v in _tot_day) and (_no_night or all(v is not None for v in (*_tot_night, _tot_diff))) else "端點未提供"', source)
         self.assertNotIn('_f2s(_diff2(_o_tot("day", "net"), _o_tot("night", "net"))), _ot_src)', source)
 
     def test_market_combo_source_label_tracks_available_source_families(self):
@@ -343,12 +343,12 @@ class BorrowedSecuritiesSourceContractTests(unittest.TestCase):
         self.assertIn('SRC_FX if d.get("vol_day") is not None else MISSING', source)
         self.assertIn('SRC_FX if _oi["foreign"]["long"] is not None else MISSING', source)
         self.assertIn('_t10_src if _t10["buy"] is not None else MISSING', source)
-        self.assertIn('_fut_trade_rows = [(name, value, unit, src if value != MISSING else MISSING)', source)
+        self.assertIn('_fut_trade_rows = [(name, _nn(value) if "夜盤" in name else value, unit,', source)
         self.assertIn('_source_if_available(_diff2(d["close"], n["close"]),', source)
         self.assertIn('_combine_source_labels(SRC_FX, _nvia)', source)
         self.assertIn('SRC_FX if all(v != MISSING for v in _row[1:-1]) else MISSING', source)
-        self.assertIn('_strength_src = SRC_FX if all(v is not None for v in _strength_values) else MISSING', source)
-        self.assertIn('_pt_tot_src = SRC_FX if all(v is not None for v in (', source)
+        self.assertIn('_strength_src = SRC_FX if all(v is not None for v in (_db, _ds)) and (_no_night or all(v is not None for v in _strength_values)) else MISSING', source)
+        self.assertIn('_pt_tot_src = SRC_FX if all(v is not None for v in (_pt_day_b, _pt_day_s, _pt_day_net)) and (_no_night or all(v is not None for v in (', source)
         self.assertIn('_t10c_src if _t10c["buy"] is not None else MISSING', source)
         self.assertIn('_t10p_src if _t10p["sell"] is not None else MISSING', source)
         self.assertIn("來源：{SRC_FX if fx['oi_chg'] is not None else MISSING}", source)
@@ -357,11 +357,11 @@ class BorrowedSecuritiesSourceContractTests(unittest.TestCase):
     def test_night_scenario_source_labels_require_available_values(self):
         source = (ROOT / "src/fetch_data.py").read_text(encoding="utf-8")
         self.assertIn(
-            'f"{_nratio * 100:.2f}%" if _nratio is not None else MISSING, _combine_source_labels(SRC_FX, _nvia) if _nratio is not None else MISSING)',
+            'f"{_nratio * 100:.2f}%" if _nratio is not None else _NN, _combine_source_labels(SRC_FX, _nvia) if _nratio is not None else _NN)',
             source,
         )
         self.assertIn(
-            '("夜盤漲跌點數", _f2s(_nchg), _nchg_src)',
+            '("夜盤漲跌點數", _nn(_f2s(_nchg)), _nn(_nchg_src))',
             source,
         )
         self.assertNotIn(
@@ -483,7 +483,7 @@ class BorrowedSecuritiesSourceContractTests(unittest.TestCase):
         self.assertLess(source.index('A("### 15．Max Pain")'), source.index('A("### 16．選擇權法人日盤、夜盤交易")'))
         self.assertLess(source.index('A("### 16．選擇權法人日盤、夜盤交易")'), source.index('A("### 17．選擇權前十大")'))
         self.assertLess(source.index('A("### 17．選擇權前十大")'), source.index('A("### 18．資料來源、時間、時區與狀態")'))
-        self.assertIn('_combine_source_labels(SRC_FX, _nvia) if _nratio is not None else MISSING', source)
+        self.assertIn('_combine_source_labels(SRC_FX, _nvia) if _nratio is not None else _NN', source)
         self.assertIn('_source_if_available(_diff2(d["vol_day"], n["vol"]), _combine_source_labels(SRC_FX, _nvia))', source)
         builder_source = (ROOT / "scripts/v9_pro_builder.py").read_text(encoding="utf-8")
         self.assertIn('opt_inst_table=parse_table("### 16．選擇權法人日盤、夜盤交易") or parse_table("### 17．選擇權法人日盤、夜盤交易")', builder_source)
@@ -637,7 +637,7 @@ class DataReportSemanticRepairTests(unittest.TestCase):
     def test_futures_report_tables_declare_units(self):
         source = (ROOT / "src/fetch_data.py").read_text(encoding="utf-8")
         self.assertGreaterEqual(source.count('("項目", "數值", "單位", "資料來源")'), 2)
-        self.assertIn('("成交量", _fi(n["vol"]), "口"', source)
+        self.assertIn('("成交量", _nn(_fi(n["vol"])), "口"', source)
         night_section = source[source.index('A("### 2．台指期近月夜盤行情")'):source.index('A("### 3．法人台指期多空未平倉部位")')]
         self.assertNotIn('("未平倉量",', night_section)
         self.assertNotIn('("結算價",', night_section)
@@ -777,7 +777,7 @@ class DataReportTurnoverAndUnitContractTests(unittest.TestCase):
             '_prefer_not_none(d.get("vol_day"), d.get("vol"))',
             source,
         )
-        self.assertIn('("成交量", _fi(d["vol_day"]), _fi(n["vol"])', source)
+        self.assertIn('("成交量", _fi(d["vol_day"]), _nn(_fi(n["vol"]))', source)
 
     def test_market_quote_change_header_is_asset_neutral(self):
         from src.fetch_data import _market_quote_table

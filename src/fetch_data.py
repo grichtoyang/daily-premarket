@@ -1881,6 +1881,12 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A("")
     fx = _timed_call("taifex.build", taifex.build, t0, taiex_close=tx["close"], session=session)
     d, n = fx["day"], fx["night"]
+    # 無夜盤節次（次日休市，2026-12-25）：夜盤欄位不是缺失，標示區別
+    # 於 unavailable 且不計入真實缺失；日盤欄位缺失照常計。
+    _no_night = bool(fx.get("night_no_session"))
+    _NN = "無夜盤節次" if _no_night else MISSING
+    def _nn(v):
+        return _NN if v == MISSING else v
     SRC_FX = "TAIFEX Proxy"
     SRC_FX_OFF = "TAIFEX OpenAPI"
     _sg = fx.get("snapchg") or {}
@@ -1911,16 +1917,16 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     A("### 2．台指期近月夜盤行情")
     A("")
     _nvia = "TAIFEX Proxy" if n.get("via") == "proxy" else SRC_FX_OFF
-    _nmiss = MISSING
-    A(_tbl([("開盤價", _fi(n["open"]), "點", _nvia if n["open"] is not None else _nmiss),
-            ("最高價", _fi(n["high"]), "點", _nvia if n["high"] is not None else _nmiss),
-            ("最低價", _fi(n["low"]), "點", _nvia if n["low"] is not None else _nmiss),
-            ("收盤價", _fi(n["close"]), "點", _nvia if n["close"] is not None else _nmiss),
-            ("漲跌點數", _f2s(n["change"]), "點", _nvia if n["change"] is not None else _nmiss),
-            ("漲跌幅", _pct(n["pct"]), "%", _nvia if n["pct"] is not None else _nmiss),
-            ("成交量", _fi(n["vol"]), "口", _source_if_available(n["vol"], SRC_FX)),
-            ("夜盤高點及低點", f"{_fi(n['high'])} / {_fi(n['low'])}", "點",
-             _source_if_available(_diff2(n["high"], n["low"]), _nvia)),
+    _nmiss = _NN
+    A(_tbl([("開盤價", _nn(_fi(n["open"])), "點", _nvia if n["open"] is not None else _nmiss),
+            ("最高價", _nn(_fi(n["high"])), "點", _nvia if n["high"] is not None else _nmiss),
+            ("最低價", _nn(_fi(n["low"])), "點", _nvia if n["low"] is not None else _nmiss),
+            ("收盤價", _nn(_fi(n["close"])), "點", _nvia if n["close"] is not None else _nmiss),
+            ("漲跌點數", _nn(_f2s(n["change"])), "點", _nvia if n["change"] is not None else _nmiss),
+            ("漲跌幅", _nn(_pct(n["pct"])), "%", _nvia if n["pct"] is not None else _nmiss),
+            ("成交量", _nn(_fi(n["vol"])), "口", _nn(_source_if_available(n["vol"], SRC_FX))),
+            ("夜盤高點及低點", _NN if _no_night else f"{_fi(n['high'])} / {_fi(n['low'])}", "點",
+             _nn(_source_if_available(_diff2(n["high"], n["low"]), _nvia))),
             ],
            ("項目", "數值", "單位", "資料來源")))
     A("")
@@ -1999,7 +2005,9 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         ("法人日盤交易金額淨額", _f1s(_add3(_t("day", "foreign")["net_amt_yi"], _t("day", "investment_trust")["net_amt_yi"], _t("day", "dealer")["net_amt_yi"])), "億元", SRC_FX),
         ("法人夜盤交易金額淨額", _f1s(_add3(_t("night", "foreign")["net_amt_yi"], _t("night", "investment_trust")["net_amt_yi"], _t("night", "dealer")["net_amt_yi"])), "億元", SRC_FX),
     ]
-    _fut_trade_rows = [(name, value, unit, src if value != MISSING else MISSING)
+    _fut_trade_rows = [(name, _nn(value) if "夜盤" in name else value, unit,
+                        (_NN if _no_night and "夜盤" in name else src)
+                        if value == MISSING else src)
                        for name, value, unit, src in _fut_trade_rows]
     A(_tbl(_fut_trade_rows, ("項目", "數值", "單位", "資料來源")))
     A("")
@@ -2018,19 +2026,19 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
              _source_if_available(fx["basis_pct"], _combine_source_labels(SRC_FX, SRC_TX))),
             ("日盤基差", _f2s(fx["basis"]),
              _source_if_available(fx["basis"], _combine_source_labels(SRC_FX, SRC_TX))),
-            ("夜盤價格相對日盤收盤的變化", _f2s(_night_vs_day),
-             _source_if_available(_night_vs_day, _night_compare_src))],
+            ("夜盤價格相對日盤收盤的變化", _nn(_f2s(_night_vs_day)),
+             _nn(_source_if_available(_night_vs_day, _night_compare_src)))],
            ("項目", "數值", "資料來源")))
     A("")
     A("### 7．日盤、夜盤與籌碼變化對照")
     A("")
     A("#### 7.1 日夜盤價格與成交量對照 (變化 = 日盤 - 夜盤)")
     A("")
-    A(_tbl([("收盤價", _fi(d["close"]), _fi(n["close"]), _f2s(_diff2(d["close"], n["close"])),
-             _source_if_available(_diff2(d["close"], n["close"]),
-                                  _combine_source_labels(SRC_FX, _nvia))),
-            ("成交量", _fi(d["vol_day"]), _fi(n["vol"]), _f2s(_diff2(d["vol_day"], n["vol"])),
-             _source_if_available(_diff2(d["vol_day"], n["vol"]), _combine_source_labels(SRC_FX, _nvia)))],
+    A(_tbl([("收盤價", _fi(d["close"]), _nn(_fi(n["close"])), _nn(_f2s(_diff2(d["close"], n["close"]))),
+             _nn(_source_if_available(_diff2(d["close"], n["close"]),
+                                  _combine_source_labels(SRC_FX, _nvia)))),
+            ("成交量", _fi(d["vol_day"]), _nn(_fi(n["vol"])), _nn(_f2s(_diff2(d["vol_day"], n["vol"]))),
+             _nn(_source_if_available(_diff2(d["vol_day"], n["vol"]), _combine_source_labels(SRC_FX, _nvia))))],
            ("項目", "日盤", "夜盤", "變化 (日-夜)", "資料來源")))
     A(f"- 台指期總 OI 前日變化：{_f2s(fx['oi_chg'])}（來源：{SRC_FX if fx['oi_chg'] is not None else MISSING}）")
     A("")
@@ -2058,7 +2066,10 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
                     _fi(_oi["total"]["long"]), _fi(_oi["total"]["short"]), _f2s(_oi["total"]["net"]),
                     _f2s(_oi["total"]["d_net"]), SRC_FX))
     for _ri in range(1, len(_rows72)):
-        _row = _rows72[_ri]
+        _row = list(_rows72[_ri])
+        if _no_night:
+            for _ci in (4, 5, 6, 7):  # 夜盤多/空/淨/淨變化
+                _row[_ci] = _nn(_row[_ci])
         _rows72[_ri] = (*_row[:-1], SRC_FX if all(v != MISSING for v in _row[1:-1]) else MISSING)
     A(_tbl(_rows72, ("法人", "交易量", "", "", "", "", "", "", "未平倉量", "", "", "", "資料來源")))
     A("")
@@ -2080,10 +2091,12 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     _nchg_src = (_nvia if n["change"] is not None else _night_compare_src) if _nchg is not None else MISSING
     _fgn = _tr[("night", "foreign")]["net"]
     _play, _cond, _feat = _night_scenario(_nchg, _fgn)
+    if _no_night:
+        _play, _cond, _feat = _NN, "次一曆日休市", "假日前一晚無夜盤，不分類"
     A(_tbl([("夜盤成交量占比 (夜盤量／(夜盤量＋日盤量))",
-             f"{_nratio * 100:.2f}%" if _nratio is not None else MISSING, _combine_source_labels(SRC_FX, _nvia) if _nratio is not None else MISSING),
-            ("夜盤漲跌點數", _f2s(_nchg), _nchg_src),
-            ("外資夜盤多空淨交易量", _f2s(_fgn), _source_if_available(_fgn, SRC_FX)),
+             f"{_nratio * 100:.2f}%" if _nratio is not None else _NN, _combine_source_labels(SRC_FX, _nvia) if _nratio is not None else _NN),
+            ("夜盤漲跌點數", _nn(_f2s(_nchg)), _nn(_nchg_src)),
+            ("外資夜盤多空淨交易量", _nn(_f2s(_fgn)), _nn(_source_if_available(_fgn, SRC_FX))),
             ("流量分類", _play, "規則對應"),
             ("分類條件", _cond, "規則對應"),
             ("分類說明", _feat, "規則對應")],
@@ -2178,7 +2191,8 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
                  ("日盤淨總量", _f2s(_op[k]['net']), _op[k]['net']),
                  ("Call日夜淨增減 (日－夜)", _f2s(c_diff), c_diff),
                  ("Put日夜淨增減 (日－夜)", _f2s(p_diff), p_diff)]
-        return [(f"{zh} {n}", v, SRC_FX if raw is not None else MISSING)
+        return [(f"{zh} {n}", _nn(v) if ("夜" in n) else v,
+                 SRC_FX if raw is not None else (_NN if "夜" in n else MISSING))
                 for n, v, raw in _rows]
     A(_tbl(_full_rows("foreign", "外資"), ("項目", "口數", "資料來源")))
     A("")
@@ -2490,10 +2504,10 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         day_vals = (dd.get("long"), dd.get("short"), dd.get("net"))
         night_vals = (nn.get("long"), nn.get("short"), nn.get("net"))
         diff = _diff2(dd.get("net"), nn.get("net"))
-        row_src = SRC_FX if all(v is not None for v in (*day_vals, *night_vals, diff)) else "端點未提供"
+        row_src = SRC_FX if all(v is not None for v in day_vals) and (_no_night or all(v is not None for v in (*night_vals, diff))) else "端點未提供"
         return (zh, _fi(day_vals[0]), _fi(day_vals[1]), _f2s(day_vals[2]),
-                _fi(night_vals[0]), _fi(night_vals[1]), _f2s(night_vals[2]),
-                _f2s(diff), row_src)
+                _nn(_fi(night_vals[0])), _nn(_fi(night_vals[1])), _nn(_f2s(night_vals[2])),
+                _nn(_f2s(diff)), row_src)
     _o_rows = [_orow("foreign", "外資"), _orow("investment_trust", "投信"),
                _orow("dealer", "自營商")]
     _o_tot = lambda s, f: _add3(_otg(s, "foreign").get(f), _otg(s, "investment_trust").get(f),
@@ -2501,10 +2515,10 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     _tot_day = tuple(_o_tot("day", f) for f in ("long", "short", "net"))
     _tot_night = tuple(_o_tot("night", f) for f in ("long", "short", "net"))
     _tot_diff = _diff2(_tot_day[2], _tot_night[2])
-    _tot_src = SRC_FX if all(v is not None for v in (*_tot_day, *_tot_night, _tot_diff)) else "端點未提供"
+    _tot_src = SRC_FX if all(v is not None for v in _tot_day) and (_no_night or all(v is not None for v in (*_tot_night, _tot_diff))) else "端點未提供"
     _o_rows.append(("三大法人合計", _fi(_tot_day[0]), _fi(_tot_day[1]), _f2s(_tot_day[2]),
-                    _fi(_tot_night[0]), _fi(_tot_night[1]), _f2s(_tot_night[2]),
-                    _f2s(_tot_diff), _tot_src))
+                    _nn(_fi(_tot_night[0])), _nn(_fi(_tot_night[1])), _nn(_f2s(_tot_night[2])),
+                    _nn(_f2s(_tot_diff)), _tot_src))
     A(_tbl(_o_rows, ("法人", "日盤多單", "日盤空單", "日盤淨", "夜盤多單", "夜盤空單",
                      "夜盤淨", "淨變化 (日-夜)", "資料來源")))
     A("- 方法論：多方＝買Call＋賣Put（看多），空方＝賣Call＋買Put（看空），淨額＝看多－看空"
@@ -2524,10 +2538,10 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         _ns = _yisum(nn.get("c_samt"), nn.get("p_lamt"))
         _strength_diff = _diff2(_diff2(_db, _ds), _diff2(_nb, _ns))
         _strength_values = (_db, _ds, _nb, _ns, _diff2(_db, _ds), _diff2(_nb, _ns), _strength_diff)
-        _strength_src = SRC_FX if all(v is not None for v in _strength_values) else MISSING
+        _strength_src = SRC_FX if all(v is not None for v in (_db, _ds)) and (_no_night or all(v is not None for v in _strength_values)) else MISSING
         return (zh, _f2(_db), _f2(_ds), _f2s(_diff2(_db, _ds)),
-                _f2(_nb), _f2(_ns), _f2s(_diff2(_nb, _ns)),
-                _f2s(_strength_diff), _strength_src)
+                _nn(_f2(_nb)), _nn(_f2(_ns)), _nn(_f2s(_diff2(_nb, _ns))),
+                _nn(_f2s(_strength_diff)), _strength_src)
     _p_rows = [_prow("foreign", "外資"), _prow("investment_trust", "投信"),
                _prow("dealer", "自營商")]
     def _ptot(s, kind):
@@ -2543,12 +2557,12 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
     _pt_night_b, _pt_night_s = _ptot("night", "b"), _ptot("night", "s")
     _pt_day_net, _pt_night_net = _diff2(_pt_day_b, _pt_day_s), _diff2(_pt_night_b, _pt_night_s)
     _pt_net_diff = _diff2(_pt_day_net, _pt_night_net)
-    _pt_tot_src = SRC_FX if all(v is not None for v in (
-        _pt_day_b, _pt_day_s, _pt_night_b, _pt_night_s, _pt_day_net, _pt_night_net, _pt_net_diff
-    )) else MISSING
+    _pt_tot_src = SRC_FX if all(v is not None for v in (_pt_day_b, _pt_day_s, _pt_day_net)) and (_no_night or all(v is not None for v in (
+        _pt_night_b, _pt_night_s, _pt_night_net, _pt_net_diff
+    ))) else MISSING
     _p_rows.append(("三大法人合計", _f2(_pt_day_b), _f2(_pt_day_s), _f2s(_pt_day_net),
-                    _f2(_pt_night_b), _f2(_pt_night_s), _f2s(_pt_night_net),
-                    _f2s(_pt_net_diff), _pt_tot_src))
+                    _nn(_f2(_pt_night_b)), _nn(_f2(_pt_night_s)), _nn(_f2s(_pt_night_net)),
+                    _nn(_f2s(_pt_net_diff)), _pt_tot_src))
     A(_tbl(_p_rows, ("法人", "日多方力道", "日空方力道", "日淨多空力道",
                      "夜多方力道", "夜空方力道", "夜淨多空力道", "日淨－夜淨", "資料來源")))
     A("")
@@ -2801,7 +2815,7 @@ def build(report_date: str, t0: str, session: str = "全日", slot: str = "") ->
         )
         _mx_rows.append(
             (zh, _f1s(_dd["spot"]), _f2s(_dd["foi"]), _f2s(_dd["fday"]),
-             _f2s(_dd["fnight"]), _f2s(_dd["oday"]), _f2s(_dd["onight"]),
+             _nn(_f2s(_dd["fnight"])), _f2s(_dd["oday"]), _nn(_f2s(_dd["onight"])),
              _mx_judge(_dd), _mx_combo(_dd), _mx_src))
     A(_tbl(_mx_rows, ("法人", "現貨買賣超(億)", "期貨OI淨(口)", "期貨日淨", "期貨夜淨",
                       "選擇權日淨", "選擇權夜淨", "判定", "期選組合", "資料來源")))

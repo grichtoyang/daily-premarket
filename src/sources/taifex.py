@@ -1017,6 +1017,55 @@ def _snapshot_gex(t0: str) -> dict | None:
             "source": "snapshot_bundle"}
 
 
+OPENAPI_INST_FUT_URL = ("https://openapi.taifex.com.tw/v1/"
+    "MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate")
+
+def _openapi_futures_institutional_oi(t0: str) -> list:
+    """TAIFEX OpenAPI institutional futures OI backup (2026-12-25).
+
+    Latest-day only: every 臺股期貨 row must carry Date == T0 strictly,
+    else reject whole payload (historical rerun never takes wrong day).
+    Holiday morning the Worker institutional endpoints 502 while this
+    official endpoint already serves T0 (verified 2026-12-25: values
+    cross-checked against bundle fut_trade_day nets)."""
+    try:
+        r = requests.get(OPENAPI_INST_FUT_URL,
+                         headers={**HEADERS, "accept": "application/json"},
+                         timeout=_budget.require(20, tier=0, label="openapi_inst_oi"))
+        if r.status_code != 200:
+            return []
+        rows = r.json()
+    except Exception:  # noqa: BLE001
+        return []
+    if not isinstance(rows, list):
+        return []
+    inst_map = {"外資及陸資": "foreign", "外資": "foreign",
+                "投信": "investment_trust", "自營商": "dealer"}
+    out = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("ContractCode") != "臺股期貨":
+            continue
+        if str(row.get("Date") or "") != t0.replace("-", ""):
+            return []
+        inst = inst_map.get(str(row.get("Item") or "").strip())
+        if not inst:
+            continue
+        def _n(key):
+            try:
+                return float(str(row.get(key)).replace(",", ""))
+            except (TypeError, ValueError):
+                return None
+        vals = {"long_oi": _n("OpenInterest(Long)"),
+                "short_oi": _n("OpenInterest(Short)"),
+                "net_oi": _n("OpenInterest(Net)")}
+        if any(v is None for v in vals.values()):
+            return []
+        out.append({"institution": inst, **vals})
+    if {r["institution"] for r in out} != {"foreign", "investment_trust", "dealer"}:
+        return []
+    return out
+
+
 def _snapshot_seed(t0: str) -> tuple[dict, list[str]]:
     """Full snapshot-first (stage 3): every bundle dataset is the
     source of record; live endpoints only fill gaps. Morning live
@@ -1047,6 +1096,31 @@ def _snapshot_seed(t0: str) -> tuple[dict, list[str]]:
                     for r in rows):
         seed["options-institutional"] = {
             "ok": True, "date": t0, "data": rows,
+            "source": "snapshot_bundle"}
+    # Worker V2.3 optional datasets (not in 8/8 coverage): institutional
+    # OI + options day Call/Put split. Same evening page as fut_trade_day;
+    # without them a holiday-morning upstream 502 blanks OI/split even
+    # with bundle 8/8 (2026-12-25). trust_pos + strict shape required.
+    rows = data.get("fut_oi_day")
+    if bundle.get("trust_pos") is True and isinstance(rows, list) and len(rows) == 3 \
+            and all(isinstance(r, dict) and r.get("institution")
+                    and isinstance(r.get("net_oi"), (int, float))
+                    and isinstance(r.get("long_oi"), (int, float))
+                    and isinstance(r.get("short_oi"), (int, float))
+                    for r in rows):
+        seed["futures-institutional-oi"] = {
+            "ok": True, "date": t0, "data": rows,
+            "source": "snapshot_bundle"}
+    split = data.get("opt_split_day")
+    if bundle.get("trust_pos") is True and isinstance(split, dict) \
+            and all(isinstance(split.get(side), list)
+                    and len(split[side]) == 3
+                    and all(isinstance(r, dict) and r.get("institution")
+                            and isinstance(r.get("net_volume"), (int, float))
+                            for r in split[side])
+                    for side in ("call", "put")):
+        seed["options-day-call-put"] = {
+            "ok": True, "date": t0, "data": split,
             "source": "snapshot_bundle"}
     walls = data.get("walls")
     if isinstance(walls, dict):
@@ -1123,6 +1197,14 @@ def _prev_report_baseline(t1: str) -> dict:
         vals = [float(m.group(i).replace(",", "")) for i in range(1, 5)]
         out["pos"] = {"foreign": (vals[0], vals[1]),
                       "dealer": (vals[2], vals[3])}
+    _oi_net = {}
+    for _zh, _k in (("外資", "foreign"), ("投信", "investment_trust"),
+                    ("自營商", "dealer")):
+        _m = _re.search(r"\| " + _zh + r"多空淨 OI \| ([+-]?[\d,]+) \|", text)
+        if _m:
+            _oi_net[_k] = float(_m.group(1).replace(",", ""))
+    if len(_oi_net) == 3:
+        out["fut_oi_net"] = _oi_net
     m = _re.search(
         r"- 比例基準：資料日期\s*" + _re.escape(t1)
         + r"；成交量比例\s*([\d.]+)；OI 比例\s*([\d.]+)", text)
@@ -1180,6 +1262,32 @@ def _next_trading_day(d):
         if _cal.is_trading_day(d, closed):
             return d
     return d
+
+def _no_night_session(t0: str) -> bool:
+    """T0 當晚是否根本沒有夜盤節次（2026-12-25 實證）。
+
+    TAIFEX 規則：次一曆日為平日休市日時，假日前一晚不開夜盤
+    （例：T0=2026-12-24 週四、12/25 週五休市 → 12/24 15:00 無節次；
+    下一節是 12/28 週一 15:00）。週五 T0 次日週六則照常開（掛週一）。
+    無節次不是資料缺失：報告標「無夜盤節次」、不計入真實缺失，
+    也不得拿上一節（proxy 回退日期 12/25、量與前夜相同）充數。
+    日曆不可用 → False（fail-loud，維持 unavailable，不猜測）。"""
+    import src.t0 as _cal
+    from datetime import date as _date, timedelta as _td
+    try:
+        nxt = _date.fromisoformat(t0) + _td(days=1)
+    except (TypeError, ValueError):
+        return False
+    if nxt.weekday() >= 5:
+        return False
+    try:
+        closed = _cal.load_closed(nxt.year)
+    except Exception:  # noqa: BLE001
+        return False
+    if _cal._LAST_CAL_ERROR:
+        return False
+    return nxt.isoformat() in closed
+
 
 def _night_query_date(t0=None, session="全日", now=None) -> str | None:
     """夜盤查詢日（期交所語義：查日期 D → D-1 15:00~D 05:00 節，2026-10-16 官網截圖實證）。
@@ -1402,6 +1510,10 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     # 夜盤附屬端點（量/結算/法人夜交易）同口徑把關：payload 日期必須等於今天，
     # 否則視為無新節次，不採用（回退舊值曾靜默混入，2026-10-08 全日版教訓）。
     # options-after-hours 不在此列（它供日盤買賣權拆分，非純夜盤歸屬）。
+    _no_night = session != "日盤" and _no_night_session(t0)
+    if _no_night:
+        notes.append("次一曆日休市，T0 當晚無夜盤節次（TAIFEX 假日前一晚不開夜盤）；"
+                     "夜盤欄位標「無夜盤節次」，不計缺失、不採上一節回退值")
     _today = _night_query_date(t0, session)
     if _today is None:
         import src.t0 as _cal0
@@ -1416,7 +1528,12 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
         if _today is None:
             P[_ep] = None
         elif _d is not None and _d != _today:
-            notes.append(f"{_ep} 回傳資料日期 {_d} 與預期夜盤交易日 {_today} 不一致，視為非本次夜盤節次，不採用")
+            if not _no_night:
+                notes.append(f"{_ep} 回傳資料日期 {_d} 與預期夜盤交易日 {_today} 不一致，視為非本次夜盤節次，不採用")
+            P[_ep] = None
+    if _no_night:
+        for _ep in ("futures-price-after-hours", "futures-institutional-after-hours",
+                    "options-institutional-after-hours", "options-after-hours"):
             P[_ep] = None
     # GEX 快照優先 (Worker V2.0)：傍晚 bundle 的 GEX 明細為真相來源，
     # 即時 gamma 端點只補缺。快照命中時完全跳過慢端點。
@@ -1524,7 +1641,7 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
              "via": "proxy"}
     # 夜盤 OHLC：proxy V1.4+ /futures-night-ohlc 優先，官方 DailyMarketReportFut 備援
     # 全日查 T0+1、日盤查今天（今晨收盤節）；回傳非查詢日一律視為無新節次（_night_ohlc 內部把關＋完整性檢查）
-    _nh = _night_ohlc(t0, day["month"], session=session)
+    _nh = None if _no_night else _night_ohlc(t0, day["month"], session=session)
     if _nh is not None:
         night.update({k: _nh.get(k) for k in ("open", "high", "low", "close", "change", "pct")})
         # 量取 OHLC 端點（同節次聚合；after-hours 端點量口徑常不一致，2026-10-12 教訓）
@@ -1537,13 +1654,16 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     else:
         import src.t0 as _cal1
         # 全日節 _night_ohlc 內必經 load_closed：_LAST_CAL_ERROR 非空 ⟺ 本次曆失敗，歸因準確
-        if session != "日盤" and _cal1._LAST_CAL_ERROR:
+        if _no_night:
+            pass  # 無節次已註記，非缺失
+        elif session != "日盤" and _cal1._LAST_CAL_ERROR:
             notes.append(f"夜盤開高低收未取得（交易日曆不可用：{_cal1._LAST_CAL_ERROR}），僅有夜盤成交量")
         else:
             notes.append("夜盤開高低收未取得 (proxy 與官方皆無)，僅有夜盤成交量")
 
     # 完整性清單只追蹤 DATA_REPORT 實際顯示的夜盤行情欄位；夜盤結算價與 OI 不列入資料模型。
-    unav.extend(_missing_night_fields(night))
+    if not _no_night:
+        unav.extend(_missing_night_fields(night))
 
     # ---------- 期貨 3：法人 OI + 變化 ----------
     hist_payload = _fetch("futures-institutional-oi-history", t0) or {}
@@ -1556,13 +1676,33 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
     # Reuse the T0 row already returned by the history endpoint. Only fall back
     # to the dedicated endpoint if the history response lacks a verified T0 row.
     if current_oi_rows is None:
-        current_oi_payload = _fetch("futures-institutional-oi", t0)
-        current_oi_rows = _rows(current_oi_payload)
+        _seeded_oi = P.get("futures-institutional-oi")
+        if _seeded_oi is not None and _seeded_oi.get("date") == t0:
+            current_oi_rows = _rows(_seeded_oi)
+            notes.append("期貨三大法人 OI 來源：Worker 快照 bundle fut_oi_day"
+                         f"（資料日期 {t0}，快照優先）")
+        else:
+            current_oi_payload = _fetch("futures-institutional-oi", t0)
+            current_oi_rows = _rows(current_oi_payload)
+            if not current_oi_rows:
+                current_oi_rows = _openapi_futures_institutional_oi(t0)
+                if current_oi_rows:
+                    notes.append("期貨三大法人 OI 來源：TAIFEX OpenAPI "
+                                 "MarketDataOfMajorInstitutionalTradersDetailsOf"
+                                 f"FuturesContractsBytheDate 備援（資料日期 {t0}）")
     oi = _by_inst(current_oi_rows)
     prev = {}
     if len(hist) >= 2:
         for r in hist[1].get("data") or []:
             prev[r.get("institution")] = r
+    if not prev:
+        _t1_oi = _previous_trading_day_iso(t0)
+        _base_oi = (_prev_report_baseline(_t1_oi).get("fut_oi_net")
+                    if _t1_oi else None)
+        if _base_oi:
+            prev = {k: {"net_oi": v} for k, v in _base_oi.items()}
+            notes.append("期貨三大法人 OI 變化基準：前日 DATA_REPORT 存檔"
+                         f"（資料日期 {_t1_oi}，OI history 端點 unavailable）")
     fut_oi = {}
     for k in ("foreign", "investment_trust", "dealer"):
         cur = oi.get(k, {})
@@ -2132,7 +2272,8 @@ def build(t0: str, taiex_close=None, session: str = "全日") -> dict:
                 "法人部位前日變化採前日報告存檔基準"
                 f"（資料日期 {_expected_snapshot_date}，快照部位不可信）")
 
-    return {"day": day, "night": night, "fut_oi": fut_oi, "fut_trade": fut_trade,
+    return {"day": day, "night": night, "night_no_session": _no_night,
+            "fut_oi": fut_oi, "fut_trade": fut_trade,
             "basis": basis, "basis_pct": basis_pct, "oi_chg": oi_chg,
             "opt_tot": opt_tot, "opt_conc": opt_conc, "opt_dist": opt_dist, "opt_pos": opt_pos,
             "opt_trade": opt_trade, "opt_split": opt_split, "walls": walls,
