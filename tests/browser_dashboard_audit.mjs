@@ -433,7 +433,14 @@ try {
           }
           return { blue, yellow };
         });
-        if (volumeShareColors.blue < 20 || volumeShareColors.yellow < 20) {
+        const volumeState = await volumeShareChart.getAttribute("data-volume-state");
+        if (volumeState === "unavailable") {
+          // Honest-unavailable only with visible DOM wording (canvas text
+          // is not innerText); a silent empty chart still fails.
+          if (!optionsText.includes("成交量占比 unavailable")) {
+            throw new Error(`${viewport.name} / 選擇權: volume-share unavailable state without visible unavailable text`);
+          }
+        } else if (volumeShareColors.blue < 20 || volumeShareColors.yellow < 20) {
           throw new Error(`${viewport.name} / 選擇權: PCR／成交量占比 chart must visibly render both Call(blue) and Put(yellow) bars; pixels=${JSON.stringify(volumeShareColors)}`);
         }
         const optionCards = page.locator("#main-content .v9-option-section .group.relative");
@@ -472,7 +479,13 @@ try {
           "日夜盤法人合計同為淨買方",
           "日夜盤法人合計同為淨賣方",
           "日夜盤合計雖有數值，但法人分項不完整",
-          "日夜盤至少一個時段合計為零"
+          "日夜盤至少一個時段合計為零",
+          // Honest no-comparison variants: totals missing, or holiday-eve
+          // no night session at all (2026-12-24, V9 #882 blocked publish
+          // because this branch had no accepted wording).
+          "日夜盤法人流量資料不完整",
+          "無夜盤節次，僅有日盤法人合計",
+          "無夜盤節次且日盤法人合計缺值"
         ];
         if (!dealerFlowOutcomes.some(item => summaryText.includes(item))) {
           missingCrossChecks.push("日夜盤法人流量判讀（相反／同向／資料不足）");

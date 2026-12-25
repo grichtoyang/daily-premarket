@@ -561,6 +561,85 @@ console.log("level families runtime PASS");
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("level families runtime PASS", result.stdout)
 
+    def test_audit_required_strings_inventory(self):
+        # FULL inventory (2026-12-25, V9 #881/#882): every string the
+        # six-tab audit requires must exist in the template (or builder
+        # narrative) so no conditional branch can silently drop it.
+        # Runtime-constructed phrases are allowlisted explicitly.
+        audit = (ROOT / "tests" / "browser_dashboard_audit.mjs").read_text(encoding="utf-8")
+        builder = (ROOT / "scripts" / "v9_pro_builder.py").read_text(encoding="utf-8")
+        constructed = {"日夜盤法人合計同為淨買方", "日夜盤法人合計同為淨賣方"}
+        for name in ("requiredMarketChecks", "flowDecisionStates",
+                     "requiredExplanations", "requiredOptions",
+                     "requiredCrossChecks", "dealerFlowOutcomes",
+                     "requiredSections"):
+            match = re.search(name + r"\s*=\s*\[(.*?)\];", audit, re.S)
+            self.assertIsNotNone(match, name)
+            for item in re.findall(r'"([^"]+)"', match.group(1)):
+                if item in constructed:
+                    # "日夜盤法人合計同為" + 淨買方/淨賣方 at runtime
+                    self.assertIn("日夜盤法人合計同為", self.html)
+                    continue
+                self.assertTrue(item in self.html or item in builder,
+                                f"{name}: audit requires {item!r} but neither template nor builder contains it")
+        # Inline alternative groups must each be producible.
+        for item in ("正斜率", "倒掛", "近乎平坦", "斜率缺值",
+                     "P 樞紐", "Max Pain", "Gamma Flip", "VWAP", "Bias",
+                     "主進 / 主停 / 主目", "目前 Dashboard 只有當期 OI 存量",
+                     "日盤流量：", "夜盤流量：", "OI 分布 unavailable",
+                     "GEX 綜合判讀 unavailable", "上游無符合條件新聞",
+                     "成交量占比 unavailable", "data-volume-state",
+                     "至少一項訊號中性，未高亮劇本", "資料不足，未分類"):
+            self.assertIn(item, self.html, item)
+        self.assertNotIn("未高亮分類", self.html)
+
+    def test_options_synthesis_flow_branches_match_audit(self):
+        # Every flowState branch (no-night / missing / partial / zero /
+        # same / opposite) must contain an audit-accepted outcome phrase.
+        audit = (ROOT / "tests" / "browser_dashboard_audit.mjs").read_text(encoding="utf-8")
+        outcomes = re.findall(r'"([^"]+)"', re.search(
+            r"dealerFlowOutcomes\s*=\s*\[(.*?)\];", audit, re.S).group(1))
+        start = self.html.index("function v9ProOptionsSynthesis(")
+        helper = self.html[start:self.html.index("function m2(", start)]
+        inst_start = self.html.index("function v9ProOptionsAnalysis(")
+        inst_helper = self.html[inst_start:self.html.index("function v9ProOptionsSynthesis(", inst_start)]
+        script = helper + inst_helper + """
+const outcomes = """ + __import__("json").dumps(outcomes, ensure_ascii=False) + """;
+const nn = "無夜盤節次";
+const noNight = {options:{instOpt:[
+  ["外資","91,691","91,943","-252",nn,nn,nn,nn],
+  ["投信","615","2,738","-2,123",nn,nn,nn,nn],
+  ["自營商","52,851","49,014","+3,837",nn,nn,nn,nn],
+  ["三大法人合計","145,157","143,695","+1,462",nn,nn,nn,nn]]},spot:{close:38306}};
+const rows=(d,n)=>[["外資","1","1",d,"1","1",n,"0"],["投信","1","1","-100","1","1","50","0"],
+  ["自營商","1","1","200","1","1","-30","0"],
+  ["三大法人合計","1","1",String(Number(d)+100),"1","1",n===nn?n:String(Number(n)+20),"0"]];
+const cases = {
+  noNight, noNightNoDay:{options:{instOpt:rows("unavailable",nn)},spot:{}},
+  missing:{options:{instOpt:[]},spot:{}},
+  partial:{options:{instOpt:[["三大法人合計","1","1","100","1","1","50","0"]]},spot:{}},
+  zero:{options:{instOpt:rows("-100","-20")},spot:{}},
+  same:{options:{instOpt:rows("500","300")},spot:{}},
+  opposite:{options:{instOpt:rows("500","-300")},spot:{}},
+};
+for (const [k,v] of Object.entries(cases)) {
+  const o = v9ProOptionsSynthesis(v);
+  if (!outcomes.some(x => o.compass.includes(x)))
+    throw Error(k + " has no audit-accepted flow outcome: " + o.compass);
+}
+const inst = v9ProOptionsAnalysis(noNight);
+if (!inst.institution.look.includes("無夜盤節次，僅有日盤三大法人合計 +1,462 口"))
+  throw Error("no-night institution look wrong: " + inst.institution.look);
+if (!inst.institution.compass.includes("無節次不是資料缺失"))
+  throw Error("no-night institution compass must not call it missing: " + inst.institution.compass);
+console.log("options synthesis flow branches PASS");
+"""
+        node = shutil.which("node")
+        self.assertIsNotNone(node)
+        result = run_node_script(node, script)
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+        self.assertIn("options synthesis flow branches PASS", result.stdout)
+
     def test_trade_plan_keeps_max_pain_separate_from_support(self):
         self.assertIn("Max Pain 僅作磁吸參考，不作支撐、壓力或交易目標。", self.html)
         self.assertIn("MaxPain 僅作磁吸參考，不當作下跌目標。", self.html)
