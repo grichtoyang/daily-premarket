@@ -135,6 +135,19 @@ def _is_unavailable_reason_source(source: str) -> bool:
     return bool(s) and any(m in s for m in _UNAVAILABLE_REASON_MARKERS)
 
 
+# 已撤回的錯誤標籤（2026-12-25）：「無夜盤節次」曾被誤判寫入已發布
+# 12/24 報告（假日前一晚其實有夜盤、歸次一交易日）。這類標籤不是
+# 資料值：protect merge 不得凍結/沿用，缺失計數視同 unavailable，
+# 本次新格若再出現也改誠實 unavailable。未來再撤回標籤時加進來。
+_INVALID_CELL_LABELS = ("無夜盤節次",)
+
+
+def _is_invalid_cell(value: str) -> bool:
+    s = (value or "").strip().strip("`")
+    return any(s == label or s.startswith(label + "（")
+               for label in _INVALID_CELL_LABELS)
+
+
 
 
 def _gamma_flip_status_label(t0: str, flip, flip_date: str | None, flip_source: str | None) -> str:
@@ -189,7 +202,8 @@ def count_real_missing_cells(text: str) -> int:
             continue
         if line.lstrip().startswith("|"):
             total += sum(1 for c in line.split("|")
-                         if c.strip().strip("`") == "unavailable")
+                         if c.strip().strip("`") == "unavailable"
+                         or _is_invalid_cell(c))
         elif line.startswith("- ") and ("：`unavailable`" in line
                                        or "明細 unavailable" in line):
             total += 1
@@ -804,7 +818,9 @@ def _count_would_carry(new_cells, old_cells) -> int:
     for j in range(1, len(new_cells)):
         if j >= len(old_cells):
             break
-        if new_cells[j] == MISSING and old_cells[j] not in (MISSING, ""):
+        if ((new_cells[j] == MISSING or _is_invalid_cell(new_cells[j]))
+                and old_cells[j] not in (MISSING, "")
+                and not _is_invalid_cell(old_cells[j])):
             n += 1
     return n
 
@@ -1041,6 +1057,18 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
             if not is_sep and not is_hdr and cells:
                 _label = _norm_label(cells[0])
                 old = old_norm.get((hkey, _label))
+                # 已撤回標籤（如「無夜盤節次」）不是資料值：舊格視同
+                # unavailable 不得凍結/沿用；本次新格若出現改誠實
+                # unavailable（舊版真值仍可填入）。標籤格 j==0 不動。
+                if any(_is_invalid_cell(c) for c in cells[1:]):
+                    cells = [cells[0]] + [
+                        MISSING if _is_invalid_cell(c) else c
+                        for c in cells[1:]]
+                    ln = "| " + " | ".join(cells) + " |"
+                if old is not None and any(_is_invalid_cell(c) for c in old[1:]):
+                    old = [old[0]] + [
+                        MISSING if _is_invalid_cell(c) else c
+                        for c in old[1:]]
                 # Borrowed-security balances are source-sensitive and unit-sensitive.
                 # Never carry forward an older T0 value: it may have legacy share/lot
                 # semantics. Use this run's validated source value, or keep unavailable.
@@ -1296,7 +1324,9 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
         _old_bullets = {}
         for _ln in old_text.split("\n"):
             _m = _re.match(r"^- ([^：]+)：(.+)$", _ln.strip())
-            if _m and "unavailable" not in _m.group(2):
+            if (_m and "unavailable" not in _m.group(2)
+                    and not any(label in _m.group(2)
+                                for label in _INVALID_CELL_LABELS)):
                 _old_bullets.setdefault(_m.group(1).strip(), _ln.strip())
         _lines = merged.split("\n")
         for _i, _ln in enumerate(_lines):
@@ -1317,6 +1347,8 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                 for _oln in old_text.split("\n"):
                     if (_oln.startswith("**資料來源：**")
                             and "`unavailable`" not in _oln
+                            and not any(label in _oln
+                                        for label in _INVALID_CELL_LABELS)
                             and _oln.split("`")[0] == _ln.split("`")[0]):
                         _lines[_i] = _oln
                         break

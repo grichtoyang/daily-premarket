@@ -42,6 +42,46 @@ class NightAttributionTests(unittest.TestCase):
         self.assertFalse(hasattr(taifex, "_no_night_session"))
 
 
+class InvalidLabelProtectMergeTests(unittest.TestCase):
+    """Published 12/24 report froze 無夜盤節次 cells through protect
+    merge: fresh unavailable got refilled with the retracted label and
+    missing stayed understated. Invalid labels are not values."""
+
+    OLD = ("# DATA_REPORT_20261224\n\n- T0 交易日期：`2026-12-24`\n\n"
+           "### 2．台指期近月夜盤行情\n\n"
+           "| 項目 | 數值 | 單位 | 資料來源 |\n|---|---|---|---|\n"
+           "| 開盤價 | 無夜盤節次 | 點 | 無夜盤節次 |\n"
+           "| 收盤價 | 38,306 | 點 | TAIFEX Proxy |\n\n"
+           "- 未取得欄位 (0)：無\n")
+    NEW = OLD.replace("無夜盤節次", "unavailable")
+
+    def test_old_invalid_label_not_carried_or_frozen(self):
+        merged, filled = fetch_data.merge_same_t0(
+            self.OLD, self.NEW, protect=True,
+            prev_trading_day="2026-12-23")
+        self.assertNotIn("無夜盤節次", merged)
+        self.assertIn("| 開盤價 | unavailable | 點 | unavailable |", merged)
+        self.assertEqual(filled, 0)
+
+    def test_invalid_label_counts_as_missing(self):
+        self.assertEqual(fetch_data.count_real_missing_cells(self.OLD), 2)
+
+    def test_fresh_invalid_cell_replaced_old_real_value_fills(self):
+        old = self.OLD.replace("| 開盤價 | 無夜盤節次 | 點 | 無夜盤節次 |",
+                               "| 開盤價 | 38,190 | 點 | TAIFEX Proxy |")
+        merged, _ = fetch_data.merge_same_t0(
+            old, self.OLD, protect=True, prev_trading_day="2026-12-23")
+        self.assertNotIn("無夜盤節次", merged)
+        self.assertIn("38,190", merged)
+
+    def test_old_bullet_with_invalid_label_not_carried(self):
+        old = self.OLD + "- 夜盤註記：無夜盤節次（來源：TAIFEX Proxy）\n"
+        new = self.NEW + "- 夜盤註記：unavailable（來源：unavailable）\n"
+        merged, _ = fetch_data.merge_same_t0(
+            old, new, protect=True, prev_trading_day="2026-12-23")
+        self.assertNotIn("無夜盤節次", merged)
+
+
 def _oi_rows(date="20261224"):
     return [
         {"Date": date, "ContractCode": "臺股期貨", "Item": item,
