@@ -594,7 +594,7 @@ console.log("level families runtime PASS");
         self.assertNotIn("未高亮分類", self.html)
 
     def test_options_synthesis_flow_branches_match_audit(self):
-        # Every flowState branch (no-night / missing / partial / zero /
+        # Every flowState branch (night-missing / missing / partial / zero /
         # same / opposite) must contain an audit-accepted outcome phrase.
         audit = (ROOT / "tests" / "browser_dashboard_audit.mjs").read_text(encoding="utf-8")
         outcomes = re.findall(r'"([^"]+)"', re.search(
@@ -605,8 +605,8 @@ console.log("level families runtime PASS");
         inst_helper = self.html[inst_start:self.html.index("function v9ProOptionsSynthesis(", inst_start)]
         script = helper + inst_helper + """
 const outcomes = """ + __import__("json").dumps(outcomes, ensure_ascii=False) + """;
-const nn = "無夜盤節次";
-const noNight = {options:{instOpt:[
+const nn = "unavailable";
+const nightMissing = {options:{instOpt:[
   ["外資","91,691","91,943","-252",nn,nn,nn,nn],
   ["投信","615","2,738","-2,123",nn,nn,nn,nn],
   ["自營商","52,851","49,014","+3,837",nn,nn,nn,nn],
@@ -615,7 +615,7 @@ const rows=(d,n)=>[["外資","1","1",d,"1","1",n,"0"],["投信","1","1","-100","
   ["自營商","1","1","200","1","1","-30","0"],
   ["三大法人合計","1","1",String(Number(d)+100),"1","1",n===nn?n:String(Number(n)+20),"0"]];
 const cases = {
-  noNight, noNightNoDay:{options:{instOpt:rows("unavailable",nn)},spot:{}},
+  nightMissing, nightAndDayMissing:{options:{instOpt:rows("unavailable",nn)},spot:{}},
   missing:{options:{instOpt:[]},spot:{}},
   partial:{options:{instOpt:[["三大法人合計","1","1","100","1","1","50","0"]]},spot:{}},
   zero:{options:{instOpt:rows("-100","-20")},spot:{}},
@@ -627,11 +627,11 @@ for (const [k,v] of Object.entries(cases)) {
   if (!outcomes.some(x => o.compass.includes(x)))
     throw Error(k + " has no audit-accepted flow outcome: " + o.compass);
 }
-const inst = v9ProOptionsAnalysis(noNight);
-if (!inst.institution.look.includes("無夜盤節次，僅有日盤三大法人合計 +1,462 口"))
-  throw Error("no-night institution look wrong: " + inst.institution.look);
-if (!inst.institution.compass.includes("無節次不是資料缺失"))
-  throw Error("no-night institution compass must not call it missing: " + inst.institution.compass);
+const inst = v9ProOptionsAnalysis(nightMissing);
+if (!inst.institution.look.includes("夜盤合計缺值"))
+  throw Error("night-missing institution look wrong: " + inst.institution.look);
+if (!inst.institution.compass.includes("資料不足"))
+  throw Error("night-missing compass must honestly say insufficient: " + inst.institution.compass);
 console.log("options synthesis flow branches PASS");
 """
         node = shutil.which("node")

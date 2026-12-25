@@ -1574,14 +1574,10 @@ function v2({data:e}){
   const dp=maxP(vals(3)),dn=maxN(vals(3)),np=maxP(vals(6)),nn=maxN(vals(6));
   const lead=(label,x)=>x?label+x.name+" "+s(x.v)+" 口":label+"無有效正／負淨值";
   const instReady=dayTotal!=null&&nightTotal!=null&&parts.length===3;
-  // Holiday eve: no night session at all (report cells say 無夜盤節次).
-  // That is not missing data and not a zero flow; say so explicitly.
-  const noNight=inst.some(x=>[4,5,6,7].some(i=>String(x?.[i]??"").includes("無夜盤節次")));
   const instLook=instReady?`日盤三大法人合計 ${s(dayTotal)} 口；夜盤合計 ${s(nightTotal)} 口；${lead("日盤主要多方：",dp)}；${lead("日盤主要空方：",dn)}；${lead("夜盤主要多方：",np)}；${lead("夜盤主要空方：",nn)}。`
-    :noNight&&dayTotal!=null?`無夜盤節次，僅有日盤三大法人合計 ${s(dayTotal)} 口；${lead("日盤主要多方：",dp)}；${lead("日盤主要空方：",dn)}。`
+    :dayTotal!=null&&nightTotal==null?`日盤三大法人合計 ${s(dayTotal)} 口；夜盤合計缺值（假日前夜盤歸屬次一交易日，歸屬日未公布前誠實缺失）；${lead("日盤主要多方：",dp)}；${lead("日盤主要空方：",dn)}。`
     :"選擇權法人日／夜盤淨交易資料不完整，無法比較法人主導者。";
   const instCompass=instReady?(dayTotal*nightTotal<0?`日盤三大法人合計${dayTotal>0?"偏多":"偏空"}、夜盤合計${nightTotal>0?"偏多":"偏空"}，日夜方向反轉；須再看各法人分項，不能把合計當成單一法人意圖。這是選擇權交易口數，不等於契約金額或 OI 存量。`:"日盤與夜盤三大法人合計方向相同或其中一時段為零；仍須檢查各法人分項及價格反應。")
-    :noNight?"無夜盤節次（假日前一晚不開夜盤），無法做日夜盤比較；無節次不是資料缺失，也不是零流量，不推定法人意圖。"
     :"法人日／夜盤淨交易資料不足，無法判斷時段方向；不補零、不推定法人意圖。";
   const instTarget="觀察條件：比較日盤、夜盤合計及外資／投信／自營商分項是否延續。確認條件：價格走勢與至少一個時段的法人流量相互支持，才提高該訊號權重。失效／等待：日夜盤反向、分項與合計背離擴大，或價格未配合時，降低方向判斷權重並等待下一時段；口數與契約金額（億元）分開解讀。";
 
@@ -1633,22 +1629,18 @@ function v9ProOptionsSynthesis({options,spot}){
   const topStrike=rows=>arr(rows).map(row=>({strike:n(row?.[1]),oi:n(row?.[2])})).filter(row=>row.strike!=null&&row.oi!=null).sort((a,b)=>b.oi-a.oi)[0]||null;
   const callTop=topStrike(options?.callOiDist),putTop=topStrike(options?.putOiDist);
   const dealerFlows=arr(options?.instOpt).filter(x=>["外資","投信","自營商"].includes(String(x?.[0]))).map(x=>({name:String(x[0]),day:n(x[3]),night:n(x[6])}));
-  const noNight=arr(options?.instOpt).some(x=>[4,5,6,7].some(i=>String(x?.[i]??"").includes("無夜盤節次")));
   const flowDetail=dealerFlows.length===3&&dealerFlows.every(x=>x.day!=null&&x.night!=null)
     ?dealerFlows.map(x=>x.name+"日盤 "+signed(x.day)+" 口／夜盤 "+signed(x.night)+" 口").join("；")
-    :noNight&&dealerFlows.length===3&&dealerFlows.every(x=>x.day!=null)
-      ?dealerFlows.map(x=>x.name+"日盤 "+signed(x.day)+" 口").join("；")+"；夜盤無節次"
+    :dealerFlows.length===3&&dealerFlows.every(x=>x.day!=null)
+      ?dealerFlows.map(x=>x.name+"日盤 "+signed(x.day)+" 口").join("；")+"；夜盤分項缺值"
       :"法人分項日／夜盤數值不完整";
   const flowLeader=(key,positive)=>dealerFlows.filter(x=>x[key]!=null&&(positive?x[key]>0:x[key]<0)).sort((a,b)=>positive?b[key]-a[key]:a[key]-b[key])[0]||null;
   const dayBuyer=flowLeader("day",true),daySeller=flowLeader("day",false),nightBuyer=flowLeader("night",true),nightSeller=flowLeader("night",false);
   const flowText=dayTotal!=null&&nightTotal!=null
     ?"法人日盤淨交易 "+signed(dayTotal)+" 口、夜盤 "+signed(nightTotal)+" 口；分項："+flowDetail+"。"
-    :noNight&&dayTotal!=null?"法人日盤淨交易 "+signed(dayTotal)+" 口；無夜盤節次；分項："+flowDetail+"。"
+    :dayTotal!=null?"法人日盤淨交易 "+signed(dayTotal)+" 口；夜盤合計缺值；分項："+flowDetail+"。"
     :"法人日／夜盤合計缺值；分項："+flowDetail+"。";
-  const flowState=noNight?(dayTotal==null
-      ?"無夜盤節次且日盤法人合計缺值，無法比較時段方向；無節次不是零流量。"
-      :"無夜盤節次，僅有日盤法人合計"+(dayTotal>0?"淨買方":dayTotal<0?"淨賣方":"為零")+" "+signed(dayTotal)+" 口，無法做日夜盤比較；無節次不是資料缺失，也不是零流量，不把單一時段合計當成日夜方向。")
-    :dayTotal==null||nightTotal==null?"日夜盤法人流量資料不完整，無法比較時段方向。"
+  const flowState=dayTotal==null||nightTotal==null?"日夜盤法人流量資料不完整，無法比較時段方向；缺值不是零流量，不把單一時段合計當成日夜方向。"
     :dealerFlows.length!==3||dealerFlows.some(x=>x.day==null||x.night==null)?"日夜盤合計雖有數值，但法人分項不完整，不能確認是哪一類法人主導。"
     :dayTotal===0||nightTotal===0?"日夜盤至少一個時段合計為零，不能視為明確同向；仍應分別看各法人淨流量。"
     :(dayTotal>0)===(nightTotal>0)

@@ -480,12 +480,11 @@ try {
           "日夜盤法人合計同為淨賣方",
           "日夜盤合計雖有數值，但法人分項不完整",
           "日夜盤至少一個時段合計為零",
-          // Honest no-comparison variants: totals missing, or holiday-eve
-          // no night session at all (2026-12-24, V9 #882 blocked publish
-          // because this branch had no accepted wording).
-          "日夜盤法人流量資料不完整",
-          "無夜盤節次，僅有日盤法人合計",
-          "無夜盤節次且日盤法人合計缺值"
+          // Honest no-comparison variant: a total is missing (e.g.
+          // holiday-eve night session attributed to the next trading
+          // day, not yet published; V9 #882 blocked publish because
+          // this branch had no accepted wording).
+          "日夜盤法人流量資料不完整"
         ];
         if (!dealerFlowOutcomes.some(item => summaryText.includes(item))) {
           missingCrossChecks.push("日夜盤法人流量判讀（相反／同向／資料不足）");

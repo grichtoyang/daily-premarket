@@ -1,9 +1,14 @@
-"""2026-12-25 holiday edge: no night session + institutional OI backup.
+"""2026-12-25 holiday edge: night attribution + institutional OI backup.
 
-T0=2026-12-24 (Thu), 12/25 Fri holiday -> no night session Thu evening.
-Report counted 231 missing: night cells (nonexistent session) + fut OI /
-opt day split (Worker institutional endpoints 502 on holiday morning,
-bundle 8/8 does not contain them).
+Correction (user, 2026-12-25): holiday eve DOES have a night session.
+T0=2026-12-24 (Thu) 15:00 -> 12/25 05:00 runs and is attributed to the
+next trading day 2026-12-28. On the holiday morning official data still
+ends at 20261224 (previous session; TX after-hours vol 36,025) and the
+proxy payload dated 2026-12-25 is fetch-day stamped with that same
+previous-session volume, so the session is honestly missing until the
+attributed day publishes it -- never relabelled nonexistent, never
+filled with the previous session. Fut OI / opt day split additionally
+hit Worker institutional 502s; OI OpenAPI backup + V2.3 seed stay.
 """
 import unittest
 from unittest.mock import Mock, patch
@@ -12,22 +17,29 @@ from src import fetch_data
 from src.sources import taifex
 
 
-class NoNightSessionTests(unittest.TestCase):
-    def test_holiday_eve_has_no_night_session(self):
-        self.assertTrue(taifex._no_night_session("2026-12-24"))
+class NightAttributionTests(unittest.TestCase):
+    def test_holiday_eve_night_attributed_next_trading_day(self):
+        self.assertEqual(taifex._night_query_date("2026-12-24"), "2026-12-28")
 
-    def test_normal_weekday_has_night_session(self):
-        self.assertFalse(taifex._no_night_session("2026-12-23"))
-        self.assertFalse(taifex._no_night_session("2026-12-28"))
-
-    def test_friday_has_night_session_despite_weekend(self):
+    def test_normal_weekday_and_friday_attribution(self):
+        self.assertEqual(taifex._night_query_date("2026-12-23"), "2026-12-24")
         # Fri evening session exists, booked to Monday.
-        self.assertFalse(taifex._no_night_session("2026-12-18"))
+        self.assertEqual(taifex._night_query_date("2026-12-18"), "2026-12-21")
 
-    def test_no_night_label_not_counted_as_missing(self):
-        text = ("| 開盤價 | 無夜盤節次 | 點 | 無夜盤節次 |\n"
+    def test_calendar_or_fetch_day_payload_rejected(self):
+        # 12/25 = calendar close / fetch-day stamp of previous session.
+        self.assertFalse(taifex._night_payload_date_ok("2026-12-25", "2026-12-28"))
+        self.assertFalse(taifex._night_payload_date_ok("2026-12-24", "2026-12-28"))
+        self.assertFalse(taifex._night_payload_date_ok(None, "2026-12-28"))
+        self.assertTrue(taifex._night_payload_date_ok("2026-12-28", "2026-12-28"))
+
+    def test_missing_night_cells_counted_honestly(self):
+        text = ("| 開盤價 | unavailable | 點 | unavailable |\n"
                 "| 外資多方 OI | unavailable | unavailable |\n")
-        self.assertEqual(fetch_data.count_real_missing_cells(text), 2)
+        self.assertEqual(fetch_data.count_real_missing_cells(text), 4)
+
+    def test_no_no_night_session_logic_remains(self):
+        self.assertFalse(hasattr(taifex, "_no_night_session"))
 
 
 def _oi_rows(date="20261224"):
