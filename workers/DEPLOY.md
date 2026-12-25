@@ -185,3 +185,25 @@ The following changes are now present on `phase2-p0-ui-fixes`; they are reposito
 - Cloudflare deployment and post-deployment GET checks: NOT DONE.
 
 Do not deploy this Repo candidate until the Python regression suite and Worker endpoint/contract tests have been run and reviewed. No Cloudflare settings, Cron expressions, bindings, secrets, deployments or daily-data workflows were changed by this patch.
+
+## twse-proxy V2.0 晚間快照（2026-12-25 使用者核准，待手動部署）
+
+白話：每晚 23:45（台北）自動把融資融券、大盤開高低收、借券存一份備份；
+隔天早上上游掛掉時，報告自動用備份補缺格（日期嚴格核對，不拿舊值充數）。
+
+部署步驟（Cloudflare Dashboard）：
+1. Workers & Pages → 既有 `twse-proxy` Worker（不要新建）。
+2. Settings → Bindings → 新增 KV Namespace binding，名稱必須是
+   `TWSE_SNAPSHOTS`（可新建一個 Namespace 給它，或與 taifex 共用同一個；
+   key 前綴 `twse-snapshot:` 不會撞 taifex 的 key）。
+3. Settings → Triggers → Cron Triggers 新增 `45 15 * * 1-5`
+   （UTC；= 台北 23:45 週一至週五，在借券 22:30/23:30 發布之後）。
+4. Edit code 貼入 `workers/twse-proxy_V2.0.js` 全文 → Save and deploy。
+5. 驗收（唯讀）：`curl https://twse-proxy.grichtoyang.workers.dev/health`
+   應回 V2.0；次一交易日晚 23:45 後查
+   `/snapshots/bundle?date=YYYY-MM-DD` 應 complete=true、三資料集齊全。
+   首晚若某資料集 missing，屬上游發布時間待實測，隔天早上仍誠實缺失、不存錯值。
+6. 回滾：Deployments 選前一版（V1.2）即可；KV 與 Cron 可留著不影響舊版。
+
+注意：部署前 Python 種子消費已上線但讀不到 bundle，會誠實維持原缺失行為；
+部署後下一個交易日晚間才開始有備份，不回溯補存過去日期。

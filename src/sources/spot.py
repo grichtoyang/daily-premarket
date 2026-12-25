@@ -12,7 +12,7 @@
 """
 from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
-from src.sources import twse, twse_proxy, spot_raw, finmind, histock, listed_maint_ratio, blave_maint_ratio
+from src.sources import twse, twse_proxy, spot_raw, finmind, histock, listed_maint_ratio, blave_maint_ratio, twse_snapshot
 from src import budget as _budget
 
 def _institutional_matches_t0(inst: dict, date8: str) -> bool:
@@ -297,10 +297,19 @@ def build(t0: str) -> dict:
         sources["taiex"] = "FinMind TaiwanStockPrice TAIEX (TWSE/MI_INDEX fallback)"
         notes.append("加權指數收盤採用 FinMind 同 T0 close 備援；未取得的漲跌點數／漲跌幅仍標 unavailable")
     # Keep each observed OHLC field; partial rows must not hide missing siblings.
+    if any(taiex[k] is None for k in ("open", "high", "low", "close")):
+        _idx = twse_snapshot.seed(t0).get("index_ohlc") or {}
+        _filled = [k for k in ("open", "high", "low", "close", "change", "pct")
+                   if taiex.get(k) is None and _idx.get(k) is not None]
+        for k in _filled:
+            taiex[k] = _idx[k]
+        if _filled:
+            sources["taiex_ohlc"] = "twse-proxy 晚間快照 index_ohlc（備援）"
+            notes.append(f"大盤指數欄位由晚間快照補齊：{', '.join(_filled)}")
     for k in ("open", "high", "low"):
         if fm.get(k) is not None:
             taiex[k] = fm[k]
-        else:
+        elif taiex[k] is None:
             unavailable.append(f"taiex.{k}")
     if any(fm.get(k) is not None for k in ("open", "high", "low")):
         sources["taiex_ohlc"] = "FinMind TaiwanStockPrice TAIEX"
@@ -469,6 +478,26 @@ def build(t0: str) -> dict:
                     notes.append(_partial_coverage_note(f"官方融券 {field}"))
             notes.append("融券沿用官方逐股加總 (張)")
             sources["margin_short"] = "TWSE MI_MARGN + TPEX margin_balance (張)"
+    if any(margin[k] is None for k in ("fin_yi", "fin_chg_yi", "s_bal", "s_chg")):
+        _mg = twse_snapshot.seed(t0).get("margin") or {}
+        if _mg:
+            def _merge_market(primary, snap):
+                primary = dict(primary or {})
+                for k, v in (snap or {}).items():
+                    if primary.get(k) is None and v is not None:
+                        primary[k] = v
+                return primary or None
+            _L2 = _merge_market(L, _mg.get("listed"))
+            _O2 = _merge_market(O, _mg.get("otc"))
+            _totals2, _status2 = _margin_market_totals(_L2, _O2)
+            _filled = [k for k, v in _totals2.items()
+                       if margin.get(k) is None and v is not None]
+            for k in _filled:
+                margin[k] = _totals2[k]
+            if _filled:
+                margin_status = _status2
+                sources["margin"] = "twse-proxy 晚間快照 margin（備援；上市+上櫃合計）"
+                notes.append(f"融資融券欄位由晚間快照補齊：{', '.join(_filled)}")
     if L is not None or O is not None:
         for field, status in margin_status.items():
             if status == "partial":
@@ -511,6 +540,23 @@ def build(t0: str) -> dict:
             notes.append(f"上櫃借券 OpenAPI 備援最新交易日非 T0 (T0={roc})；拒絕採用非 T0 資料")
         else:
             notes.append("上櫃借券 OpenAPI 備援未取得 (連線/格式失敗)")
+    if tw72["bal"] is None or tw93["sale_bal"] is None or tp_sbl["sale_bal"] is None:
+        _sb = twse_snapshot.seed(t0).get("sbl") or {}
+        _filled = []
+        if tw72["bal"] is None and _sb.get("bal_shares") is not None:
+            tw72 = {**tw72, "bal": _sb["bal_shares"]}; _filled.append("bal")
+        if tw93["sale_bal"] is None and _sb.get("listed_sale_bal_shares") is not None:
+            tw93 = {**tw93, "sale_bal": _sb["listed_sale_bal_shares"],
+                    "sale_chg": _sb.get("listed_sale_chg_shares")}
+            _filled.append("listed_sale")
+        if tp_sbl["sale_bal"] is None and _sb.get("otc_sale_bal_shares") is not None:
+            tp_sbl = {**tp_sbl, "sale_bal": _sb["otc_sale_bal_shares"],
+                      "sale_chg": _sb.get("otc_sale_chg_shares")}
+            tp_sbl_source = "twse-proxy 晚間快照 sbl（上櫃備援）"
+            tp_sbl_scope_label = tp_sbl_source
+            _filled.append("otc_sale")
+        if _filled:
+            notes.append(f"借券欄位由晚間快照補齊：{', '.join(_filled)}")
     sbl_bal = _shares_to_lots(tw72["bal"])
     _tw_sale = _shares_to_lots(tw93["sale_bal"])
     _tp_sale = _shares_to_lots(tp_sbl["sale_bal"])
