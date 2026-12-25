@@ -453,6 +453,12 @@ if(!out.flow.compass.includes("日夜流量方向反轉")||!out.flow.compass.inc
 const missing=v9ProFuturesAnalysis({day:{},night:{},futures:{}});
 if(!missing.day.compass.includes("資料不足")||!missing.oi.compass.includes("資料不足")||!missing.flow.compass.includes("資料不足")) throw Error("missing futures fields produce directional claims");
 if(missing.oi.look.includes("0 口")||missing.flow.look.includes("0 口")) throw Error("missing futures fields were coerced to zero");
+// Plain-language OI explanations must survive missing OI (2026-12-24: holiday-eve
+// report had no institutional OI, audit blocked publish on absent explanations).
+for(const phrase of ["往正方向移動","往負方向移動","目前 Dashboard 只有當期 OI 存量","不能以缺值補零"])
+  if(!missing.oi.target.includes(phrase)) throw Error("missing-OI target lost plain explanation: "+phrase+" | "+missing.oi.target);
+const partial=v9ProFuturesAnalysis({day:fixture.day,night:fixture.night,futures:{foreign_oi:-89379,top10:14239,foreign_day:2801}});
+if(!partial.oi.target.includes("往正方向移動")||!partial.oi.target.includes("往負方向移動")) throw Error("partial-OI target lost plain explanation: "+partial.oi.target);
 
 // Zero is a valid OI/flow value, distinct from missing data.
 const zero=v9ProFuturesAnalysis({day:fixture.day,night:fixture.night,futures:{foreign_oi:0,trust_oi:0,dealer_oi:0,top10:0,foreign_day:0,foreign_night:0}});
