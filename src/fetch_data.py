@@ -136,10 +136,13 @@ def _is_unavailable_reason_source(source: str) -> bool:
 
 
 # 已撤回的錯誤標籤（2026-12-25）：「無夜盤節次」曾被誤判寫入已發布
-# 12/24 報告（假日前一晚其實有夜盤、歸次一交易日）。這類標籤不是
-# 資料值：protect merge 不得凍結/沿用，缺失計數視同 unavailable，
-# 本次新格若再出現也改誠實 unavailable。未來再撤回標籤時加進來。
-_INVALID_CELL_LABELS = ("無夜盤節次",)
+# 12/24 報告（假日前一晚其實有夜盤、歸次一交易日）。2026-12-28 同
+# T0 保護合併又把 7.4 舊分類句（次一曆日休市／假日前一晚無夜盤，
+# 不分類）凍結在已重算的劇本四旁。這類標籤不是資料值：protect
+# merge 不得凍結/沿用，缺失計數視同 unavailable，本次新格若再出現
+# 也改誠實 unavailable。未來再撤回標籤時加進來。
+_INVALID_CELL_LABELS = ("無夜盤節次", "次一曆日休市",
+                        "假日前一晚無夜盤，不分類")
 
 
 def _is_invalid_cell(value: str) -> bool:
@@ -1168,6 +1171,25 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                         old = None
                     elif _row_date != t0:
                         _old_may_freeze = False
+                # 衍生判定列（2026-12-28）：7.4 夜盤流量分類三列與
+                # Gamma Flip 狀態是本次輸入的確定性重算，不是待凍結的
+                # 已發布資料值。輸入補齊後舊判定（尤其已撤回前提下算出
+                # 的分類句）不得凍結蓋過本次重算；本次缺值時仍可沿用
+                # 前版補空（_old_may_freeze=False 只取消凍結、不取消填空）。
+                # 六、期現選方向對照的判定／期選組合欄同理，但同列數值
+                # 欄維持原凍結，故以欄位索引逐格豁免。
+                _derived_judgment_row = (
+                    (any("7.4 夜盤流量分類" in (part or "") for part in hkey)
+                     and _label in {"流量分類", "分類條件", "分類說明"})
+                    or _label == "Gamma Flip 狀態")
+                if _derived_judgment_row:
+                    _old_may_freeze = False
+                _no_freeze_cells = set()
+                if (any("期現選方向對照" in (part or "") for part in hkey)
+                        and cur_header):
+                    _no_freeze_cells = {
+                        j for j, name in enumerate(cur_header)
+                        if name in {"判定", "期選組合"}}
                 if old and len(old) == len(cells):
                     # 夜盤衍生欄位若數值完全相同、只有來源標籤改善，應更新來源欄，
                     # 不應把「沿用前版」凍結成永久標籤；數值有差異時仍走原同 T0 保護。
@@ -1276,6 +1298,7 @@ def merge_same_t0(old_text: str, new_text: str, new_session: str = "全日",
                             # 只有本次缺值／遞補時才沿用前版，避免永久凍結舊報價。
                             overwritten += 1
                         elif (not prefer_new and protect and _old_may_freeze
+                                and j not in _no_freeze_cells
                                 and old[j] not in (MISSING, "") and new_cells[j] not in (MISSING, "")
                                 and new_cells[j] != old[j]
                                 and not (j == len(new_cells) - 1 and any(
