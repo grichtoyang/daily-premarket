@@ -207,3 +207,26 @@ Do not deploy this Repo candidate until the Python regression suite and Worker e
 
 注意：部署前 Python 種子消費已上線但讀不到 bundle，會誠實維持原缺失行為；
 部署後下一個交易日晚間才開始有備份，不回溯補存過去日期。
+
+## twse-proxy V2.1 借券錯值修正（2026-12-29 候選，未部署）
+
+白話：V2.0 首晚收集把上市借券賣出增減存成約 700 倍的錯值
+（TWT93U 有兩個「前日餘額」欄，抓到融券段那個）。V2.1 改抓
+借券賣出段的正確配對，並加滾動恆等式檢查：不平就拒存該欄、
+誠實缺失，不存錯值；每個子來源另寫 diagnostics，缺項時能分辨
+上游未發布還是抓取/解析失敗。今日報告主來源正常時不受影響，
+這是修備援層的洞。
+
+部署步驟（Cloudflare Dashboard）：
+1. Workers & Pages → 既有 `twse-proxy` Worker（不要新建）。
+2. KV 綁定 `TWSE_SNAPSHOTS` 與 Cron `45 15 * * 1-5` 都不改。
+3. Edit code 貼入 `workers/twse-proxy_V2.1.js` 全文 → Save and deploy。
+   趕在當晚 23:45（台北）收集前部署，該晚備援即存對值並留 diagnostics。
+4. 驗收（唯讀）：`curl https://twse-proxy.grichtoyang.workers.dev/health`
+   應回 V2.1；次一交易日晚 23:45 後查
+   `/snapshots/bundle?date=YYYY-MM-DD`，確認 diagnostics 各子來源狀態、
+   借券增減為合理量級。已存的舊 bundle 錯值不回溯修正。
+5. 回滾：Deployments 選前一版（V2.0）即可；KV 與 Cron 不需動。
+
+測試：`tests/test_twse_worker_v21.py`（node 實跑 Worker JS＋mock
+fetch/KV，含 2026-12-28 實證數字、恆等式拒存、diagnostics 分類）。
